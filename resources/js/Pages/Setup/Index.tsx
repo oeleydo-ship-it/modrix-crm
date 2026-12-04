@@ -532,7 +532,7 @@ export default function SetupIndex({
                     {!isAdmin && (
                         <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text-muted)]">
                             <Lock className="h-3.5 w-3.5" />
-                            View only
+                            Admin privilege required
                         </span>
                     )}
                     {isAdmin && (
@@ -564,19 +564,6 @@ export default function SetupIndex({
                 <div className="crm-live-enter mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     {savedToast}
-                </div>
-            )}
-
-            {!isAdmin && (
-                <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-4 py-3 text-[13px] text-[var(--crm-text)]">
-                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
-                    <div>
-                        <div className="font-semibold">These settings are view only for your role</div>
-                        <div className="text-[var(--crm-text-muted)]">
-                            You are a {currentRole || 'member'} in this workspace. Only owners and admins can change module setup,
-                            invoice and quotation templates. Ask a workspace owner to change your role in Roles &amp; Access.
-                        </div>
-                    </div>
                 </div>
             )}
 
@@ -678,7 +665,10 @@ export default function SetupIndex({
                 {/* Right Active Section Configuration Panel */}
                 <form
                     onSubmit={handleSaveSection}
-                    className="polaris-card space-y-6 p-6 lg:col-span-9"
+                    title={isAdmin ? undefined : 'Admin privilege required to change'}
+                    className={`polaris-card space-y-6 p-6 lg:col-span-9 ${
+                        isAdmin ? '' : '[&_:disabled]:cursor-not-allowed [&_label]:cursor-not-allowed'
+                    }`}
                 >
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--crm-border)] pb-4">
                         <div>
@@ -689,9 +679,17 @@ export default function SetupIndex({
                                 {currentSectionMeta.description}
                             </p>
                         </div>
-                        <Badge variant="indigo">
-                            {currentSectionMeta.group}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {!isAdmin && (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2.5 py-1 text-[12px] font-medium text-[var(--crm-text-muted)]">
+                                    <Lock className="h-3 w-3" />
+                                    Admin privilege required to change
+                                </span>
+                            )}
+                            <Badge variant="indigo">
+                                {currentSectionMeta.group}
+                            </Badge>
+                        </div>
                     </div>
 
                     {/* 1. MODULES & MENU SETUP */}
