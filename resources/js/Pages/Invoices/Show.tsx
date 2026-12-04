@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import Modal from '@/Components/Modal';
+import ActionDropdown from '@/Components/ActionDropdown';
 import CustomFieldsCard from '@/Components/CustomFieldsCard';
 import PortalDocumentComments from '@/Components/PortalDocumentComments';
 import {
@@ -176,6 +177,7 @@ export default function InvoiceShow({
     const [copiedPayLink, setCopiedPayLink] = useState(false);
     const [zoom, setZoom] = useState(100);
     const [studioOpen, setStudioOpen] = useState(false);
+    const [sideTab, setSideTab] = useState<'payments' | 'insights' | 'details'>('payments');
     const { config: studioConfig, setConfig: setStudioConfig } = useDocumentStudio('invoice');
     const [enabledReminders, setEnabledReminders] = useState<Record<string, boolean>>({
         before_3: true,
@@ -350,82 +352,27 @@ export default function InvoiceShow({
                 <div className="flex flex-wrap items-center gap-1.5">
                     <Link
                         href="/invoices"
-                        title="Back to Invoices"
-                        aria-label="Back to Invoices"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                        title="Back to invoices"
+                        aria-label="Back to invoices"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
                     >
                         <ArrowLeft className="h-4 w-4" />
                     </Link>
-                    <Link
-                        href={`/invoices/${invoice.id}/print`}
-                        title="Print View"
-                        aria-label="Print View"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        <Printer className="h-4 w-4" />
-                    </Link>
                     <a
                         href={`/invoices/${invoice.id}/pdf?template=${encodeURIComponent(studioConfig.templateId)}&accent=${encodeURIComponent(studioConfig.accentColor)}&font=${encodeURIComponent(studioConfig.font)}`}
-                        title="Download PDF"
-                        aria-label="Download PDF"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[#008060] transition hover:bg-[var(--crm-surface-muted)]"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                     >
-                        <Download className="h-4 w-4" />
+                        <Download className="h-3.5 w-3.5" />
+                        PDF
                     </a>
-                    {canMutate && (
-                        <button
-                            type="button"
-                            onClick={() =>
-                                router.post(`/invoices/${invoice.id}/duplicate`)
-                            }
-                            title="Duplicate Invoice"
-                            aria-label="Duplicate Invoice"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <Copy className="h-4 w-4" />
-                        </button>
-                    )}
-                    {canMutate &&
-                        invoice.status !== 'void' &&
-                        invoice.status !== 'paid' && (
-                            <button
-                                type="button"
-                                disabled={reminding}
-                                onClick={() => {
-                                    setReminding(true);
-                                    router.post(
-                                        `/invoices/${invoice.id}/remind`,
-                                        {},
-                                        {
-                                            preserveScroll: true,
-                                            onFinish: () => setReminding(false),
-                                        },
-                                    );
-                                }}
-                                title={
-                                    reminding
-                                        ? 'Sending Payment Reminder...'
-                                        : 'Send Payment Reminder'
-                                }
-                                aria-label="Send Payment Reminder"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-800 transition hover:bg-amber-100 disabled:opacity-50 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
-                            >
-                                <Bell
-                                    className={`h-4 w-4 ${reminding ? 'animate-pulse' : ''}`}
-                                />
-                            </button>
-                        )}
                     {canMutate && invoice.status === 'draft' && (
                         <button
                             type="button"
-                            onClick={() =>
-                                router.post(`/invoices/${invoice.id}/send`)
-                            }
-                            title="Mark Sent"
-                            aria-label="Mark Sent"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C7DAFC] bg-[#E8F0FE] text-[#1E40AF] transition hover:opacity-90 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300"
+                            onClick={() => router.post(`/invoices/${invoice.id}/send`)}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                         >
-                            <Send className="h-4 w-4" />
+                            <Send className="h-3.5 w-3.5" />
+                            Mark sent
                         </button>
                     )}
                     {canMutate &&
@@ -443,11 +390,10 @@ export default function InvoiceShow({
                                         );
                                         setCollectOpen(true);
                                     }}
-                                    title="Collect Online"
-                                    aria-label="Collect Online"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#008060] text-white transition hover:bg-[#006E52]"
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                 >
-                                    <Wallet className="h-4 w-4" />
+                                    <Wallet className="h-3.5 w-3.5" />
+                                    Collect online
                                 </button>
                                 <button
                                     type="button"
@@ -460,155 +406,153 @@ export default function InvoiceShow({
                                         );
                                         setPaymentOpen(true);
                                     }}
-                                    title="Record Payment"
-                                    aria-label="Record Payment"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--crm-primary)] text-[var(--crm-primary-fg)] transition hover:opacity-90"
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
                                 >
-                                    <CreditCard className="h-4 w-4" />
+                                    <CreditCard className="h-3.5 w-3.5" />
+                                    Record payment
                                 </button>
                             </>
                         )}
-                    {canMutate && invoice.status !== 'void' && (
-                        <button
-                            type="button"
-                            onClick={() =>
-                                router.post(`/invoices/${invoice.id}/void`)
-                            }
-                            title="Void Invoice"
-                            aria-label="Void Invoice"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#FDE2A1] bg-[#FFF1D0] text-[#66460D] transition hover:opacity-90 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
-                        >
-                            <Ban className="h-4 w-4" />
-                        </button>
-                    )}
-                    {canMutate && (
-                        <button
-                            type="button"
-                            onClick={() => setDeleteOpen(true)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:border-[#FBC7CE] hover:text-[#8E1F0B] dark:hover:border-rose-500/40 dark:hover:text-rose-400"
-                            title="Delete invoice"
-                            aria-label="Delete invoice"
-                        >
-                            <Trash2 className="h-4 w-4" />
-                        </button>
-                    )}
+                    <ActionDropdown
+                        label="More"
+                        items={[
+                            {
+                                key: 'remind',
+                                label: reminding ? 'Sending reminder...' : 'Send payment reminder',
+                                icon: <Bell className="h-3.5 w-3.5" />,
+                                hidden: !canMutate || invoice.status === 'void' || invoice.status === 'paid',
+                                disabled: reminding,
+                                onClick: () => {
+                                    setReminding(true);
+                                    router.post(
+                                        `/invoices/${invoice.id}/remind`,
+                                        {},
+                                        {
+                                            preserveScroll: true,
+                                            onFinish: () => setReminding(false),
+                                        },
+                                    );
+                                },
+                            },
+                            {
+                                key: 'duplicate',
+                                label: 'Duplicate',
+                                icon: <Copy className="h-3.5 w-3.5" />,
+                                hidden: !canMutate,
+                                onClick: () => router.post(`/invoices/${invoice.id}/duplicate`),
+                            },
+                            {
+                                key: 'print',
+                                label: 'Print',
+                                icon: <Printer className="h-3.5 w-3.5" />,
+                                href: `/invoices/${invoice.id}/print`,
+                            },
+                            {
+                                key: 'void',
+                                label: 'Void invoice',
+                                icon: <Ban className="h-3.5 w-3.5" />,
+                                hidden: !canMutate || invoice.status === 'void',
+                                dividerBefore: true,
+                                onClick: () => router.post(`/invoices/${invoice.id}/void`),
+                            },
+                            {
+                                key: 'delete',
+                                label: 'Delete invoice',
+                                icon: <Trash2 className="h-3.5 w-3.5" />,
+                                danger: true,
+                                hidden: !canMutate,
+                                onClick: () => setDeleteOpen(true),
+                            },
+                        ]}
+                    />
                 </div>
             }
         >
             <div className="space-y-5">
-                {/* 1. Invoice Command Center (6 Top KPIs) */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Invoice Value
-                        </div>
-                        <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--crm-text)]">
-                            {formatMoney(invoice.total, invoice.currency)}
-                        </div>
-                    </div>
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Outstanding Balance
-                        </div>
-                        <div className="mt-1 text-[17px] font-bold tabular-nums text-amber-700 dark:text-amber-400">
-                            {formatMoney(remainingBalance, invoice.currency)}
-                        </div>
-                    </div>
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Paid Amount
-                        </div>
-                        <div className="mt-1 text-[17px] font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                            {formatMoney(invoice.amount_paid, invoice.currency)}
-                        </div>
-                    </div>
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Days Outstanding
-                        </div>
-                        <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--crm-text)]">
-                            {invoiceMetrics.daysOutstanding}d
-                            {invoiceMetrics.overdueDays > 0 && (
-                                <span className="ml-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                                    ({invoiceMetrics.overdueDays}d late)
-                                </span>
-                            )}
-                        </div>
-                    </div>
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Collection Prob.
-                        </div>
-                        <div className="mt-1 text-[17px] font-bold tabular-nums text-blue-700 dark:text-sky-400">
-                            {invoiceMetrics.collectionProb}%
-                        </div>
-                    </div>
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Customer Pay Score
-                        </div>
-                        <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--crm-text)]">
-                            {invoiceMetrics.healthScore}/100
-                        </div>
-                    </div>
-                </div>
-
-                {/* 3. Payment Status Workflow Progress Tracker */}
-                <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Payment Status Workflow
-                        </span>
+                {/* Summary: money owed and where the invoice is in its life */}
+                <section className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-4 py-3">
+                    <dl className="flex flex-wrap items-center gap-x-8 gap-y-3">
                         <div className="flex items-center gap-2">
-                            <InvoiceStatusBadge status={invoice.status} size="md" />
-                            {invoiceMetrics.overdueDays > 0 && (
-                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
-                                    Overdue ({invoiceMetrics.overdueDays}d)
-                                </span>
-                            )}
+                            <dt className="sr-only">Status</dt>
+                            <dd className="flex items-center gap-2">
+                                <InvoiceStatusBadge status={invoice.status} size="md" />
+                                {invoiceMetrics.overdueDays > 0 && (
+                                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                                        {invoiceMetrics.overdueDays}d overdue
+                                    </span>
+                                )}
+                            </dd>
                         </div>
-                    </div>
-                    <div className="mt-3 grid grid-cols-5 gap-2">
+                        <div>
+                            <dt className="text-[12px] text-[var(--crm-text-muted)]">Balance due</dt>
+                            <dd className="text-[16px] font-bold text-[var(--crm-text)] tabular-nums">
+                                {formatMoney(remainingBalance, invoice.currency)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-[12px] text-[var(--crm-text-muted)]">Total</dt>
+                            <dd className="text-[13px] font-medium text-[var(--crm-text)] tabular-nums">
+                                {formatMoney(invoice.total, invoice.currency)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-[12px] text-[var(--crm-text-muted)]">Paid</dt>
+                            <dd className="text-[13px] font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+                                {formatMoney(invoice.amount_paid, invoice.currency)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-[12px] text-[var(--crm-text-muted)]">Outstanding for</dt>
+                            <dd className="text-[13px] font-medium text-[var(--crm-text)] tabular-nums">
+                                {invoiceMetrics.daysOutstanding} days
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-[12px] text-[var(--crm-text-muted)]">Collection probability</dt>
+                            <dd className="text-[13px] font-medium text-[var(--crm-text)] tabular-nums">
+                                {invoiceMetrics.collectionProb}%
+                            </dd>
+                        </div>
+                    </dl>
+                    <ol className="mt-3 grid grid-cols-5 gap-2 border-t border-[var(--crm-border)] pt-3" aria-label="Payment progress">
                         {[
                             { key: 'draft', label: 'Draft', reached: true },
                             { key: 'sent', label: 'Sent', reached: invoice.status !== 'draft' },
                             { key: 'viewed', label: 'Viewed', reached: invoice.status !== 'draft' },
                             {
                                 key: 'partial',
-                                label: 'Partially Paid',
+                                label: 'Partly paid',
                                 reached:
                                     invoice.status === 'paid' ||
                                     Number(invoice.amount_paid || 0) > 0,
                             },
                             { key: 'paid', label: 'Paid', reached: invoice.status === 'paid' },
                         ].map((step) => (
-                            <div key={step.key} className="space-y-1.5">
+                            <li key={step.key} className="space-y-1">
                                 <div
-                                    className={`h-1.5 rounded-full transition-colors ${
-                                        step.reached
-                                            ? 'bg-emerald-500'
-                                            : 'bg-[var(--crm-surface-muted)]'
+                                    className={`h-1 rounded-full ${
+                                        step.reached ? 'bg-emerald-500' : 'bg-[var(--crm-surface-muted)]'
                                     }`}
                                 />
                                 <div
-                                    className={`text-[11px] font-medium ${
+                                    className={`text-[11.5px] ${
                                         step.reached
-                                            ? 'text-[var(--crm-text)]'
+                                            ? 'font-medium text-[var(--crm-text)]'
                                             : 'text-[var(--crm-text-muted)]'
                                     }`}
                                 >
                                     {step.label}
+                                    <span className="sr-only">{step.reached ? ' (done)' : ' (not yet)'}</span>
                                 </div>
-                            </div>
+                            </li>
                         ))}
-                    </div>
-                </div>
+                    </ol>
+                </section>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-4 lg:col-span-2">
                     <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)]/95 px-4 py-2.5 shadow-xs backdrop-blur-sm">
                         <div className="flex items-center gap-2.5">
-                            <InvoiceStatusBadge status={invoice.status} size="md" />
                             {invoice.quote && (
                                 <Link
                                     href={`/quotes/${invoice.quote.id}`}
@@ -1044,54 +988,39 @@ export default function InvoiceShow({
                     )}
                 </div>
 
-                {/* Right column: Health + Payments + Forecasting + Profile + Related */}
+                {/* Side panel, grouped into tabs */}
                 <div className="space-y-4">
-                    {/* 2. Invoice Health Score */}
-                    <div className="rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/60 via-[var(--crm-surface)] to-[var(--crm-surface)] p-4 shadow-xs dark:border-indigo-500/25 dark:from-indigo-950/30">
-                        <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                Invoice Health
-                            </span>
-                            <span
-                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
-                                    invoiceMetrics.healthScore >= 75
-                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                                        : invoiceMetrics.healthScore >= 50
-                                          ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
-                                          : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                    <div
+                        role="tablist"
+                        aria-label="Invoice side panel"
+                        className="flex gap-1 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-1"
+                    >
+                        {(
+                            [
+                                ['payments', `Payments${(invoice.payments?.length ?? 0) > 0 ? ` (${invoice.payments?.length})` : ''}`],
+                                ['insights', 'Insights'],
+                                ['details', 'Details'],
+                            ] as const
+                        ).map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={sideTab === key}
+                                onClick={() => setSideTab(key)}
+                                className={`flex-1 rounded-md px-2 py-1.5 text-[12.5px] font-semibold transition ${
+                                    sideTab === key
+                                        ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-2xs'
+                                        : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
                                 }`}
                             >
-                                {invoiceMetrics.riskLabel}
-                            </span>
-                        </div>
-                        <div className="mt-3 flex items-center gap-4">
-                            <div className="text-[28px] font-bold tabular-nums text-[var(--crm-text)]">
-                                {invoiceMetrics.healthScore}
-                                <span className="text-[14px] font-medium text-[var(--crm-text-muted)]">
-                                    /100
-                                </span>
-                            </div>
-                            <div className="flex-1 space-y-1 text-[11.5px] text-[var(--crm-text-muted)]">
-                                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--crm-surface-muted)]">
-                                    <div
-                                        className={`h-full rounded-full ${
-                                            invoiceMetrics.healthScore >= 75
-                                                ? 'bg-emerald-500'
-                                                : invoiceMetrics.healthScore >= 50
-                                                  ? 'bg-amber-500'
-                                                  : 'bg-rose-500'
-                                        }`}
-                                        style={{ width: `${invoiceMetrics.healthScore}%` }}
-                                    />
-                                </div>
-                                <div>
-                                    Based on payment history, invoice age ({invoiceMetrics.daysOutstanding}d), and reminder activity.
-                                </div>
-                            </div>
-                        </div>
+                                {label}
+                            </button>
+                        ))}
                     </div>
 
+                    {sideTab === 'payments' && (
+                        <>
                     <div className="polaris-card p-5">
                         <h3 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
                             Balance Summary
@@ -1153,85 +1082,92 @@ export default function InvoiceShow({
                         </dl>
                     </div>
 
-                    {(invoice.preferred_payment_method ||
-                        invoice.payment_gateway ||
-                        (invoice.requested_payment_methods &&
-                            invoice.requested_payment_methods.length > 0) ||
-                        invoice.payment_instructions ||
-                        invoice.terms_conditions) && (
-                        <div className="polaris-card space-y-3 p-5">
+                    <div className="polaris-card p-5">
+                        <div className="flex items-center justify-between">
                             <h3 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Payment &amp; Terms
+                                Payments ({invoice.payments?.length ?? 0})
                             </h3>
-                            {(invoice.preferred_payment_method ||
-                                invoice.payment_gateway) && (
-                                <div>
-                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
-                                        Requested Payment Method
-                                    </div>
-                                    <div className="mt-1">
-                                        <RequestedPaymentBadge
-                                            method={
-                                                invoice.preferred_payment_method
-                                            }
-                                            gateway={invoice.payment_gateway}
-                                            size="md"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-                            {invoice.requested_payment_methods &&
-                                invoice.requested_payment_methods.length >
-                                    0 && (
-                                    <div>
-                                        <div className="text-[12px] text-[var(--crm-text-muted)]">
-                                            Accepted Methods
+                        </div>
+                        {!invoice.payments || invoice.payments.length === 0 ? (
+                            <p className="mt-3 text-[13px] text-[var(--crm-text-muted)]">
+                                No payments recorded yet.
+                            </p>
+                        ) : (
+                            <ul className="mt-3 space-y-2">
+                                {invoice.payments.map((payment) => (
+                                    <li
+                                        key={payment.id}
+                                        className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3 text-[14px]"
+                                    >
+                                        <div className="flex items-center justify-between font-semibold text-[#0C5132] dark:text-emerald-300">
+                                            <span className="tabular-nums">
+                                                {formatMoney(
+                                                    payment.amount,
+                                                    invoice.currency,
+                                                )}
+                                            </span>
+                                            <span className="text-[12px] font-normal capitalize text-[var(--crm-text-muted)]">
+                                                {payment.gateway?.display_name ||
+                                                    (payment.provider
+                                                        ? payment.provider
+                                                        : payment.method.replace(
+                                                              '_',
+                                                              ' ',
+                                                          ))}
+                                            </span>
                                         </div>
-                                        <div className="mt-1 flex flex-wrap gap-1">
-                                            {invoice.requested_payment_methods.map(
-                                                (m) => (
-                                                    <span
-                                                        key={m}
-                                                        className="rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--crm-text)]"
-                                                    >
-                                                        {formatRequestedPaymentMethodLabel(
-                                                            m,
-                                                        )}
-                                                    </span>
-                                                ),
+                                        <div className="mt-1 flex items-center justify-between text-[12px] text-[var(--crm-text-muted)]">
+                                            <span>
+                                                {formatShortDate(payment.paid_at)}
+                                            </span>
+                                            <span className="font-mono text-[var(--crm-text-muted)]">
+                                                {payment.receipt_number || payment.reference || '—'}
+                                            </span>
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--crm-border)] pt-2 text-[11.5px]">
+                                            <a
+                                                href={`/invoices/${invoice.id}/receipt/${payment.id}/pdf`}
+                                                className="inline-flex items-center gap-1 rounded border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 font-medium text-[var(--crm-text)] hover:border-[var(--crm-accent)]"
+                                            >
+                                                <Download className="h-3 w-3 text-[#008060]" />
+                                                Receipt PDF
+                                            </a>
+                                            {invoice.payment_token && (
+                                                <a
+                                                    href={`/pay/invoice/${invoice.payment_token}/receipt/${payment.id}`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1 rounded border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 font-medium text-[var(--crm-text)] hover:border-[var(--crm-accent)]"
+                                                >
+                                                    <ExternalLink className="h-3 w-3" />
+                                                    View Receipt
+                                                </a>
+                                            )}
+                                            {canMutate && invoice.contact?.email && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        router.post(
+                                                            `/invoices/${invoice.id}/payments/${payment.id}/send-receipt`,
+                                                            {},
+                                                            { preserveScroll: true },
+                                                        )
+                                                    }
+                                                    className="inline-flex items-center gap-1 rounded border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 font-medium text-[var(--crm-accent)] hover:border-[var(--crm-accent)]"
+                                                >
+                                                    <Send className="h-3 w-3" />
+                                                    {payment.receipt_sent_at
+                                                        ? 'Resend Receipt'
+                                                        : 'Email Receipt'}
+                                                </button>
                                             )}
                                         </div>
-                                    </div>
-                                )}
-                            {invoice.payment_instructions && (
-                                <div>
-                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
-                                        Payment Instructions
-                                    </div>
-                                    <p className="mt-1 whitespace-pre-line text-[13px] text-[var(--crm-text)]">
-                                        {invoice.payment_instructions}
-                                    </p>
-                                </div>
-                            )}
-                            {invoice.terms_conditions && (
-                                <div>
-                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
-                                        Terms &amp; Conditions
-                                    </div>
-                                    <p className="mt-1 whitespace-pre-line text-[13px] text-[var(--crm-text)]">
-                                        {invoice.terms_conditions}
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                     {/* Online Payment Link & Connected Gateways */}
-                    <CustomFieldsCard
-                        entityType="invoice"
-                        entityId={invoice.id}
-                        canEdit={canMutate}
-                    />
 
                     <div className="polaris-card p-5">
                         <div className="flex items-center justify-between gap-2">
@@ -1339,128 +1275,128 @@ export default function InvoiceShow({
                         )}
                     </div>
 
-                    <div className="polaris-card p-5">
-                        <div className="flex items-center justify-between">
+                    {(invoice.preferred_payment_method ||
+                        invoice.payment_gateway ||
+                        (invoice.requested_payment_methods &&
+                            invoice.requested_payment_methods.length > 0) ||
+                        invoice.payment_instructions ||
+                        invoice.terms_conditions) && (
+                        <div className="polaris-card space-y-3 p-5">
                             <h3 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Payments ({invoice.payments?.length ?? 0})
+                                Payment &amp; Terms
                             </h3>
+                            {(invoice.preferred_payment_method ||
+                                invoice.payment_gateway) && (
+                                <div>
+                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                        Requested Payment Method
+                                    </div>
+                                    <div className="mt-1">
+                                        <RequestedPaymentBadge
+                                            method={
+                                                invoice.preferred_payment_method
+                                            }
+                                            gateway={invoice.payment_gateway}
+                                            size="md"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                            {invoice.requested_payment_methods &&
+                                invoice.requested_payment_methods.length >
+                                    0 && (
+                                    <div>
+                                        <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                            Accepted Methods
+                                        </div>
+                                        <div className="mt-1 flex flex-wrap gap-1">
+                                            {invoice.requested_payment_methods.map(
+                                                (m) => (
+                                                    <span
+                                                        key={m}
+                                                        className="rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--crm-text)]"
+                                                    >
+                                                        {formatRequestedPaymentMethodLabel(
+                                                            m,
+                                                        )}
+                                                    </span>
+                                                ),
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            {invoice.payment_instructions && (
+                                <div>
+                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                        Payment Instructions
+                                    </div>
+                                    <p className="mt-1 whitespace-pre-line text-[13px] text-[var(--crm-text)]">
+                                        {invoice.payment_instructions}
+                                    </p>
+                                </div>
+                            )}
+                            {invoice.terms_conditions && (
+                                <div>
+                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                        Terms &amp; Conditions
+                                    </div>
+                                    <p className="mt-1 whitespace-pre-line text-[13px] text-[var(--crm-text)]">
+                                        {invoice.terms_conditions}
+                                    </p>
+                                </div>
+                            )}
                         </div>
-                        {!invoice.payments || invoice.payments.length === 0 ? (
-                            <p className="mt-3 text-[13px] text-[var(--crm-text-muted)]">
-                                No payments recorded yet.
-                            </p>
-                        ) : (
-                            <ul className="mt-3 space-y-2">
-                                {invoice.payments.map((payment) => (
-                                    <li
-                                        key={payment.id}
-                                        className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3 text-[14px]"
-                                    >
-                                        <div className="flex items-center justify-between font-semibold text-[#0C5132] dark:text-emerald-300">
-                                            <span className="tabular-nums">
-                                                {formatMoney(
-                                                    payment.amount,
-                                                    invoice.currency,
-                                                )}
-                                            </span>
-                                            <span className="text-[12px] font-normal capitalize text-[var(--crm-text-muted)]">
-                                                {payment.gateway?.display_name ||
-                                                    (payment.provider
-                                                        ? payment.provider
-                                                        : payment.method.replace(
-                                                              '_',
-                                                              ' ',
-                                                          ))}
-                                            </span>
-                                        </div>
-                                        <div className="mt-1 flex items-center justify-between text-[12px] text-[var(--crm-text-muted)]">
-                                            <span>
-                                                {formatShortDate(payment.paid_at)}
-                                            </span>
-                                            <span className="font-mono text-[var(--crm-text-muted)]">
-                                                {payment.receipt_number || payment.reference || '—'}
-                                            </span>
-                                        </div>
-                                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--crm-border)] pt-2 text-[11.5px]">
-                                            <a
-                                                href={`/invoices/${invoice.id}/receipt/${payment.id}/pdf`}
-                                                className="inline-flex items-center gap-1 rounded border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 font-medium text-[var(--crm-text)] hover:border-[var(--crm-accent)]"
-                                            >
-                                                <Download className="h-3 w-3 text-[#008060]" />
-                                                Receipt PDF
-                                            </a>
-                                            {invoice.payment_token && (
-                                                <a
-                                                    href={`/pay/invoice/${invoice.payment_token}/receipt/${payment.id}`}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1 rounded border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 font-medium text-[var(--crm-text)] hover:border-[var(--crm-accent)]"
-                                                >
-                                                    <ExternalLink className="h-3 w-3" />
-                                                    View Receipt
-                                                </a>
-                                            )}
-                                            {canMutate && invoice.contact?.email && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        router.post(
-                                                            `/invoices/${invoice.id}/payments/${payment.id}/send-receipt`,
-                                                            {},
-                                                            { preserveScroll: true },
-                                                        )
-                                                    }
-                                                    className="inline-flex items-center gap-1 rounded border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 font-medium text-[var(--crm-accent)] hover:border-[var(--crm-accent)]"
-                                                >
-                                                    <Send className="h-3 w-3" />
-                                                    {payment.receipt_sent_at
-                                                        ? 'Resend Receipt'
-                                                        : 'Email Receipt'}
-                                                </button>
-                                            )}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                    <div className="polaris-card space-y-3 p-5">
-                        <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Client Portal Review
-                            </h3>
+                    )}
+
+                        </>
+                    )}
+
+                    {sideTab === 'insights' && (
+                        <>
+                    {/* 2. Invoice Health Score */}
+                    <div className="rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/60 via-[var(--crm-surface)] to-[var(--crm-surface)] p-4 shadow-xs dark:border-indigo-500/25 dark:from-indigo-950/30">
+                        <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                Invoice Health
+                            </span>
                             <span
-                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                    invoice.client_status === 'approved'
-                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                        : invoice.client_status === 'rejected'
-                                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                                          : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                                    invoiceMetrics.healthScore >= 75
+                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                        : invoiceMetrics.healthScore >= 50
+                                          ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                                          : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
                                 }`}
                             >
-                                {invoice.client_status === 'approved'
-                                    ? 'Approved'
-                                    : invoice.client_status === 'rejected'
-                                      ? 'Rejected'
-                                      : 'Pending Review'}
+                                {invoiceMetrics.riskLabel}
                             </span>
                         </div>
-                        {invoice.client_responded_at && (
-                            <p className="text-[12px] text-[var(--crm-text-muted)]">
-                                Responded by{' '}
-                                <strong className="text-[var(--crm-text)]">
-                                    {invoice.client_responded_by || 'Client'}
-                                </strong>{' '}
-                                on {formatShortDate(invoice.client_responded_at)}
-                            </p>
-                        )}
-                        <PortalDocumentComments
-                            comments={invoice.portal_comments ?? []}
-                            postUrl={`/invoices/${invoice.id}/comments`}
-                            canComment={canMutate}
-                            title="Comments"
-                            emptyText="No client or team comments on this invoice yet."
-                        />
+                        <div className="mt-3 flex items-center gap-4">
+                            <div className="text-[28px] font-bold tabular-nums text-[var(--crm-text)]">
+                                {invoiceMetrics.healthScore}
+                                <span className="text-[14px] font-medium text-[var(--crm-text-muted)]">
+                                    /100
+                                </span>
+                            </div>
+                            <div className="flex-1 space-y-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--crm-surface-muted)]">
+                                    <div
+                                        className={`h-full rounded-full ${
+                                            invoiceMetrics.healthScore >= 75
+                                                ? 'bg-emerald-500'
+                                                : invoiceMetrics.healthScore >= 50
+                                                  ? 'bg-amber-500'
+                                                  : 'bg-rose-500'
+                                        }`}
+                                        style={{ width: `${invoiceMetrics.healthScore}%` }}
+                                    />
+                                </div>
+                                <div>
+                                    Based on payment history, invoice age ({invoiceMetrics.daysOutstanding}d), and reminder activity.
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     {/* 8. AI Revenue Forecasting */}
@@ -1524,6 +1460,50 @@ export default function InvoiceShow({
                         </dl>
                     </div>
 
+                        </>
+                    )}
+
+                    {sideTab === 'details' && (
+                        <>
+                    <div className="polaris-card space-y-3 p-5">
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                Client Portal Review
+                            </h3>
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                    invoice.client_status === 'approved'
+                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                        : invoice.client_status === 'rejected'
+                                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                                          : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                                }`}
+                            >
+                                {invoice.client_status === 'approved'
+                                    ? 'Approved'
+                                    : invoice.client_status === 'rejected'
+                                      ? 'Rejected'
+                                      : 'Pending Review'}
+                            </span>
+                        </div>
+                        {invoice.client_responded_at && (
+                            <p className="text-[12px] text-[var(--crm-text-muted)]">
+                                Responded by{' '}
+                                <strong className="text-[var(--crm-text)]">
+                                    {invoice.client_responded_by || 'Client'}
+                                </strong>{' '}
+                                on {formatShortDate(invoice.client_responded_at)}
+                            </p>
+                        )}
+                        <PortalDocumentComments
+                            comments={invoice.portal_comments ?? []}
+                            postUrl={`/invoices/${invoice.id}/comments`}
+                            canComment={canMutate}
+                            title="Comments"
+                            emptyText="No client or team comments on this invoice yet."
+                        />
+                    </div>
+
                     {/* 10. Related Records */}
                     <div className="polaris-card space-y-2.5 p-4">
                         <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
@@ -1581,6 +1561,14 @@ export default function InvoiceShow({
                             )}
                         </div>
                     </div>
+                    <CustomFieldsCard
+                        entityType="invoice"
+                        entityId={invoice.id}
+                        canEdit={canMutate}
+                    />
+
+                        </>
+                    )}
                 </div>
             </div>
             </div>

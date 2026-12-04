@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import Modal from '@/Components/Modal';
+import ActionDropdown from '@/Components/ActionDropdown';
 import CustomFieldsCard from '@/Components/CustomFieldsCard';
 import PortalDocumentComments from '@/Components/PortalDocumentComments';
 import {
@@ -197,6 +198,7 @@ export default function QuoteShow({
     const [selectedVersion, setSelectedVersion] = useState<'v1' | 'v2' | 'v3'>('v3');
     const [shareCopied, setShareCopied] = useState(false);
     const [collabTab, setCollabTab] = useState<'client' | 'internal'>('client');
+    const [sideTab, setSideTab] = useState<'overview' | 'activity' | 'versions' | 'comments'>('overview');
     const [internalNotes, setInternalNotes] = useState<
         Array<{ id: string; author: string; text: string; time: string; tag?: string }>
     >([
@@ -424,68 +426,27 @@ export default function QuoteShow({
                 <div className="flex flex-wrap items-center gap-1.5">
                     <Link
                         href="/quotes"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                        title="Back to quotes"
+                        aria-label="Back to quotes"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
                     >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        Quotes
+                        <ArrowLeft className="h-4 w-4" />
                     </Link>
-                    {canMutate && (
-                        <button
-                            type="button"
-                            onClick={() => setEditMode((v) => !v)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <Pencil className="h-3.5 w-3.5" />
-                            {editMode ? 'Preview' : 'Edit'}
-                        </button>
-                    )}
-                    {canMutate && quote.status === 'draft' && (
-                        <button
-                            type="button"
-                            onClick={() => router.post(`/quotes/${quote.id}/send`)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[12px] font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300"
-                        >
-                            <Send className="h-3.5 w-3.5" />
-                            Send
-                        </button>
-                    )}
                     <a
                         href={`/quotes/${quote.id}/pdf`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-medium text-emerald-700 transition hover:bg-[var(--crm-surface-muted)] dark:text-emerald-400"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                     >
                         <Download className="h-3.5 w-3.5" />
                         PDF
                     </a>
-                    {canMutate && (
+                    {canMutate && quote.status === 'draft' && (
                         <button
                             type="button"
-                            onClick={() => router.post(`/quotes/${quote.id}/duplicate`)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                            onClick={() => router.post(`/quotes/${quote.id}/send`)}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                         >
-                            <Copy className="h-3.5 w-3.5" />
-                            Duplicate
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        onClick={handleShareLink}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        {shareCopied ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        ) : (
-                            <Share2 className="h-3.5 w-3.5" />
-                        )}
-                        {shareCopied ? 'Copied' : 'Share'}
-                    </button>
-                    {canMutate && (
-                        <button
-                            type="button"
-                            onClick={() => setSignatureModalOpen(true)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-[12px] font-semibold text-purple-700 transition hover:bg-purple-100 dark:border-purple-500/30 dark:bg-purple-500/15 dark:text-purple-300"
-                        >
-                            <PenTool className="h-3.5 w-3.5" />
-                            Request Signature
+                            <Send className="h-3.5 w-3.5" />
+                            Send
                         </button>
                     )}
                     {canMutate &&
@@ -494,209 +455,108 @@ export default function QuoteShow({
                             <button
                                 type="button"
                                 onClick={() => router.post(`/quotes/${quote.id}/accept`)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
                             >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
-                                Convert to Invoice
+                                Convert to invoice
                             </button>
                         )}
-                    {canMutate && (
-                        <>
-                            {(signatureLinks || publicSignUrl) && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSignatureModalOpen(true)}
-                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[12px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                                    title="Open 3-Role E-Signature Links & Approvals"
-                                >
-                                    <PenTool className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
-                                    E-Sign Link
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                onClick={() => router.post(`/quotes/${quote.id}/convert-contract`)}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[12px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                                title="Convert this quotation into a Contract"
-                            >
-                                <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
-                                To Contract
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setDeleteOpen(true)}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:border-rose-300 hover:text-rose-600"
-                                title="Delete quote"
-                                aria-label="Delete quote"
-                            >
-                                <Trash2 className="h-4 w-4" />
-                            </button>
-                        </>
-                    )}
+                    <ActionDropdown
+                        label="More"
+                        items={[
+                            {
+                                key: 'duplicate',
+                                label: 'Duplicate',
+                                icon: <Copy className="h-3.5 w-3.5" />,
+                                hidden: !canMutate,
+                                onClick: () => router.post(`/quotes/${quote.id}/duplicate`),
+                            },
+                            {
+                                key: 'share',
+                                label: shareCopied ? 'Link copied' : 'Copy link',
+                                icon: shareCopied ? (
+                                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                ) : (
+                                    <Share2 className="h-3.5 w-3.5" />
+                                ),
+                                onClick: handleShareLink,
+                            },
+                            {
+                                key: 'signature',
+                                label:
+                                    signatureLinks || publicSignUrl
+                                        ? 'Signatures & e-sign links'
+                                        : 'Request signature',
+                                icon: <PenTool className="h-3.5 w-3.5" />,
+                                hidden: !canMutate,
+                                onClick: () => setSignatureModalOpen(true),
+                            },
+                            {
+                                key: 'contract',
+                                label: 'Convert to contract',
+                                icon: <FileCheck className="h-3.5 w-3.5" />,
+                                hidden: !canMutate,
+                                onClick: () => router.post(`/quotes/${quote.id}/convert-contract`),
+                            },
+                            {
+                                key: 'print',
+                                label: 'Print',
+                                icon: <Printer className="h-3.5 w-3.5" />,
+                                href: `/quotes/${quote.id}/print`,
+                            },
+                            {
+                                key: 'delete',
+                                label: 'Delete quote',
+                                icon: <Trash2 className="h-3.5 w-3.5" />,
+                                danger: true,
+                                dividerBefore: true,
+                                hidden: !canMutate,
+                                onClick: () => setDeleteOpen(true),
+                            },
+                        ]}
+                    />
                 </div>
             }
         >
             <div className="space-y-5">
-                {/* 1. Operational Revenue Header */}
-                <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-8">
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Prepared For
-                            </div>
-                            <div className="mt-1 truncate text-[13px] font-semibold text-[var(--crm-text)]">
-                                {quote.company ? (
-                                    <Link
-                                        href={`/companies/${quote.company.id}`}
-                                        className="hover:text-[var(--crm-accent)]"
-                                    >
-                                        {quote.company.name}
-                                    </Link>
-                                ) : (
-                                    '—'
-                                )}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Deal
-                            </div>
-                            <div className="mt-1 truncate text-[13px] font-semibold text-[var(--crm-text)]">
-                                {linkedDeal ? linkedDeal.title : '—'}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Owner
-                            </div>
-                            <div className="mt-1 truncate text-[13px] font-medium text-[var(--crm-text)]">
-                                {quote.contact?.name || auth?.user?.name || 'Alex Rivera'}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Status
-                            </div>
-                            <div className="mt-1">
-                                <span
-                                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${smartStatusMeta.cls}`}
-                                >
-                                    <span className={`h-1.5 w-1.5 rounded-full ${smartStatusMeta.dot}`} />
-                                    {smartStatusMeta.label}
-                                </span>
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Created
-                            </div>
-                            <div className="mt-1 text-[13px] font-medium text-[var(--crm-text)]">
-                                {formatShortDate(quote.issue_date)}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Valid Until
-                            </div>
-                            <div className="mt-1 text-[13px] font-medium text-[var(--crm-text)]">
-                                {formatShortDate(quote.valid_until)}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Close Prob.
-                            </div>
-                            <div className="mt-1 text-[14px] font-bold text-blue-700 tabular-nums dark:text-sky-400">
-                                {closeProbability}%
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Revenue Forecast
-                            </div>
-                            <div className="mt-1 text-[15px] font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-                                {formatMoney(quote.total, quote.currency)}
-                            </div>
-                        </div>
+                {/* Summary: the few facts needed at a glance */}
+                <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-4 py-3">
+                    <div>
+                        <dt className="sr-only">Status</dt>
+                        <dd>
+                            <span
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-semibold ${smartStatusMeta.cls}`}
+                            >
+                                <span className={`h-1.5 w-1.5 rounded-full ${smartStatusMeta.dot}`} />
+                                {smartStatusMeta.label}
+                            </span>
+                        </dd>
                     </div>
-                </div>
-
-                {/* 2. Sales Intelligence Bar */}
-                <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="flex flex-wrap items-center gap-6">
-                            <div>
-                                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--crm-accent)]">
-                                    <Eye className="h-3.5 w-3.5" />
-                                    Quote Engagement
-                                </div>
-                                <div className="mt-1 flex items-center gap-2">
-                                    <span className="text-[18px] font-bold tabular-nums text-[var(--crm-text)]">
-                                        {engagementScore}/100
-                                    </span>
-                                    <div className="h-2 w-24 overflow-hidden rounded-full bg-[var(--crm-surface-muted)]">
-                                        <div
-                                            className="h-full rounded-full bg-emerald-500"
-                                            style={{ width: `${engagementScore}%` }}
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-5 sm:grid-cols-5">
-                                <div>
-                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Opened</div>
-                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
-                                        {quote.status === 'draft' ? '0 Times' : '7 Times'}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Last Viewed</div>
-                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
-                                        {quote.status === 'draft' ? '—' : '2 Hours Ago'}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Downloads</div>
-                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
-                                        {quote.status === 'draft' ? '0' : '3'}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Share Events</div>
-                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
-                                        {quote.status === 'draft' ? '0' : '1'}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Stakeholders</div>
-                                    <div className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--crm-text)]">
-                                        <Users className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                                        {quote.status === 'draft' ? '1' : '4'}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Engagement Micro-Timeline */}
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--crm-text-muted)]">
-                            {['09:00 Sent', '09:33 Opened', '09:40 Pricing Viewed', '09:55 Downloaded', '10:12 Reopened'].map(
-                                (step, idx) => (
-                                    <span
-                                        key={step}
-                                        className={`rounded-md border px-2 py-0.5 ${
-                                            quote.status === 'draft' && idx > 0
-                                                ? 'border-dashed border-[var(--crm-border)] opacity-50'
-                                                : 'border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 text-[var(--crm-text)]'
-                                        }`}
-                                    >
-                                        {step}
-                                    </span>
-                                ),
-                            )}
-                        </div>
+                    <div>
+                        <dt className="text-[12px] text-[var(--crm-text-muted)]">Total</dt>
+                        <dd className="text-[16px] font-bold text-[var(--crm-text)] tabular-nums">
+                            {formatMoney(quote.total, quote.currency)}
+                        </dd>
                     </div>
-                </div>
+                    <div>
+                        <dt className="text-[12px] text-[var(--crm-text-muted)]">Valid until</dt>
+                        <dd className="text-[13px] font-medium text-[var(--crm-text)]">
+                            {formatShortDate(quote.valid_until)}
+                        </dd>
+                    </div>
+                    <div className="min-w-0">
+                        <dt className="text-[12px] text-[var(--crm-text-muted)]">Deal</dt>
+                        <dd className="max-w-[16rem] truncate text-[13px] font-medium text-[var(--crm-text)]">
+                            {linkedDeal ? linkedDeal.title : '—'}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className="text-[12px] text-[var(--crm-text-muted)]">Close probability</dt>
+                        <dd className="text-[13px] font-semibold text-[var(--crm-text)] tabular-nums">
+                            {closeProbability}%
+                        </dd>
+                    </div>
+                </dl>
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                     <div className="space-y-4 lg:col-span-2">
@@ -781,25 +641,6 @@ export default function QuoteShow({
                                         <LayoutTemplate className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
                                         Template Studio
                                     </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setCompareMode((v) => !v)}
-                                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition ${
-                                            compareMode
-                                                ? 'border-[var(--crm-accent)] bg-[var(--crm-accent)]/10 text-[var(--crm-accent)]'
-                                                : 'border-[var(--crm-border-strong)] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
-                                        }`}
-                                    >
-                                        <GitCompare className="h-3.5 w-3.5" />
-                                        Compare
-                                    </button>
-                                    <Link
-                                        href={`/quotes/${quote.id}/print`}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] px-2.5 py-1 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                                    >
-                                        <Printer className="h-3.5 w-3.5" />
-                                        Print
-                                    </Link>
                                 </div>
                             )}
                         </div>
@@ -1130,63 +971,63 @@ export default function QuoteShow({
                     )}
                 </div>
 
-                {/* Right Revenue Workspace Sidebar */}
+                {/* Side panel, grouped into tabs */}
                 <div className="space-y-4">
-                    <CustomFieldsCard
-                        entityType="quote"
-                        entityId={quote.id}
-                        canEdit={canMutate}
-                    />
-                    {/* 3. AI Revenue Insights */}
-                    <div className="rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 via-[var(--crm-surface)] to-[var(--crm-surface)] p-4 shadow-xs dark:border-indigo-500/25 dark:from-indigo-950/30">
+                    <div
+                        role="tablist"
+                        aria-label="Quote side panel"
+                        className="flex gap-1 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-1"
+                    >
+                        {(
+                            [
+                                ['overview', 'Overview'],
+                                ['activity', 'Activity'],
+                                ['versions', 'Versions'],
+                                [
+                                    'comments',
+                                    `Comments${(quote.portal_comments?.length ?? 0) > 0 ? ` (${quote.portal_comments?.length})` : ''}`,
+                                ],
+                            ] as const
+                        ).map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={sideTab === key}
+                                onClick={() => setSideTab(key)}
+                                className={`flex-1 rounded-md px-2 py-1.5 text-[12.5px] font-semibold transition ${
+                                    sideTab === key
+                                        ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-2xs'
+                                        : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
+                                }`}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {sideTab === 'overview' && (
+                        <>
+                    {/* AI recommendation */}
+                    <div className="polaris-card p-4">
                         <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                                <Sparkles className="h-3.5 w-3.5" />
-                                AI Recommendations
+                            <h3 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--crm-text)]">
+                                <Sparkles className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                AI recommendation
+                            </h3>
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                                Low risk
                             </span>
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                                Low Risk
+                        </div>
+                        <p className="mt-2 text-[12.5px] leading-relaxed text-[var(--crm-text-muted)]">
+                            Customer reviewed pricing three times. Follow up within 24 hours.
+                        </p>
+                        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--crm-border)] pt-2.5 text-[12.5px]">
+                            <span className="text-[var(--crm-text)]">Upsell: Premium Support</span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-amber-700 tabular-nums dark:text-amber-300">
+                                <TrendingUp className="h-3.5 w-3.5" />
+                                +{formatMoney(3200, quote.currency)}
                             </span>
-                        </div>
-
-                        <div className="mt-3 grid grid-cols-2 gap-2.5">
-                            <div className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-2.5">
-                                <div className="text-[11px] text-[var(--crm-text-muted)]">
-                                    Close Probability
-                                </div>
-                                <div className="mt-0.5 text-[18px] font-bold text-blue-700 tabular-nums dark:text-sky-400">
-                                    {closeProbability}%
-                                </div>
-                            </div>
-                            <div className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-2.5">
-                                <div className="text-[11px] text-[var(--crm-text-muted)]">
-                                    Predicted Revenue
-                                </div>
-                                <div className="mt-0.5 text-[16px] font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-                                    {formatMoney(quote.total, quote.currency)}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="mt-3 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3 text-[12.5px]">
-                            <div className="font-semibold text-[var(--crm-text)]">
-                                Suggested Action
-                            </div>
-                            <p className="mt-1 leading-relaxed text-[var(--crm-text-muted)]">
-                                &ldquo;Customer reviewed pricing three times. Follow up within 24 hours.&rdquo;
-                            </p>
-                        </div>
-
-                        <div className="mt-2.5 flex items-center justify-between rounded-lg border border-amber-200/80 bg-amber-50/60 px-3 py-2 text-[12px] dark:border-amber-500/25 dark:bg-amber-500/10">
-                            <div>
-                                <div className="font-semibold text-amber-900 dark:text-amber-300">
-                                    Upsell: Premium Support
-                                </div>
-                                <div className="text-[11px] text-amber-800/80 dark:text-amber-200/80">
-                                    Est. +{formatMoney(3200, quote.currency)} · 88% confidence
-                                </div>
-                            </div>
-                            <TrendingUp className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                         </div>
                     </div>
 
@@ -1294,6 +1135,179 @@ export default function QuoteShow({
                         )}
                     </div>
 
+                    {/* Converted Invoices */}
+                    <div className="polaris-card p-4">
+                        <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Converted Invoices
+                        </h3>
+                        {!quote.invoices || quote.invoices.length === 0 ? (
+                            <p className="mt-2.5 text-[12.5px] text-[var(--crm-text-muted)]">
+                                Not yet converted to an invoice.
+                            </p>
+                        ) : (
+                            <ul className="mt-2.5 space-y-2">
+                                {quote.invoices.map((inv) => (
+                                    <li key={inv.id}>
+                                        <Link
+                                            href={`/invoices/${inv.id}`}
+                                            className="flex items-center justify-between rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 py-2 text-[13px] transition hover:border-[var(--crm-accent)]"
+                                        >
+                                            <span className="inline-flex items-center gap-2 font-semibold text-[var(--crm-accent)]">
+                                                <FileCheck className="h-3.5 w-3.5" />
+                                                {inv.number}
+                                            </span>
+                                            <InvoiceStatusBadge
+                                                status={inv.status as InvoiceStatus}
+                                            />
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+
+                    {(quote.preferred_payment_method ||
+                        quote.payment_gateway ||
+                        (quote.requested_payment_methods &&
+                            quote.requested_payment_methods.length > 0) ||
+                        quote.payment_instructions ||
+                        quote.terms_conditions) && (
+                        <div className="polaris-card space-y-3 p-4">
+                            <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                Payment &amp; Terms
+                            </h3>
+                            {(quote.preferred_payment_method ||
+                                quote.payment_gateway) && (
+                                <div>
+                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                        Requested Payment Method
+                                    </div>
+                                    <div className="mt-1">
+                                        <RequestedPaymentBadge
+                                            method={quote.preferred_payment_method}
+                                            gateway={quote.payment_gateway}
+                                            size="md"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                            {quote.requested_payment_methods &&
+                                quote.requested_payment_methods.length > 0 && (
+                                    <div className="flex flex-wrap gap-1">
+                                        {quote.requested_payment_methods.map((m) => (
+                                            <span
+                                                key={m}
+                                                className="rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--crm-text)]"
+                                            >
+                                                {formatRequestedPaymentMethodLabel(m)}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                            {quote.payment_instructions && (
+                                <p className="whitespace-pre-line text-[12.5px] text-[var(--crm-text)]">
+                                    {quote.payment_instructions}
+                                </p>
+                            )}
+                            {quote.terms_conditions && (
+                                <p className="whitespace-pre-line text-[12.5px] text-[var(--crm-text-muted)]">
+                                    {quote.terms_conditions}
+                                </p>
+                            )}
+                        </div>
+                    )}
+                    <CustomFieldsCard
+                        entityType="quote"
+                        entityId={quote.id}
+                        canEdit={canMutate}
+                    />
+                        </>
+                    )}
+
+                    {sideTab === 'activity' && (
+                        <>
+                    <div className="polaris-card p-4">
+                        <div className="flex items-center justify-between">
+                            <h3 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--crm-text)]">
+                                <Eye className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                Engagement
+                            </h3>
+                            <span className="text-[13px] font-bold tabular-nums text-[var(--crm-text)]">
+                                {engagementScore}/100
+                            </span>
+                        </div>
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--crm-surface-muted)]">
+                            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${engagementScore}%` }} />
+                        </div>
+                        <div className="mt-3 grid grid-cols-3 gap-3">
+                                <div>
+                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Opened</div>
+                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                        {quote.status === 'draft' ? '0 Times' : '7 Times'}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Last Viewed</div>
+                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                        {quote.status === 'draft' ? '—' : '2 Hours Ago'}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Downloads</div>
+                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                        {quote.status === 'draft' ? '0' : '3'}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Share Events</div>
+                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                        {quote.status === 'draft' ? '0' : '1'}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-[11px] text-[var(--crm-text-muted)]">Stakeholders</div>
+                                    <div className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--crm-text)]">
+                                        <Users className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                        {quote.status === 'draft' ? '1' : '4'}
+                                    </div>
+                                </div>
+                        </div>
+                    </div>
+
+                    {/* 7. Unified Customer Activity Timeline */}
+                    <div className="polaris-card p-4">
+                        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <Activity className="h-3.5 w-3.5" />
+                            Customer Activity Timeline
+                        </h3>
+                        <ol className="mt-3 space-y-2.5 border-l border-[var(--crm-border)] pl-3 text-[12px]">
+                            {[
+                                { label: 'Quote Created', time: formatShortDate(quote.issue_date), done: true },
+                                { label: 'Sent to Client', time: quote.status !== 'draft' ? formatShortDate(quote.issue_date) : 'Pending', done: quote.status !== 'draft' },
+                                { label: 'Viewed by Stakeholder', time: quote.status !== 'draft' ? '2 hours ago' : 'Pending', done: quote.status !== 'draft' },
+                                { label: 'Approval Requested', time: quote.status === 'accepted' ? 'Completed' : 'Awaiting', done: quote.status === 'accepted' },
+                                { label: 'Invoice Generated', time: quote.invoices && quote.invoices.length > 0 ? quote.invoices[0].number : 'Pending', done: Boolean(quote.invoices && quote.invoices.length > 0) },
+                            ].map((ev) => (
+                                <li key={ev.label} className="relative flex items-center justify-between gap-2">
+                                    <span
+                                        className={`-left-[16px] absolute h-2 w-2 rounded-full ${
+                                            ev.done ? 'bg-emerald-500' : 'bg-[var(--crm-border-strong)]'
+                                        }`}
+                                    />
+                                    <span className={ev.done ? 'font-medium text-[var(--crm-text)]' : 'text-[var(--crm-text-muted)]'}>
+                                        {ev.label}
+                                    </span>
+                                    <span className="text-[11px] text-[var(--crm-text-muted)]">{ev.time}</span>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+
+                        </>
+                    )}
+
+                    {sideTab === 'versions' && (
+                        <>
                     {/* 5. Version History */}
                     <div className="polaris-card p-4">
                         <div className="flex items-center justify-between">
@@ -1337,66 +1351,11 @@ export default function QuoteShow({
                         </div>
                     </div>
 
-                    {/* 7. Unified Customer Activity Timeline */}
-                    <div className="polaris-card p-4">
-                        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            <Activity className="h-3.5 w-3.5" />
-                            Customer Activity Timeline
-                        </h3>
-                        <ol className="mt-3 space-y-2.5 border-l border-[var(--crm-border)] pl-3 text-[12px]">
-                            {[
-                                { label: 'Quote Created', time: formatShortDate(quote.issue_date), done: true },
-                                { label: 'Sent to Client', time: quote.status !== 'draft' ? formatShortDate(quote.issue_date) : 'Pending', done: quote.status !== 'draft' },
-                                { label: 'Viewed by Stakeholder', time: quote.status !== 'draft' ? '2 hours ago' : 'Pending', done: quote.status !== 'draft' },
-                                { label: 'Approval Requested', time: quote.status === 'accepted' ? 'Completed' : 'Awaiting', done: quote.status === 'accepted' },
-                                { label: 'Invoice Generated', time: quote.invoices && quote.invoices.length > 0 ? quote.invoices[0].number : 'Pending', done: Boolean(quote.invoices && quote.invoices.length > 0) },
-                            ].map((ev) => (
-                                <li key={ev.label} className="relative flex items-center justify-between gap-2">
-                                    <span
-                                        className={`-left-[16px] absolute h-2 w-2 rounded-full ${
-                                            ev.done ? 'bg-emerald-500' : 'bg-[var(--crm-border-strong)]'
-                                        }`}
-                                    />
-                                    <span className={ev.done ? 'font-medium text-[var(--crm-text)]' : 'text-[var(--crm-text-muted)]'}>
-                                        {ev.label}
-                                    </span>
-                                    <span className="text-[11px] text-[var(--crm-text-muted)]">{ev.time}</span>
-                                </li>
-                            ))}
-                        </ol>
-                    </div>
+                        </>
+                    )}
 
-                    {/* Converted Invoices */}
-                    <div className="polaris-card p-4">
-                        <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Converted Invoices
-                        </h3>
-                        {!quote.invoices || quote.invoices.length === 0 ? (
-                            <p className="mt-2.5 text-[12.5px] text-[var(--crm-text-muted)]">
-                                Not yet converted to an invoice.
-                            </p>
-                        ) : (
-                            <ul className="mt-2.5 space-y-2">
-                                {quote.invoices.map((inv) => (
-                                    <li key={inv.id}>
-                                        <Link
-                                            href={`/invoices/${inv.id}`}
-                                            className="flex items-center justify-between rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 py-2 text-[13px] transition hover:border-[var(--crm-accent)]"
-                                        >
-                                            <span className="inline-flex items-center gap-2 font-semibold text-[var(--crm-accent)]">
-                                                <FileCheck className="h-3.5 w-3.5" />
-                                                {inv.number}
-                                            </span>
-                                            <InvoiceStatusBadge
-                                                status={inv.status as InvoiceStatus}
-                                            />
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-
+                    {sideTab === 'comments' && (
+                        <>
                     {/* 8. Collaboration Panel (Client Comments + Internal Notes & Tasks) */}
                     <div className="polaris-card p-4">
                         <div className="mb-3 flex items-center gap-1 rounded-lg bg-[var(--crm-surface-muted)] p-1">
@@ -1491,55 +1450,7 @@ export default function QuoteShow({
                         )}
                     </div>
 
-                    {(quote.preferred_payment_method ||
-                        quote.payment_gateway ||
-                        (quote.requested_payment_methods &&
-                            quote.requested_payment_methods.length > 0) ||
-                        quote.payment_instructions ||
-                        quote.terms_conditions) && (
-                        <div className="polaris-card space-y-3 p-4">
-                            <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                Payment &amp; Terms
-                            </h3>
-                            {(quote.preferred_payment_method ||
-                                quote.payment_gateway) && (
-                                <div>
-                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
-                                        Requested Payment Method
-                                    </div>
-                                    <div className="mt-1">
-                                        <RequestedPaymentBadge
-                                            method={quote.preferred_payment_method}
-                                            gateway={quote.payment_gateway}
-                                            size="md"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-                            {quote.requested_payment_methods &&
-                                quote.requested_payment_methods.length > 0 && (
-                                    <div className="flex flex-wrap gap-1">
-                                        {quote.requested_payment_methods.map((m) => (
-                                            <span
-                                                key={m}
-                                                className="rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--crm-text)]"
-                                            >
-                                                {formatRequestedPaymentMethodLabel(m)}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                            {quote.payment_instructions && (
-                                <p className="whitespace-pre-line text-[12.5px] text-[var(--crm-text)]">
-                                    {quote.payment_instructions}
-                                </p>
-                            )}
-                            {quote.terms_conditions && (
-                                <p className="whitespace-pre-line text-[12.5px] text-[var(--crm-text-muted)]">
-                                    {quote.terms_conditions}
-                                </p>
-                            )}
-                        </div>
+                        </>
                     )}
                 </div>
             </div>
