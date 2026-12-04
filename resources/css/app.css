@@ -1,0 +1,224 @@
+@import 'tailwindcss' source(none);
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.tsx';
+@source '../**/*.ts';
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme-mode="dark"], [data-theme-mode="dark"] *));
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* Polaris Classic default CSS tokens */
+:root {
+    --crm-canvas: #F1F1F1;
+    --crm-surface: #FFFFFF;
+    --crm-surface-muted: #F7F7F7;
+    --crm-border: #E3E3E3;
+    --crm-border-strong: #CCCCCC;
+    --crm-text: #303030;
+    --crm-text-muted: #616161;
+    --crm-sidebar-bg: #1A1A1A;
+    --crm-sidebar-surface: #303030;
+    --crm-sidebar-text: #E3E3E3;
+    --crm-sidebar-muted: #B5B5B5;
+    --crm-primary: #303030;
+    --crm-primary-fg: #FFFFFF;
+    --crm-accent: #008060;
+    --crm-radius: 12px;
+    --crm-row-py: 0.625rem;
+    --crm-card-pad: 1rem;
+}
+
+[data-theme-mode="dark"] {
+    --crm-canvas: #0B0D11;
+    --crm-surface: #151820;
+    --crm-surface-muted: #1D212B;
+    --crm-border: #262A34;
+    --crm-border-strong: #363C4A;
+    --crm-text: #F3F4F6;
+    --crm-text-muted: #9CA3AF;
+    --crm-sidebar-bg: #111215;
+    --crm-sidebar-surface: #252830;
+    --crm-sidebar-text: #E5E7EB;
+    --crm-sidebar-muted: #9CA3AF;
+    --crm-primary: #6366F1;
+    --crm-primary-fg: #FFFFFF;
+    --crm-accent: #10B981;
+}
+
+[data-density="compact"] {
+    --crm-row-py: 0.5rem;
+    --crm-card-pad: 1rem;
+}
+
+[data-density="comfortable"] {
+    --crm-row-py: 0.75rem;
+    --crm-card-pad: 1.25rem;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgb(140 145 150 / 0.4);
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgb(100 105 110 / 0.65);
+}
+
+/* Polaris utility card & table helpers */
+.polaris-card {
+    background-color: var(--crm-surface);
+    border: 1px solid var(--crm-border);
+    border-radius: var(--crm-radius);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+}
+
+/* Gracefully adapt un-redesigned legacy slate-dark surfaces when in Light mode */
+:where([data-theme-mode="light"], :root:not([data-theme-mode="dark"])) .crm-main-canvas {
+    & .bg-slate-900,
+    & .bg-slate-900\/95,
+    & .bg-slate-900\/90,
+    & .bg-slate-900\/85,
+    & .bg-slate-900\/80,
+    & .bg-slate-900\/75,
+    & .bg-slate-900\/70,
+    & .bg-slate-900\/60,
+    & .bg-slate-900\/50,
+    & .bg-slate-900\/40 {
+        background-color: var(--crm-surface) !important;
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+    }
+
+    & .bg-slate-950,
+    & .bg-slate-950\/90,
+    & .bg-slate-950\/80,
+    & .bg-slate-950\/70,
+    & .bg-slate-950\/60,
+    & .bg-slate-950\/50,
+    & .bg-slate-950\/40,
+    & .bg-slate-800,
+    & .bg-slate-800\/80,
+    & .bg-slate-800\/70,
+    & .bg-slate-800\/60,
+    & .bg-slate-800\/50 {
+        background-color: var(--crm-surface-muted) !important;
+    }
+
+    & .border-slate-800,
+    & .border-slate-800\/80,
+    & .border-slate-800\/70,
+    & .border-slate-800\/60,
+    & .border-slate-700,
+    & .border-slate-700\/80 {
+        border-color: var(--crm-border) !important;
+    }
+
+    & .divide-slate-800 > :not(:last-child),
+    & .divide-slate-800\/70 > :not(:last-child) {
+        border-color: var(--crm-border) !important;
+    }
+
+    & .text-white:not([class*="bg-indigo-500"]):not([class*="bg-indigo-600"]):not([class*="bg-emerald-500"]):not([class*="bg-emerald-600"]):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]):not([class*="bg-amber-500"]):not([class*="bg-sky-500"]):not([class*="bg-violet-500"]):not([class*="bg-violet-600"]):not([style*="background"]),
+    & .text-slate-100,
+    & .text-slate-200 {
+        color: var(--crm-text) !important;
+    }
+
+    & .text-slate-300 {
+        color: #4A4A4A !important;
+    }
+
+    & .text-slate-400,
+    & .text-slate-500 {
+        color: var(--crm-text-muted) !important;
+    }
+
+    & .text-indigo-400,
+    & .text-indigo-300 {
+        color: var(--crm-accent) !important;
+    }
+
+    & .text-indigo-200 {
+        color: #3730A3 !important;
+    }
+
+    & .text-emerald-400,
+    & .text-emerald-300 {
+        color: #0C5132 !important;
+    }
+
+    & .text-amber-400,
+    & .text-amber-300 {
+        color: #66460D !important;
+    }
+
+    & .text-rose-400,
+    & .text-rose-300 {
+        color: #8E1F0B !important;
+    }
+
+    & .text-sky-400,
+    & .text-sky-300 {
+        color: #0369A1 !important;
+    }
+
+    & :is(input, select, textarea).bg-slate-950,
+    & :is(input, select, textarea).bg-slate-900 {
+        background-color: var(--crm-surface) !important;
+        border-color: var(--crm-border-strong) !important;
+        color: var(--crm-text) !important;
+    }
+
+    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]),
+    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]) {
+        background-color: var(--crm-primary) !important;
+        color: var(--crm-primary-fg) !important;
+    }
+
+    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]) .text-white,
+    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]) .text-white {
+        color: var(--crm-primary-fg) !important;
+    }
+
+    & .hover\:bg-slate-800:hover,
+    & .hover\:bg-slate-800\/80:hover,
+    & .hover\:bg-slate-800\/70:hover,
+    & .hover\:bg-slate-800\/60:hover,
+    & .hover\:bg-slate-800\/50:hover {
+        background-color: var(--crm-surface-muted) !important;
+    }
+}
+
+@keyframes crmLiveTransformIn {
+    0% {
+        opacity: 0.45;
+        transform: translateY(-6px) scale(0.97);
+    }
+    60% {
+        opacity: 1;
+        transform: translateY(1px) scale(1.01);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.crm-live-enter {
+    animation: crmLiveTransformIn 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}

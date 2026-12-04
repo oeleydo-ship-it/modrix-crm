@@ -1,0 +1,399 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Activity;
+use App\Models\Company;
+use App\Models\FileAttachment;
+use App\Models\Task;
+use App\Services\AuditService;
+use App\Support\TenantContext;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class CompanyController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $search = trim((string) $request->query('search', ''));
+        $industry = trim((string) $request->query('industry', ''));
+        $size = trim((string) $request->query('size', ''));
+        $sort = (string) $request->query('sort', 'name');
+        $dir = strtolower((string) $request->query('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        $allowedSorts = ['name', 'arr', 'industry', 'created_at', 'contacts_count', 'deals_count'];
+        if (! in_array($sort, $allowedSorts, true)) {
+            $sort = 'name';
+        }
+
+        $companies = Company::query()
+            ->withCount(['contacts', 'deals', 'projects'])
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.mb_strtolower($search).'%';
+                $q->where(function ($sub) use ($like) {
+                    $sub->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(domain, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(website, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(email, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(industry, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(location, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(address, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(country, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(tax_id, \'\')) LIKE ?', [$like]);
+                });
+            })
+            ->when($industry !== '', fn ($q) => $q->where('industry', $industry))
+            ->when($size !== '', fn ($q) => $q->where('size', $size))
+            ->orderBy($sort, $dir)
+            ->paginate(15)
+            ->withQueryString();
+
+        $industries = Company::query()
+            ->whereNotNull('industry')
+            ->distinct()
+            ->orderBy('industry')
+            ->pluck('industry')
+            ->values();
+
+        return Inertia::render('Companies/Index', [
+            'companies' => $companies,
+            'industries' => $industries,
+            'filters' => [
+                'search' => $search,
+                'industry' => $industry,
+                'size' => $size,
+                'sort' => $sort,
+                'dir' => $dir,
+            ],
+        ]);
+    }
+
+    public function show(Company $company): Response
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        $company->load([
+            'contacts' => fn ($q) => $q->with('owner:id,name,avatar_color')->orderBy('name'),
+            'deals' => fn ($q) => $q->with(['contact:id,name', 'owner:id,name,avatar_color'])->latest('id'),
+            'projects' => fn ($q) => $q
+                ->with(['owner:id,name,avatar_color', 'deal:id,title'])
+                ->withCount([
+                    'tasks',
+                    'tasks as completed_tasks_count' => fn ($tq) => $tq->where('status', 'done'),
+                ])
+                ->latest('id'),
+            'quotes' => fn ($q) => $q->with(['deal:id,title', 'contact:id,name,email'])->latest('id'),
+            'invoices' => fn ($q) => $q->with(['payments', 'quote:id,number', 'project:id,name'])->latest('id'),
+            'creditNotes' => fn ($q) => $q->with(['invoice:id,number,status,currency,total,amount_paid'])->latest('id'),
+            'subscriptions' => fn ($q) => $q->with(['product:id,name,sku,unit_price,billing_type,currency'])->latest('id'),
+            'contracts' => fn ($q) => $q->with(['owner:id,name,email,avatar_color', 'contact:id,name,email'])->latest('id'),
+            'expenses' => fn ($q) => $q
+                ->with(['project:id,name', 'submitter:id,name,email,avatar_color', 'invoice:id,number,status'])
+                ->orderByDesc('expense_date')
+                ->orderByDesc('id'),
+            'tickets' => fn ($q) => $q->with(['assignee:id,name,email,avatar_color', 'contact:id,name,email'])->latest('id'),
+            'vaultItems' => fn ($q) => $q->with('creator:id,name,email')->latest('id'),
+        ]);
+
+        $projectIds = $company->projects->pluck('id');
+        $contactIds = $company->contacts->pluck('id');
+        $dealIds = $company->deals->pluck('id');
+
+        $tasks = $projectIds->isNotEmpty()
+            ? Task::query()
+                ->whereIn('project_id', $projectIds)
+                ->with([
+                    'project:id,name',
+                    'assignee:id,name,email,avatar_color,title',
+                    'milestone:id,title,due_date,completed',
+                ])
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        $files = FileAttachment::query()
+            ->where('attachable_type', 'company')
+            ->where('attachable_id', $company->id)
+            ->with('uploader:id,name,email,avatar_color')
+            ->latest('id')
+            ->get();
+
+        $activities = ($contactIds->isNotEmpty() || $dealIds->isNotEmpty() || $projectIds->isNotEmpty())
+            ? Activity::query()
+                ->where(function ($q) use ($contactIds, $dealIds, $projectIds) {
+                    if ($contactIds->isNotEmpty()) {
+                        $q->orWhereIn('contact_id', $contactIds);
+                    }
+                    if ($dealIds->isNotEmpty()) {
+                        $q->orWhereIn('deal_id', $dealIds);
+                    }
+                    if ($projectIds->isNotEmpty()) {
+                        $q->orWhereIn('project_id', $projectIds);
+                    }
+                })
+                ->with([
+                    'actor:id,name,email,avatar_color',
+                    'contact:id,name',
+                    'deal:id,title',
+                    'project:id,name',
+                ])
+                ->latest('id')
+                ->limit(30)
+                ->get()
+            : collect();
+
+        $members = $org->users()->orderBy('users.name')->get([
+            'users.id',
+            'users.name',
+            'users.email',
+            'users.avatar_color',
+            'users.title',
+        ]);
+
+        $statementData = $this->buildCompanyStatement($company);
+
+        return Inertia::render('Companies/Show', [
+            'company' => $company,
+            'contacts' => $company->contacts,
+            'deals' => $company->deals,
+            'projects' => $company->projects,
+            'quotes' => $company->quotes,
+            'invoices' => $company->invoices,
+            'creditNotes' => $company->creditNotes,
+            'subscriptions' => $company->subscriptions,
+            'contracts' => $company->contracts,
+            'expenses' => $company->expenses,
+            'tickets' => $company->tickets,
+            'tasks' => $tasks,
+            'files' => $files,
+            'vaultItems' => $company->vaultItems,
+            'activities' => $activities,
+            'members' => $members,
+            'statement' => $statementData,
+        ]);
+    }
+
+    /**
+     * Build chronological customer financial statement and summary totals.
+     *
+     * @return array{
+     *     entries: array<int, array<string, mixed>>,
+     *     totalInvoiced: float,
+     *     totalPaid: float,
+     *     totalCredited: float,
+     *     balanceDue: float,
+     *     activeMrr: float,
+     * }
+     */
+    private function buildCompanyStatement(Company $company): array
+    {
+        $rawEntries = [];
+        $totalInvoiced = 0.0;
+        $totalPaid = 0.0;
+        $totalCredited = 0.0;
+
+        foreach ($company->invoices as $invoice) {
+            if ($invoice->status !== 'void') {
+                $invoiceTotal = round((float) $invoice->total, 2);
+                $totalInvoiced += $invoiceTotal;
+                $issueDate = $invoice->issue_date?->toDateString()
+                    ?? $invoice->created_at?->toDateString()
+                    ?? now()->toDateString();
+
+                $rawEntries[] = [
+                    'id' => "inv-{$invoice->id}",
+                    'date' => $issueDate,
+                    'type' => 'invoice',
+                    'reference' => $invoice->number,
+                    'description' => 'Invoice '.$invoice->number.($invoice->project ? " ({$invoice->project->name})" : ''),
+                    'debit' => $invoiceTotal,
+                    'credit' => 0.0,
+                    'link' => "/invoices/{$invoice->id}",
+                    'sort_ts' => $invoice->issue_date?->timestamp ?? $invoice->created_at?->timestamp ?? 0,
+                    'sort_order' => 1,
+                ];
+            }
+
+            foreach ($invoice->payments as $payment) {
+                $paymentAmount = round((float) $payment->amount, 2);
+                $totalPaid += $paymentAmount;
+                $paidDate = $payment->paid_at?->toDateString()
+                    ?? $payment->created_at?->toDateString()
+                    ?? now()->toDateString();
+                $methodLabel = str_replace('_', ' ', ucfirst((string) $payment->method));
+
+                $rawEntries[] = [
+                    'id' => "pay-{$payment->id}",
+                    'date' => $paidDate,
+                    'type' => 'payment',
+                    'reference' => $payment->reference ?: $invoice->number,
+                    'description' => "Payment for {$invoice->number} ({$methodLabel})",
+                    'debit' => 0.0,
+                    'credit' => $paymentAmount,
+                    'link' => "/invoices/{$invoice->id}",
+                    'sort_ts' => $payment->paid_at?->timestamp ?? $payment->created_at?->timestamp ?? 0,
+                    'sort_order' => 2,
+                ];
+            }
+        }
+
+        foreach ($company->creditNotes as $creditNote) {
+            if ($creditNote->status === 'void') {
+                continue;
+            }
+
+            $creditTotal = round((float) $creditNote->total, 2);
+            $totalCredited += $creditTotal;
+            $issueDate = $creditNote->issue_date?->toDateString()
+                ?? $creditNote->created_at?->toDateString()
+                ?? now()->toDateString();
+
+            $rawEntries[] = [
+                'id' => "cn-{$creditNote->id}",
+                'date' => $issueDate,
+                'type' => 'credit_note',
+                'reference' => $creditNote->number,
+                'description' => 'Credit Note '.$creditNote->number.($creditNote->reference ? " ({$creditNote->reference})" : ''),
+                'debit' => 0.0,
+                'credit' => $creditTotal,
+                'link' => '/credit-notes',
+                'sort_ts' => $creditNote->issue_date?->timestamp ?? $creditNote->created_at?->timestamp ?? 0,
+                'sort_order' => 3,
+            ];
+        }
+
+        usort($rawEntries, function (array $a, array $b): int {
+            $dateCmp = strcmp($a['date'], $b['date']);
+            if ($dateCmp !== 0) {
+                return $dateCmp;
+            }
+            if ($a['sort_ts'] !== $b['sort_ts']) {
+                return $a['sort_ts'] <=> $b['sort_ts'];
+            }
+            if ($a['sort_order'] !== $b['sort_order']) {
+                return $a['sort_order'] <=> $b['sort_order'];
+            }
+
+            return strcmp($a['id'], $b['id']);
+        });
+
+        $runningBalance = 0.0;
+        $entries = [];
+        foreach ($rawEntries as $entry) {
+            $runningBalance = round($runningBalance + $entry['debit'] - $entry['credit'], 2);
+            $entries[] = [
+                'id' => $entry['id'],
+                'date' => $entry['date'],
+                'type' => $entry['type'],
+                'reference' => $entry['reference'],
+                'description' => $entry['description'],
+                'debit' => $entry['debit'],
+                'credit' => $entry['credit'],
+                'balance' => $runningBalance,
+                'link' => $entry['link'],
+            ];
+        }
+
+        $activeMrr = 0.0;
+        foreach ($company->subscriptions as $subscription) {
+            $mrr = $subscription->mrr();
+            $subscription->setAttribute('mrr', $mrr);
+            if ($subscription->status === 'active') {
+                $activeMrr += $mrr;
+            }
+        }
+
+        $totalInvoiced = round($totalInvoiced, 2);
+        $totalPaid = round($totalPaid, 2);
+        $totalCredited = round($totalCredited, 2);
+        $balanceDue = round($totalInvoiced - $totalPaid - $totalCredited, 2);
+
+        return [
+            'entries' => $entries,
+            'totalInvoiced' => $totalInvoiced,
+            'totalPaid' => $totalPaid,
+            'totalCredited' => $totalCredited,
+            'balanceDue' => $balanceDue,
+            'activeMrr' => round($activeMrr, 2),
+        ];
+    }
+
+    public function store(Request $request, AuditService $audit): RedirectResponse
+    {
+        $validated = $this->validateCompany($request);
+
+        $company = Company::create([
+            ...$validated,
+            'arr' => $validated['arr'] ?? 0,
+        ]);
+
+        $audit->record('company.created', 'company', $company->id, [
+            'name' => $company->name,
+        ]);
+
+        return redirect()->back()->with('success', "Company \"{$company->name}\" created.");
+    }
+
+    public function update(Request $request, Company $company, AuditService $audit): RedirectResponse
+    {
+        $validated = $this->validateCompany($request);
+
+        $company->update([
+            ...$validated,
+            'arr' => $validated['arr'] ?? 0,
+        ]);
+
+        $audit->record('company.updated', 'company', $company->id, [
+            'name' => $company->name,
+        ]);
+
+        return redirect()->back()->with('success', "Company \"{$company->name}\" updated.");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateCompany(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'domain' => ['nullable', 'string', 'max:255'],
+            'website' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'industry' => ['nullable', 'string', 'max:255'],
+            'size' => ['nullable', 'string', 'max:100'],
+            'arr' => ['nullable', 'numeric', 'min:0'],
+            'location' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:1000'],
+            'city' => ['nullable', 'string', 'max:150'],
+            'state' => ['nullable', 'string', 'max:150'],
+            'postal_code' => ['nullable', 'string', 'max:50'],
+            'country' => ['nullable', 'string', 'max:150'],
+            'tax_id' => ['nullable', 'string', 'max:100'],
+            'linkedin_url' => ['nullable', 'string', 'max:255'],
+            'founded_year' => ['nullable', 'integer', 'min:1800', 'max:2100'],
+            'description' => ['nullable', 'string', 'max:5000'],
+        ]);
+    }
+
+    public function destroy(Company $company, AuditService $audit): RedirectResponse
+    {
+        $name = $company->name;
+        $id = $company->id;
+
+        $company->delete();
+
+        $audit->record('company.deleted', 'company', $id, [
+            'name' => $name,
+        ]);
+
+        return redirect('/companies')->with('success', "Company \"{$name}\" deleted.");
+    }
+}

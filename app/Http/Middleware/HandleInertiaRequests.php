@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Organization;
+use App\Models\PlatformSetting;
+use App\Support\TenantContext;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    /**
+     * The root template that's loaded on the first page visit.
+     *
+     * @var string
+     */
+    protected $rootView = 'app';
+
+    /**
+     * Determines the current asset version.
+     */
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * Define the props that are shared by default.
+     *
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        return [
+            ...parent::share($request),
+            'auth' => [
+                'user' => fn () => $request->user()?->only([
+                    'id',
+                    'name',
+                    'email',
+                    'avatar_color',
+                    'title',
+                    'timezone',
+                    'notification_prefs',
+                    'is_superadmin',
+                    'status',
+                    'last_login_at',
+                    'created_at',
+                    'updated_at',
+                ]),
+            ],
+            'platformBranding' => fn () => $this->resolvePlatformBranding(),
+            'hostWorkspace' => function () use ($request): ?array {
+                $org = $request->attributes->get('hostWorkspace');
+                if (! $org instanceof Organization) {
+                    return null;
+                }
+
+                return [
+                    'id' => $org->id,
+                    'name' => $org->name,
+                    'slug' => $org->slug,
+                    'subdomain' => $org->subdomain,
+                    'custom_domain' => $org->custom_domain,
+                    'status' => $org->status ?? 'active',
+                    'logo_url' => $org->resolvedLogoUrl(),
+                ];
+            },
+            'currentOrg' => fn () => $this->resolveCurrentOrg($request),
+            'organizations' => fn () => $this->resolveUserOrganizations($request),
+            'currentRole' => fn () => $this->resolveCurrentRole($request),
+            'currentPermissions' => fn () => TenantContext::permissions(),
+            'currentCustomRole' => fn () => TenantContext::customRole()?->only(['id', 'name', 'slug', 'color', 'base_role']),
+            'adminTheme' => fn () => $this->resolveCurrentOrg($request)?->resolvedTheme() ?? Organization::defaultTheme(),
+            'orgSettings' => fn () => $this->resolveCurrentOrg($request)?->resolvedSettings() ?? Organization::defaultSettings(),
+            'moduleSetup' => fn () => $this->resolveCurrentOrg($request)?->resolvedModuleSetup() ?? Organization::defaultModuleSetup(),
+            'aiQuota' => function () use ($request): array {
+                $org = $this->resolveCurrentOrg($request);
+
+                if (! $org) {
+                    return [
+                        'used' => 0,
+                        'limit' => 0,
+                        'remaining' => 0,
+                    ];
+                }
+
+                $used = (int) $org->ai_credits_used;
+                $limit = (int) $org->ai_credits_limit;
+
+                return [
+                    'used' => $used,
+                    'limit' => $limit,
+                    'remaining' => max(0, $limit - $used),
+                ];
+            },
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'newApiKey' => fn () => $request->session()->get('newApiKey'),
+            ],
+        ];
+    }
+
+    private function resolveUserOrganizations(Request $request)
+    {
+        if ($request->attributes->has('inertia.user_orgs')) {
+            return $request->attributes->get('inertia.user_orgs');
+        }
+
+        $user = $request->user();
+        $orgs = $user
+            ? $user->organizations()->orderBy('organizations.id')->get()
+            : collect();
+
+        $request->attributes->set('inertia.user_orgs', $orgs);
+
+        return $orgs;
+    }
+
+    private function resolveCurrentOrg(Request $request): ?Organization
+    {
+        if ($org = TenantContext::organization()) {
+            return $org;
+        }
+
+        if ($request->attributes->has('inertia.current_org')) {
+            return $request->attributes->get('inertia.current_org');
+        }
+
+        $user = $request->user();
+        if (! $user) {
+            return null;
+        }
+
+        $organizations = $this->resolveUserOrganizations($request);
+        $sessionOrgId = $request->hasSession() ? $request->session()->get('current_org_id') : null;
+
+        $resolved = ($sessionOrgId ? $organizations->firstWhere('id', (int) $sessionOrgId) : null)
+            ?? $organizations->first();
+
+        $request->attributes->set('inertia.current_org', $resolved);
+
+        return $resolved;
+    }
+
+    private function resolveCurrentRole(Request $request): ?string
+    {
+        if ($role = TenantContext::role()) {
+            return $role;
+        }
+
+        return $this->resolveCurrentOrg($request)?->pivot?->role;
+    }
+
+    /**
+     * @return array{
+     *     app_name: string,
+     *     tagline: string,
+     *     logo_url: string|null,
+     *     dark_logo_url: string|null,
+     *     favicon_url: string|null,
+     *     base_domain: string
+     * }
+     */
+    private function resolvePlatformBranding(): array
+    {
+        try {
+            return PlatformSetting::branding();
+        } catch (\Throwable) {
+            return [
+                'app_name' => (string) config('app.name', 'ModrixCRM'),
+                'tagline' => 'AI-Native CRM & Project Delivery Platform',
+                'logo_url' => null,
+                'dark_logo_url' => null,
+                'favicon_url' => null,
+                'base_domain' => '',
+            ];
+        }
+    }
+}
