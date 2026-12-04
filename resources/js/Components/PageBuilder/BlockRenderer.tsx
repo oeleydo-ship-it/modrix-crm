@@ -1124,7 +1124,7 @@ export default function BlockRenderer({
                                             v,
                                         )
                                     }
-                                    className="text-3xl font-extrabold tracking-tight sm:text-4xl"
+                                    className="pb-stat-value text-3xl font-extrabold tracking-tight sm:text-4xl"
                                     style={
                                         sec.isDark
                                             ? undefined

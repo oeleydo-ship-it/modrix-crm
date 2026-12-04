@@ -84,7 +84,7 @@ export default function LandingPagesIndex({
                 page_type: 'landing_page',
                 template_key: tpl.key,
                 blocks: tpl.buildBlocks(currentOrg?.name || 'ModrixCRM') as any,
-                theme: { primaryColor: tpl.accent },
+                theme: { primaryColor: tpl.accent, ...(tpl.theme ?? {}) },
                 assign_to_id: assignToId ? Number(assignToId) : null,
                 create_deal_on_submit: createDeal,
                 open_builder: builderEnabled,

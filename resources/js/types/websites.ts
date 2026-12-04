@@ -247,4 +247,6 @@ export interface StarterPageTemplate {
     description: string;
     accent: string;
     buildBlocks: (brandName?: string) => PageBlock[];
+    /** Optional page theme applied together with the template. */
+    theme?: Partial<PageTheme>;
 }

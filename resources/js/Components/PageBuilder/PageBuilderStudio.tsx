@@ -686,7 +686,7 @@ export default function PageBuilderStudio({
         }
         const built = tpl.buildBlocks(title || 'ModrixCRM');
         commitBlocks(built);
-        setTheme((prev) => ({ ...prev, primaryColor: tpl.accent }));
+        setTheme((prev) => ({ ...prev, primaryColor: tpl.accent, ...(tpl.theme ?? {}) }));
         setSelectedBlockId(built[0]?.id ?? null);
     };
 

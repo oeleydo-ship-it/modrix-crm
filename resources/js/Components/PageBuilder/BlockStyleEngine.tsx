@@ -155,7 +155,28 @@ export default function BlockStyleWrapper({
 
     // Build scoped CSS rules overriding the inner section/header/footer cleanly
     const rules: string[] = [];
-    const rootSel = `#${scopeId} > section, #${scopeId} > header, #${scopeId} > footer`;
+    // Rules are written against a single ROOT token and expanded afterwards into one
+    // selector per root element, so descendant selectors like `ROOT h1` reach every
+    // root (section/header/footer) and not only the last item of a comma list.
+    const ROOT_TOKEN = '__PB_ROOT__';
+    const rootSel = ROOT_TOKEN;
+    const rootTargets = ['section', 'header', 'footer'].map((tag) => `#${scopeId} > ${tag}`);
+    const expandRule = (rule: string): string => {
+        const braceAt = rule.indexOf('{');
+        if (braceAt < 0 || !rule.includes(ROOT_TOKEN)) return rule;
+        const selectorPart = rule.slice(0, braceAt);
+        const body = rule.slice(braceAt);
+        const expanded = selectorPart
+            .split(',')
+            .map((sel) => sel.trim())
+            .filter(Boolean)
+            .flatMap((sel) =>
+                sel.includes(ROOT_TOKEN)
+                    ? rootTargets.map((root) => sel.split(ROOT_TOKEN).join(root))
+                    : [sel],
+            );
+        return `${expanded.join(', ')} ${body}`;
+    };
 
     // 1. Custom Backgrounds (Solid, Gradient, Image)
     if (s.bgType === 'solid' && s.bgColor) {
@@ -181,7 +202,7 @@ export default function BlockStyleWrapper({
     }
     if (s.headingColor) {
         rules.push(
-            `${rootSel} h1, ${rootSel} h2, ${rootSel} h3 { color: ${s.headingColor} !important; }`,
+            `${rootSel} h1, ${rootSel} h2, ${rootSel} h3, ${rootSel} .pb-stat-value { color: ${s.headingColor} !important; }`,
         );
     }
     if (s.mutedColor) {
@@ -217,7 +238,10 @@ export default function BlockStyleWrapper({
         rules.push(`${rootSel} { font-family: ${FONT_STACK_MAP[s.fontFamily]} !important; }`);
     }
     if (s.headingSizePx) {
-        rules.push(`${rootSel} h1, ${rootSel} h2 { font-size: ${s.headingSizePx}px !important; }`);
+        const minPx = Math.min(s.headingSizePx, Math.max(26, Math.round(s.headingSizePx * 0.6)));
+        rules.push(
+            `${rootSel} h1, ${rootSel} h2 { font-size: clamp(${minPx}px, 7.5vw, ${s.headingSizePx}px) !important; }`,
+        );
     }
     if (s.bodySizePx) {
         rules.push(`${rootSel} p, ${rootSel} li { font-size: ${s.bodySizePx}px !important; }`);
@@ -362,7 +386,7 @@ export default function BlockStyleWrapper({
             className={`${s.customClass || ''} ${hiddenForCurrentBuilderViewport ? 'opacity-35 grayscale' : ''}`.trim() || undefined}
         >
             {rules.length > 0 && (
-                <style dangerouslySetInnerHTML={{ __html: rules.join('\n') }} />
+                <style dangerouslySetInnerHTML={{ __html: rules.map(expandRule).join('\n') }} />
             )}
 
             {isBuilder && hiddenLabels.length > 0 && (

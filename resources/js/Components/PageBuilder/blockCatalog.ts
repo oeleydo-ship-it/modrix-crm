@@ -645,7 +645,240 @@ function findPreset(id: string): ReadyBlockPreset {
     return READY_BLOCK_CATALOG.find((p) => p.presetId === id) ?? READY_BLOCK_CATALOG[0];
 }
 
+/* ------------------------------------------------------------------ */
+/* Warm editorial SaaS template                                        */
+/* Paper-toned surfaces, ink-black pill buttons, light large headings, */
+/* full-bleed people photography and one dark closing band.            */
+/* ------------------------------------------------------------------ */
+const ED_PAPER = '#F4F2EE';
+const ED_SAND = '#EAE6DF';
+const ED_INK = '#1B1A18';
+const ED_MUTED = '#6F6A62';
+const ED_PHOTO_TEAM =
+    'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1600&q=80';
+const ED_PHOTO_DESK =
+    'https://images.unsplash.com/photo-1551434678-e076c223a692?auto=format&fit=crop&w=1600&q=80';
+const ED_PHOTO_OFFICE =
+    'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1600&q=80';
+
+const edHeading = {
+    fontFamily: 'inter',
+    fontWeight: '400',
+    letterSpacing: '-0.035em',
+    lineHeight: 1.08,
+} as const;
+
+function edLight(extra: Partial<PageBlock['style']> = {}): PageBlock['style'] {
+    return {
+        bgType: 'solid',
+        bgColor: ED_PAPER,
+        headingColor: ED_INK,
+        textColor: ED_INK,
+        mutedColor: ED_MUTED,
+        buttonBgColor: ED_INK,
+        buttonTextColor: '#FFFFFF',
+        cardBgColor: '#FFFFFF',
+        cardBorderColor: '#E4DFD6',
+        ...edHeading,
+        ...extra,
+    };
+}
+
+function edDark(extra: Partial<PageBlock['style']> = {}): PageBlock['style'] {
+    return {
+        bgType: 'solid',
+        bgColor: ED_INK,
+        headingColor: '#F4F2EE',
+        textColor: '#E7E3DC',
+        mutedColor: '#A39D93',
+        buttonBgColor: '#F4F2EE',
+        buttonTextColor: ED_INK,
+        ...edHeading,
+        ...extra,
+    };
+}
+
+function edPhoto(url: string, extra: Partial<PageBlock['style']> = {}): PageBlock['style'] {
+    return {
+        bgType: 'image',
+        bgImageUrl: url,
+        bgSize: 'cover',
+        bgPosition: 'center',
+        bgOverlayColor: '#111010',
+        bgOverlayOpacity: 55,
+        headingColor: '#FFFFFF',
+        textColor: '#F1EEE8',
+        mutedColor: '#D9D4CB',
+        buttonBgColor: '#FFFFFF',
+        buttonTextColor: ED_INK,
+        ...edHeading,
+        ...extra,
+    };
+}
+
+function buildEditorialSaasBlocks(brand = 'Northline'): PageBlock[] {
+    const nav = instantiatePreset(findPreset('navbar_light'));
+    nav.props.brand = brand;
+    nav.props.links = [
+        { label: 'Product', href: '#features' },
+        { label: 'Pricing', href: '#pricing' },
+        { label: 'Customers', href: '#customers' },
+        { label: 'FAQ', href: '#faq' },
+    ];
+    nav.props.secondaryText = 'Sign in';
+    nav.props.ctaText = 'Book a demo';
+    nav.style = edLight({ paddingTop: 14, paddingBottom: 14 });
+
+    const hero = instantiatePreset(findPreset('hero_split_showcase'));
+    hero.props.badge = 'New • Live workload view';
+    hero.props.headline = 'Busy work, resolved in real time.';
+    hero.props.subheadline = `${brand} connects your requests, approvals and hand-offs in one calm workspace, so every team can see what is moving and what is stuck.`;
+    hero.props.bullets = [
+        'One shared view of every open request',
+        'Approvals routed to the right owner automatically',
+        'Live status your clients can follow',
+    ];
+    hero.props.primaryCtaText = 'Get started';
+    hero.props.secondaryCtaText = 'Watch the tour';
+    hero.props.imageUrl = ED_PHOTO_DESK;
+    hero.props.cardMetricLabel = 'Tasks completed on time';
+    hero.props.cardMetricValue = '94%';
+    hero.props.cardMetricTrend = '+12% since last quarter';
+    hero.style = edLight({ headingSizePx: 60, paddingTop: 72, paddingBottom: 56 });
+
+    const logos = instantiatePreset(findPreset('logo_cloud_strip'));
+    logos.props.headline = 'Trusted by 12,000+ teams that ship every week';
+    logos.props.logos = ['Harbor & Co', 'Lumen Labs', 'Westfield', 'Orbit Health', 'Pinecrest', 'Atlas Freight'];
+    logos.style = edLight({ paddingTop: 28, paddingBottom: 40, textTransform: 'none' });
+
+    const features = instantiatePreset(findPreset('features_3col'));
+    features.props.eyebrow = 'Built for the whole team';
+    features.props.headline = 'Everything your team needs to work smarter';
+    features.props.subheadline = 'Plan the work, share the context and close the loop without chasing updates across five different tools.';
+    features.props.items = [
+        { icon: 'sparkles', title: 'Bring your tools together', description: 'Requests, files and conversations land in one place instead of scattered inboxes.' },
+        { icon: 'briefcase', title: 'See workload at a glance', description: 'Spot overloaded people and stalled work before deadlines slip.' },
+        { icon: 'shield', title: 'Keep every hand-off clean', description: 'Clear owners, due dates and approvals on every step, with a full history.' },
+    ];
+    features.style = edLight({ bgColor: ED_SAND, headingSizePx: 44, paddingTop: 96, paddingBottom: 96 });
+
+    const story = instantiatePreset(findPreset('content_media_split'));
+    story.props.eyebrow = 'Customer story';
+    story.props.headline = '“We stopped running the week from spreadsheets.”';
+    story.props.body = 'Our operations team used to spend Monday mornings rebuilding status reports. Now the board updates itself and our clients see progress without asking.';
+    story.props.bullets = ['Weekly reporting time cut from 6 hours to 20 minutes', 'Every client request has a single owner', 'Rolled out to 140 people in two weeks'];
+    story.props.mediaPosition = 'right';
+    story.props.imageUrl = ED_PHOTO_TEAM;
+    story.props.ctaText = 'Read the full story';
+    story.style = edDark({ headingSizePx: 40, paddingTop: 104, paddingBottom: 104 });
+
+    const bento = instantiatePreset(findPreset('bento_dark'));
+    bento.variant = 'light';
+    bento.props.eyebrow = 'Clarity over chaos';
+    bento.props.headline = 'Give your team the focus to do meaningful work';
+    bento.props.subheadline = 'Instead of managing disconnected systems, they manage outcomes.';
+    bento.props.items = [
+        { badge: 'Automation', title: 'Rules that run in the background', description: 'Route requests, nudge owners and update status the moment something changes.', span: 'wide' },
+        { badge: 'Approvals', title: 'Sign-off in one click', description: 'Reviewers approve from email or mobile with the full context attached.', span: 'normal' },
+        { badge: 'Portals', title: 'A window for clients', description: 'Share live progress without exposing internal notes.', span: 'normal' },
+        { badge: 'Insights', title: 'Know where time really goes', description: 'Cycle time, workload and bottlenecks, updated as work moves.', span: 'wide' },
+    ];
+    bento.style = edLight({ headingSizePx: 44, paddingTop: 96, paddingBottom: 96 });
+
+    const pricing = instantiatePreset(findPreset('pricing_3tier'));
+    pricing.props.eyebrow = 'Pricing';
+    pricing.props.headline = 'Choose a plan that fits your team';
+    pricing.props.subheadline = 'Start small, upgrade when the work grows. Every plan includes unlimited guests.';
+    pricing.props.tiers = [
+        { name: 'Starter', price: '$19', period: '/month', description: 'For small teams getting organised.', highlighted: false, badge: '', ctaText: 'Get started', ctaHref: '#lead-capture', features: ['Up to 10 members', 'Shared boards and requests', 'Basic automations'] },
+        { name: 'Team', price: '$49', period: '/month', description: 'For growing teams with real workflows.', highlighted: true, badge: 'Most popular', ctaText: 'Start free trial', ctaHref: '#lead-capture', features: ['Up to 50 members', 'Approvals and client portal', 'Advanced automations', 'Workload and time insights'] },
+        { name: 'Business', price: '$199', period: '/month', description: 'For organisations that need control.', highlighted: false, badge: '', ctaText: 'Talk to sales', ctaHref: '#lead-capture', features: ['Unlimited members', 'SSO and audit history', 'Priority support'] },
+    ];
+    pricing.style = edLight({ headingSizePx: 44, paddingTop: 96, paddingBottom: 96 });
+
+    const stats = instantiatePreset(findPreset('stats_kpi_bar'));
+    stats.props.items = [
+        { value: '−17%', label: 'Time spent on admin' },
+        { value: '40%', label: 'Faster approvals' },
+        { value: '3.2x', label: 'More work delivered on time' },
+        { value: '2 wks', label: 'Average rollout' },
+    ];
+    stats.style = edPhoto(ED_PHOTO_OFFICE, { paddingTop: 140, paddingBottom: 140, headingSizePx: 52 });
+
+    const steps = instantiatePreset(findPreset('timeline_how_it_works'));
+    steps.props.eyebrow = 'How it works';
+    steps.props.headline = 'Prepare your workspace, set up your process, see results';
+    steps.props.subheadline = 'Most teams are fully running in their first week.';
+    steps.props.items = [
+        { step: '01', title: 'Bring in your work', description: 'Import projects and requests, or connect the tools you already use.' },
+        { step: '02', title: 'Shape your process', description: 'Set owners, approval steps and automations that match how you work today.' },
+        { step: '03', title: 'Watch it run', description: 'Track progress live and let the reports write themselves.' },
+    ];
+    steps.style = edLight({ bgColor: ED_SAND, headingSizePx: 40, paddingTop: 96, paddingBottom: 96 });
+
+    const quotes = instantiatePreset(findPreset('testimonials_wall'));
+    quotes.props.anchor = 'customers';
+    quotes.props.eyebrow = 'Customers';
+    quotes.props.headline = 'Teams that switched never looked back';
+    quotes.props.items = [
+        { quote: 'For the first time, sales and delivery look at the same picture. Hand-offs went from messy to boring, in a good way.', author: 'Hannah Okafor', role: 'COO, Harbor & Co' },
+        { quote: 'Approvals that took three days now close the same afternoon. Our clients noticed before we told them.', author: 'Daniel Brooks', role: 'Head of Operations, Lumen Labs' },
+        { quote: 'We replaced four tools and a weekly status meeting. The team got their Mondays back.', author: 'Sofia Martins', role: 'Director, Westfield Studio' },
+    ];
+    quotes.style = edLight({ headingSizePx: 40, paddingTop: 96, paddingBottom: 96 });
+
+    const faq = instantiatePreset(findPreset('faq_accordion'));
+    faq.props.eyebrow = 'FAQ';
+    faq.props.headline = 'Everything you need to know';
+    faq.props.items = [
+        { question: 'How long does it take to get started?', answer: 'Most teams import their work and invite everyone in under an hour. Guided onboarding is included on every plan.' },
+        { question: 'Can we connect the tools we already use?', answer: 'Yes. Email, calendar, file storage and chat connect in a few clicks, and webhooks cover the rest.' },
+        { question: 'Is our data secure?', answer: 'Data is encrypted in transit and at rest, with role-based access and a full audit history.' },
+        { question: 'Can we change plans later?', answer: 'Upgrade or downgrade anytime. Changes are prorated automatically.' },
+    ];
+    faq.style = edLight({ headingSizePx: 40, paddingTop: 96, paddingBottom: 96 });
+
+    const form = instantiatePreset(findPreset('lead_capture_section'));
+    form.props.eyebrow = 'Get a walkthrough';
+    form.props.headline = 'See it with your own workflow';
+    form.props.subheadline = 'Tell us a little about your team and we will set up a tailored demo.';
+    form.props.submitText = 'Book my demo';
+    form.style = edLight({ bgColor: ED_SAND, headingSizePx: 40, paddingTop: 88, paddingBottom: 88 });
+
+    const cta = instantiatePreset(findPreset('cta_banner_brand'));
+    cta.props.headline = 'Make complex work feel simple.';
+    cta.props.subheadline = 'Join the teams who run their week from one calm workspace.';
+    cta.props.primaryCtaText = 'Get started free';
+    cta.props.secondaryCtaText = 'Book a demo';
+    cta.props.secondaryCtaHref = '#lead-capture';
+    cta.style = edPhoto(ED_PHOTO_DESK, { bgOverlayOpacity: 70, headingSizePx: 56, paddingTop: 150, paddingBottom: 150 });
+
+    const footer = instantiatePreset(findPreset('footer_dark'));
+    footer.props.brand = brand;
+    footer.props.tagline = 'One calm workspace for requests, approvals and delivery.';
+    footer.style = edDark({ paddingTop: 72, paddingBottom: 48 });
+
+    return [nav, hero, logos, features, story, bento, pricing, stats, steps, quotes, faq, form, cta, footer];
+}
+
 export const STARTER_PAGE_TEMPLATES: StarterPageTemplate[] = [
+    {
+        key: 'editorial_saas',
+        name: 'Editorial SaaS (Warm & Minimal)',
+        category: 'Software & SaaS',
+        description:
+            'Paper-toned, photo-led product site: split hero with live metric card, logo strip, feature cards, dark customer story, bento, pricing, stats over photo, process steps, FAQ and closing CTA.',
+        accent: '#1B1A18',
+        theme: {
+            primaryColor: '#1B1A18',
+            accentColor: '#1B1A18',
+            backgroundColor: '#F4F2EE',
+            textColor: '#1B1A18',
+            fontFamily: 'inter',
+            buttonRadius: 'rounded-full',
+        },
+        buildBlocks: (brand = 'Northline') => buildEditorialSaasBlocks(brand),
+    },
     {
         key: 'saas_launch',
         name: 'SaaS Product Launch',
