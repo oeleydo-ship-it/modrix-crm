@@ -1,46 +1,23 @@
 import React, { useState } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
-    Activity as ActivityIcon,
-    AlertTriangle,
-    ArrowUpRight,
     BookOpen,
-    Bot,
-    Briefcase,
-    Calendar,
     Check,
-    CheckCircle2,
     CheckSquare,
-    Crown,
-    FileText,
-    FolderKanban,
     Home,
-    Layers,
-    LayoutGrid,
     Mail,
     MessageSquare,
     Phone,
     Plus,
-    Receipt,
-    Settings,
     ShieldCheck,
-    Smartphone,
     Sparkles,
-    TrendingUp,
-    UserPlus,
     Users,
     X,
 } from 'lucide-react';
 import AppLayout, { openAiCopilot } from '@/Layouts/AppLayout';
 import ModuleGuideModal from '@/Components/Onboarding/ModuleGuideModal';
 import { MODULE_GUIDE_CATALOG } from '@/lib/moduleGuideCatalog';
-import {
-    Badge,
-    PriorityBadge,
-    ScoreBadge,
-    StageBadge,
-    TaskStatusBadge,
-} from '@/Components/Badge';
+import { Badge, StageBadge } from '@/Components/Badge';
 import type {
     Activity,
     ActivityType,
@@ -159,12 +136,6 @@ const activityIcons: Record<ActivityType, React.ElementType> = {
     note: MessageSquare,
 };
 
-const copilotQuickPrompts = [
-    'Summarize pipeline risks',
-    'Prioritize overdue tasks',
-    'Review top open deals',
-];
-
 function insightEntityUrl(insight: AiInsight): string | null {
     if (!insight.entity_id) return null;
     switch (insight.entity_type) {
@@ -202,14 +173,12 @@ export default function Dashboard({
         if (typeof window === 'undefined') return false;
         return window.sessionStorage.getItem('modrix_dismiss_2fa_banner') === '1';
     });
-    const [show2faGuide, setShow2faGuide] = useState(false);
     const canMutate = currentRole !== 'viewer';
     const resolvedPlanSummary = planSummary ?? plan;
     const resolvedPlans = plans ?? planCatalog ?? [];
     const resolvedInsights = insights ?? aiInsights ?? [];
     const isOwner = Boolean(resolvedPlanSummary?.is_owner ?? currentRole === 'owner');
 
-    const [selectedStage, setSelectedStage] = useState<DealStage | null>(null);
     const [dismissingId, setDismissingId] = useState<number | null>(null);
     const [planModalOpen, setPlanModalOpen] = useState(false);
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
@@ -272,15 +241,6 @@ export default function Dashboard({
         );
     };
 
-    const maxStageValue = Math.max(
-        1,
-        ...pipelineByStage.map((s) => Number(s.value ?? 0)),
-    );
-
-    const selectedStageData = selectedStage
-        ? pipelineByStage.find((s) => s.stage === selectedStage)
-        : null;
-
     const handleDismissInsight = (id: number) => {
         if (!canMutate) return;
         setDismissingId(id);
@@ -307,248 +267,117 @@ export default function Dashboard({
     };
 
     const firstName = auth.user?.name?.split(' ')[0] ?? 'there';
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
+    const openStages: DealStage[] = ['lead', 'qualified', 'proposal', 'negotiation'];
+    const openStageRows = openStages.map(
+        (stage) =>
+            pipelineByStage.find((s) => s.stage === stage) ?? { stage, count: 0, value: 0 },
+    );
+    const openPipelineTotal = openStageRows.reduce((sum, row) => sum + Number(row.value ?? 0), 0);
+    const overdueCount = kpis?.overdueTasks ?? 0;
+    const showTwoFaNotice = !twoFactorEnabled && !twoFaBannerDismissed;
+
+    const dismissTwoFa = () => {
+        setTwoFaBannerDismissed(true);
+        if (typeof window !== 'undefined') {
+            window.sessionStorage.setItem('modrix_dismiss_2fa_banner', '1');
+        }
+    };
+
+    const isTaskOverdue = (task: Task) =>
+        Boolean(
+            task.due_date &&
+                task.status !== 'done' &&
+                new Date(task.due_date) < new Date(new Date().toDateString()),
+        );
+
+    const cardTitle = 'text-[14px] font-semibold text-[var(--crm-text)]';
+    const cardLink =
+        'inline-flex items-center gap-1 rounded text-[12.5px] font-semibold text-[var(--crm-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--crm-accent)]';
 
     return (
         <AppLayout
-            title="Executive Overview"
-            subtitle={`Microsoft 365-grade workspace command center for ${currentOrg?.name ?? 'your workspace'}`}
-            headerIcon={
-                <Home className="h-5 w-5 text-[var(--crm-text-muted)]" />
-            }
+            title={`${greeting}, ${firstName}`}
+            subtitle={`Here's where ${currentOrg?.name ?? 'your workspace'} stands today.`}
+            headerIcon={<Home className="h-5 w-5 text-[var(--crm-text-muted)]" />}
             headerActions={
                 <div className="flex items-center gap-2">
+                    {canMutate && (
+                        <button
+                            type="button"
+                            onClick={() => setActivityModalOpen(true)}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                        >
+                            <Phone className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                            Log activity
+                        </button>
+                    )}
                     <Link
                         href="/deals"
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        View Pipeline
-                        <ArrowUpRight className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                    </Link>
-                    <Link
-                        href="/ai/insights"
                         className="inline-flex items-center gap-1.5 rounded-md bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
                     >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        AI Insights
+                        <Plus className="h-3.5 w-3.5" />
+                        New deal
                     </Link>
                 </div>
             }
         >
-            <div className="space-y-4">
-                {!twoFactorEnabled && !twoFaBannerDismissed && (
-                    <section
-                        aria-label="Enable Two-Factor Authentication recommendation"
-                        className="polaris-card border-[#0078D4]/30 bg-gradient-to-r from-[#EFF6FC] via-white to-[#F3F8FF] p-4 dark:border-sky-500/30 dark:from-sky-950/40 dark:via-slate-900 dark:to-slate-900"
-                    >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="flex items-start gap-3">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0078D4]/10 text-[#0078D4] dark:bg-sky-500/20 dark:text-sky-300">
-                                    <ShieldCheck className="h-5 w-5" />
-                                </div>
-                                <div>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <h2 className="text-[14px] font-bold text-[var(--crm-text)]">
-                                            Protect your account with Two-Factor Authentication (Authenticator App)
-                                        </h2>
-                                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                                            Security Suggestion
-                                        </span>
-                                    </div>
-                                    <p className="mt-0.5 text-[12.5px] text-[var(--crm-text-muted)]">
-                                        Add an extra layer of protection to your CRM login using a 6-digit TOTP authenticator app.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setShow2faGuide((v) => !v)}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                                >
-                                    <Smartphone className="h-3.5 w-3.5 text-[#0078D4]" />
-                                    {show2faGuide ? 'Hide Instructions' : 'How to Activate'}
-                                </button>
-                                <Link
-                                    href="/settings?tab=profile#two-factor"
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0078D4] px-3.5 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
-                                >
-                                    <ShieldCheck className="h-3.5 w-3.5" />
-                                    Enable Authenticator
-                                </Link>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setTwoFaBannerDismissed(true);
-                                        if (typeof window !== 'undefined') {
-                                            window.sessionStorage.setItem(
-                                                'modrix_dismiss_2fa_banner',
-                                                '1',
-                                            );
-                                        }
-                                    }}
-                                    aria-label="Dismiss security suggestion"
-                                    className="rounded-lg p-1.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            </div>
-                        </div>
-
-                        {show2faGuide && (
-                            <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-[#0078D4]/15 pt-3 sm:grid-cols-3">
-                                <div className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-2.5 text-[12px]">
-                                    <span className="font-bold text-[#0078D4]">
-                                        1. Install an App:
-                                    </span>{' '}
-                                    Open Google Authenticator, Microsoft Authenticator, Authy, or 1Password on your device.
-                                </div>
-                                <div className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-2.5 text-[12px]">
-                                    <span className="font-bold text-[#0078D4]">
-                                        2. Scan QR Code:
-                                    </span>{' '}
-                                    Go to <strong>Settings → Profile → Two-Factor Authentication</strong> and click <strong>Enable Authenticator 2FA</strong> to reveal your QR code.
-                                </div>
-                                <div className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-2.5 text-[12px]">
-                                    <span className="font-bold text-[#0078D4]">
-                                        3. Confirm Code:
-                                    </span>{' '}
-                                    Enter the 6-digit code shown in your app and save your backup recovery codes.
-                                </div>
-                            </div>
-                        )}
-                    </section>
-                )}
-
-                {/* 1. Top Quick Action Toolbar (M365 Admin Command Bar) */}
-                <section
-                    role="toolbar"
-                    aria-label="Dashboard quick actions"
-                    className="polaris-card fluent-compact flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4"
-                >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--crm-surface-muted)] px-2.5 py-1 text-[12px] font-semibold text-[var(--crm-text)]">
-                            <LayoutGrid className="h-3.5 w-3.5 text-[#0078D4] dark:text-sky-400" />
-                            Dashboard view
-                        </span>
-
-                        <span className="mx-1 hidden h-4 w-px bg-[var(--crm-border)] sm:inline-block" />
-
-                        <Link
-                            href="/deals"
-                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <Plus className="h-3.5 w-3.5 text-[#0078D4] dark:text-sky-400" />
-                            New Deal
-                        </Link>
-                        <Link
-                            href="/contacts"
-                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <UserPlus className="h-3.5 w-3.5 text-[#0078D4] dark:text-sky-400" />
-                            New Contact
-                        </Link>
-                        {canMutate && (
-                            <button
-                                type="button"
-                                onClick={() => setActivityModalOpen(true)}
-                                className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+            <div className="mx-auto max-w-[1280px] space-y-4">
+                {/* Notices: short, dismissible */}
+                {(showTwoFaNotice || showGuideBanner) && (
+                    <div className="space-y-2">
+                        {showTwoFaNotice && (
+                            <div
+                                role="note"
+                                className="flex items-start gap-3 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3.5 py-2 text-[13px]"
                             >
-                                <Plus className="h-3.5 w-3.5 text-[#0078D4] dark:text-sky-400" />
-                                Log Activity
-                            </button>
-                        )}
-                        <Link
-                            href="/chat?mode=team"
-                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <MessageSquare className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                            Team Chat
-                        </Link>
-                        <Link
-                            href="/setup"
-                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <Settings className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                            Module Setup
-                        </Link>
-                        <button
-                            type="button"
-                            onClick={() => setGuideModalModule('contacts')}
-                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <BookOpen className="h-3.5 w-3.5 text-[#0078D4] dark:text-sky-400" />
-                            Module Guide
-                        </button>
-                        <Link
-                            href="/onboarding"
-                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            <Layers className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                            Customize Modules
-                        </Link>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-[12px] text-[var(--crm-text-muted)]">
-                        <span className="hidden sm:inline">Workspace:</span>
-                        <span className="font-semibold text-[var(--crm-text)]">
-                            {currentOrg?.name ?? 'ModrixCRM'}
-                        </span>
-                    </div>
-                </section>
-
-                {/* Workspace Onboarding & Module Guide Banner */}
-                {showGuideBanner && (
-                    <section className="polaris-card p-4">
-                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                            <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                                        <CheckCircle2 className="h-3 w-3" />
-                                        {activeModuleItems.length} Active Modules
-                                    </span>
-                                    <h3 className="text-[14px] font-bold text-[var(--crm-text)]">
-                                        Workspace Module Guide & Tailored Setup
-                                    </h3>
+                                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--crm-accent)]" />
+                                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                                    <p className="text-[var(--crm-text)]">
+                                        Turn on two-factor sign-in to protect your account.
+                                    </p>
+                                    <Link href="/settings?tab=profile#two-factor" className={cardLink}>
+                                        Set up two-factor
+                                    </Link>
                                 </div>
-                                <p className="mt-0.5 text-[12.5px] text-[var(--crm-text-muted)]">
-                                    Click any active module below to view its step-by-step quick-start guide, or open Onboarding to enable/disable modules or display all.
-                                </p>
-                                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                                    {activeModuleItems.slice(0, 9).map((mod) => {
-                                        const ModIcon = mod.icon;
-                                        return (
-                                            <button
-                                                key={mod.key}
-                                                type="button"
-                                                onClick={() => setGuideModalModule(mod.key)}
-                                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                                            >
-                                                <ModIcon className="h-3 w-3 text-[#0078D4] dark:text-sky-400" />
-                                                {mod.name}
-                                            </button>
-                                        );
-                                    })}
-                                    {activeModuleItems.length > 9 && (
+                                <button
+                                    type="button"
+                                    onClick={dismissTwoFa}
+                                    aria-label="Dismiss two-factor notice"
+                                    className="rounded p-1 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        )}
+                        {showGuideBanner && (
+                            <div
+                                role="note"
+                                className="flex items-start gap-3 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3.5 py-2 text-[13px]"
+                            >
+                                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[var(--crm-accent)]" />
+                                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                                    <p className="text-[var(--crm-text)]">
+                                        {activeModuleItems.length} modules are turned on. Each has a short
+                                        getting-started guide.
+                                    </p>
+                                    <span className="flex gap-4">
                                         <button
                                             type="button"
-                                            onClick={() => setGuideModalModule('contacts')}
-                                            className="rounded-lg bg-[var(--crm-surface-muted)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
+                                            onClick={() =>
+                                                setGuideModalModule(activeModuleItems[0]?.key ?? 'contacts')
+                                            }
+                                            className={cardLink}
                                         >
-                                            +{activeModuleItems.length - 9} more guides
+                                            Open guides
                                         </button>
-                                    )}
+                                        <Link href="/onboarding" className={cardLink}>
+                                            Choose modules
+                                        </Link>
+                                    </span>
                                 </div>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-2">
-                                <Link
-                                    href="/onboarding"
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
-                                >
-                                    <Layers className="h-3.5 w-3.5" />
-                                    Customize Modules & Features
-                                </Link>
                                 <button
                                     type="button"
                                     onClick={() =>
@@ -558,679 +387,332 @@ export default function Dashboard({
                                             { preserveScroll: true },
                                         )
                                     }
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                    title="Dismiss guide banner"
+                                    aria-label="Dismiss module guide notice"
+                                    className="rounded p-1 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
                                 >
-                                    <X className="h-4 w-4" />
+                                    <X className="h-3.5 w-3.5" />
                                 </button>
                             </div>
-                        </div>
-                    </section>
+                        )}
+                    </div>
                 )}
 
-                {/* 2. AI Copilot Hero Banner */}
-                <section className="relative overflow-hidden rounded-lg border border-[#C7E0F4] bg-gradient-to-r from-[#F0F6FF] via-[#F7FAFF] to-[#EEF2FF] p-4 shadow-2xs dark:border-sky-500/25 dark:from-[#121D33] dark:via-[#141A29] dark:to-[#1B1833] sm:p-5">
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="flex items-start gap-3.5">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0078D4] text-white shadow-xs dark:bg-sky-500">
-                                <Bot className="h-5 w-5" />
-                            </div>
-                            <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#0078D4]/10 px-2 py-0.5 text-[11px] font-semibold leading-tight text-[#005A9E] dark:bg-sky-400/15 dark:text-sky-300">
-                                        <Sparkles className="h-3 w-3" />
-                                        Modrix AI Copilot
-                                    </span>
-                                    <span className="text-[12px] text-[var(--crm-text-muted)] tabular-nums">
-                                        {aiUsed.toLocaleString()} / {aiLimit.toLocaleString()} credits used
-                                    </span>
-                                </div>
-                                <h2 className="mt-1 text-[17px] font-bold tracking-tight text-[var(--crm-text)]">
-                                    Welcome back, {firstName} — Ask AI ModrixCRM anything about your pipeline
-                                </h2>
-                                <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
-                                    {resolvedInsights.length > 0
-                                        ? `${resolvedInsights.length} proactive AI insight${resolvedInsights.length === 1 ? '' : 's'} ready for review, plus ${kpis?.openTasks ?? 0} open tasks across ${kpis?.activeProjects ?? 0} active projects.`
-                                        : `Tracking ${formatCurrency(kpis?.pipelineValue)} in active pipeline with a ${Number(kpis?.winRate ?? 0).toFixed(1)}% win rate.`}
-                                </p>
-
-                                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                                    {copilotQuickPrompts.map((prompt) => (
-                                        <button
-                                            key={prompt}
-                                            type="button"
-                                            onClick={() => openAiCopilot()}
-                                            className="fluent-compact inline-flex items-center gap-1 rounded-full border border-[#C7E0F4] bg-white/85 px-2.5 py-1 text-[12px] font-semibold text-[#005A9E] transition hover:border-[#0078D4] hover:bg-white dark:border-sky-500/30 dark:bg-slate-900/70 dark:text-sky-300 dark:hover:bg-slate-900"
-                                        >
-                                            <Sparkles className="h-3 w-3" />
-                                            {prompt}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
+                {/* Headline numbers + pipeline by stage */}
+                <section aria-label="Key numbers" className="polaris-card p-4 sm:p-5">
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+                        <div>
+                            <dt className="text-[12.5px] text-[var(--crm-text-muted)]">Open pipeline</dt>
+                            <dd className="mt-1 text-[24px] font-bold leading-none tracking-tight text-[var(--crm-text)] tabular-nums">
+                                {formatCurrency(openPipelineTotal)}
+                            </dd>
                         </div>
-
-                        <div className="flex shrink-0 items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() => openAiCopilot()}
-                                className="inline-flex items-center gap-2 rounded-md bg-[#0078D4] px-4 py-2 text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#106EBE] dark:bg-sky-500 dark:hover:bg-sky-400"
+                        <div>
+                            <dt className="text-[12.5px] text-[var(--crm-text-muted)]">Won revenue</dt>
+                            <dd className="mt-1 text-[24px] font-bold leading-none tracking-tight text-[var(--crm-text)] tabular-nums">
+                                {formatCurrency(kpis?.wonRevenue)}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-[12.5px] text-[var(--crm-text-muted)]">Win rate</dt>
+                            <dd className="mt-1 text-[24px] font-bold leading-none tracking-tight text-[var(--crm-text)] tabular-nums">
+                                {Number(kpis?.winRate ?? 0).toFixed(1)}%
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-[12.5px] text-[var(--crm-text-muted)]">Overdue tasks</dt>
+                            <dd
+                                className={`mt-1 text-[24px] font-bold leading-none tracking-tight tabular-nums ${
+                                    overdueCount > 0
+                                        ? 'text-[#C4262E] dark:text-rose-400'
+                                        : 'text-[var(--crm-text)]'
+                                }`}
                             >
-                                <Sparkles className="h-4 w-4" />
-                                Ask AI ModrixCRM
-                            </button>
+                                {overdueCount}
+                                <span className="ml-1.5 text-[13px] font-medium text-[var(--crm-text-muted)]">
+                                    of {kpis?.openTasks ?? 0} open
+                                </span>
+                            </dd>
                         </div>
-                    </div>
-                </section>
+                    </dl>
 
-                {/* 3. "Essentials" High-Density 3-Column Grid */}
-                <section aria-label="Workspace essentials">
-                    <div className="mb-2 flex items-center justify-between">
-                        <h2 className="text-[14px] font-semibold text-[var(--crm-text)]">
-                            Essentials
-                        </h2>
-                        <span className="text-[12px] text-[var(--crm-text-muted)]">
-                            Live revenue, delivery &amp; workspace capacity
-                        </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                        {/* Essentials Card 1: Pipeline & Revenue */}
-                        <div className="polaris-card flex flex-col justify-between p-4">
-                            <div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#EFF6FC] text-[#0078D4] dark:bg-sky-500/15 dark:text-sky-400">
-                                            <TrendingUp className="h-4 w-4" />
-                                        </div>
-                                        <h3 className="fluent-card-title text-[14px] font-semibold text-[var(--crm-text)]">
-                                            Pipeline &amp; Revenue
-                                        </h3>
-                                    </div>
-                                    {selectedStageData && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedStage(null)}
-                                            className="fluent-compact rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--crm-text)] hover:border-[var(--crm-border-strong)]"
-                                        >
-                                            {stageLabels[selectedStageData.stage]} ({selectedStageData.count}) ×
-                                        </button>
-                                    )}
-                                </div>
-
-                                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Won Revenue
-                                        </div>
-                                        <div className="mt-0.5 text-[16px] font-bold text-[var(--crm-text)] tabular-nums">
-                                            {formatCurrency(kpis?.wonRevenue)}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Pipeline Value
-                                        </div>
-                                        <div className="mt-0.5 text-[16px] font-bold text-[var(--crm-text)] tabular-nums">
-                                            {formatCurrency(kpis?.pipelineValue)}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Weighted Forecast
-                                        </div>
-                                        <div className="mt-0.5 text-[14px] font-semibold text-[var(--crm-text)] tabular-nums">
-                                            {formatCurrency(kpis?.weightedForecast)}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Win Rate
-                                        </div>
-                                        <div className="mt-0.5 text-[14px] font-semibold text-[#107C10] tabular-nums dark:text-emerald-400">
-                                            {Number(kpis?.winRate ?? 0).toFixed(1)}%
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Compact Stage Progress Bars */}
-                                <div className="mt-3.5 space-y-1.5">
-                                    {pipelineByStage.map((row) => {
-                                        const pct = Math.max(
-                                            row.value > 0 ? 6 : 0,
-                                            Math.round((Number(row.value) / maxStageValue) * 100),
-                                        );
-                                        const isSelected = selectedStage === row.stage;
-                                        return (
-                                            <button
-                                                key={row.stage}
-                                                type="button"
-                                                onClick={() =>
-                                                    setSelectedStage((prev) =>
-                                                        prev === row.stage ? null : row.stage,
-                                                    )
-                                                }
-                                                className={`block w-full rounded-md px-1.5 py-1 text-left transition ${
-                                                    isSelected
-                                                        ? 'bg-[#EFF6FC] ring-1 ring-[#0078D4] dark:bg-sky-500/10 dark:ring-sky-500'
-                                                        : 'hover:bg-[var(--crm-surface-muted)]'
-                                                }`}
-                                            >
-                                                <div className="mb-1 flex items-center justify-between text-[12px]">
-                                                    <span className="font-semibold text-[var(--crm-text)]">
-                                                        {stageLabels[row.stage]}
-                                                        <span className="ml-1.5 font-normal text-[var(--crm-text-muted)] tabular-nums">
-                                                            ({row.count})
-                                                        </span>
-                                                    </span>
-                                                    <span className="font-semibold text-[var(--crm-text)] tabular-nums">
-                                                        {formatCurrency(row.value)}
-                                                    </span>
-                                                </div>
-                                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--crm-surface-muted)]">
-                                                    <div
-                                                        className={`h-full rounded-full transition-all duration-300 ${
-                                                            stageColors[row.stage] ?? 'bg-[var(--crm-accent)]'
-                                                        }`}
-                                                        style={{ width: `${pct}%` }}
-                                                    />
-                                                </div>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--crm-border)] pt-3">
-                                <Link
-                                    href={
-                                        selectedStageData
-                                            ? `/deals?stage=${selectedStageData.stage}`
-                                            : '/deals'
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-md bg-[var(--crm-primary)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
-                                >
-                                    <Briefcase className="h-3.5 w-3.5" />
-                                    View Pipeline
-                                </Link>
-                                <Link
-                                    href="/quotes"
-                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                                >
-                                    <FileText className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                                    View Quotes
-                                </Link>
-                            </div>
-                        </div>
-
-                        {/* Essentials Card 2: Team & Tasks */}
-                        <div className="polaris-card flex flex-col justify-between p-4">
-                            <div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#F0FDF4] text-[#107C10] dark:bg-emerald-500/15 dark:text-emerald-400">
-                                            <CheckSquare className="h-4 w-4" />
-                                        </div>
-                                        <h3 className="fluent-card-title text-[14px] font-semibold text-[var(--crm-text)]">
-                                            Team &amp; Tasks
-                                        </h3>
-                                    </div>
-                                    {(kpis?.overdueTasks ?? 0) > 0 && (
-                                        <span className="fluent-compact inline-flex items-center gap-1 rounded-full bg-[#FDE7E9] px-2 py-0.5 text-[11px] font-semibold text-[#A4262C] tabular-nums dark:bg-rose-500/15 dark:text-rose-300">
-                                            <AlertTriangle className="h-3 w-3" />
-                                            {kpis.overdueTasks} overdue
-                                        </span>
-                                    )}
-                                </div>
-
-                                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Open Tasks
-                                        </div>
-                                        <div className="mt-0.5 text-[16px] font-bold text-[var(--crm-text)] tabular-nums">
-                                            {kpis?.openTasks ?? 0}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Overdue Tasks
-                                        </div>
-                                        <div
-                                            className={`mt-0.5 text-[16px] font-bold tabular-nums ${
-                                                (kpis?.overdueTasks ?? 0) > 0
-                                                    ? 'text-[#D13438] dark:text-rose-400'
-                                                    : 'text-[var(--crm-text)]'
-                                            }`}
-                                        >
-                                            {kpis?.overdueTasks ?? 0}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Active Projects
-                                        </div>
-                                        <div className="mt-0.5 text-[14px] font-semibold text-[var(--crm-text)] tabular-nums">
-                                            {kpis?.activeProjects ?? 0}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Contacts
-                                        </div>
-                                        <div className="mt-0.5 text-[14px] font-semibold text-[var(--crm-text)] tabular-nums">
-                                            {kpis?.contactsCount ?? 0}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Upcoming Task Checklist */}
-                                <div className="mt-3.5 divide-y divide-[var(--crm-border)] rounded-md border border-[var(--crm-border)]">
-                                    {upcomingTasks.length === 0 ? (
-                                        <p className="py-6 text-center text-[12.5px] text-[var(--crm-text-muted)]">
-                                            All caught up — no upcoming tasks.
-                                        </p>
-                                    ) : (
-                                        upcomingTasks.slice(0, 4).map((task) => {
-                                            const isOverdue =
-                                                task.due_date &&
-                                                task.status !== 'done' &&
-                                                new Date(task.due_date) <
-                                                    new Date(new Date().toDateString());
-                                            return (
-                                                <Link
-                                                    key={task.id}
-                                                    href={`/projects/${task.project_id}`}
-                                                    className="flex items-center justify-between gap-2 px-2.5 py-2 transition hover:bg-[var(--crm-surface-muted)]/60"
-                                                >
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="truncate text-[12.5px] font-semibold text-[var(--crm-text)]">
-                                                            {task.title}
-                                                        </p>
-                                                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                                                            <TaskStatusBadge status={task.status} />
-                                                            <PriorityBadge priority={task.priority} />
-                                                        </div>
-                                                    </div>
-                                                    <span
-                                                        className={`inline-flex shrink-0 items-center gap-1 text-[11.5px] tabular-nums ${
-                                                            isOverdue
-                                                                ? 'font-semibold text-[#D13438] dark:text-rose-400'
-                                                                : 'text-[var(--crm-text-muted)]'
-                                                        }`}
-                                                    >
-                                                        <Calendar className="h-3 w-3" />
-                                                        {formatDate(task.due_date)}
-                                                    </span>
-                                                </Link>
-                                            );
-                                        })
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--crm-border)] pt-3">
-                                <Link
-                                    href="/tasks"
-                                    className="inline-flex items-center gap-1 rounded-md bg-[var(--crm-primary)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
-                                >
-                                    <CheckSquare className="h-3.5 w-3.5" />
-                                    Open My Tasks
-                                </Link>
-                                <Link
-                                    href="/projects"
-                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                                >
-                                    <FolderKanban className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                                    View Projects
-                                </Link>
-                            </div>
-                        </div>
-
-                        {/* Essentials Card 3: Workspace & Plan */}
-                        <div className="polaris-card flex flex-col justify-between p-4">
-                            <div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#F5F3FF] text-[#5B5FC7] dark:bg-indigo-500/15 dark:text-indigo-400">
-                                            <Crown className="h-4 w-4" />
-                                        </div>
-                                        <h3 className="fluent-card-title text-[14px] font-semibold text-[var(--crm-text)]">
-                                            Workspace &amp; Plan
-                                        </h3>
-                                    </div>
-                                    <Badge
-                                        variant={
-                                            activePlanKey === 'enterprise'
-                                                ? 'violet'
-                                                : activePlanKey === 'pro'
-                                                  ? 'indigo'
-                                                  : 'emerald'
-                                        }
-                                        dot
-                                    >
-                                        {resolvedPlanSummary?.name ?? 'Free'}
-                                    </Badge>
-                                </div>
-
-                                <div className="mt-3 flex items-baseline justify-between rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-3 py-2">
-                                    <div>
-                                        <div className="text-[11.5px] text-[var(--crm-text-muted)]">
-                                            Current Subscription
-                                        </div>
-                                        <div className="mt-0.5 text-[14px] font-semibold text-[var(--crm-text)]">
-                                            {resolvedPlanSummary?.name ?? 'Free'} Plan
-                                        </div>
-                                    </div>
-                                    <span className="text-[15px] font-bold text-[var(--crm-accent)] tabular-nums">
-                                        {formatPlanPrice(resolvedPlanSummary?.price_monthly ?? 0)}/mo
-                                    </span>
-                                </div>
-
-                                {/* Usage Meters */}
-                                <div className="mt-3 space-y-2.5">
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 px-3 py-2">
-                                        <div className="flex items-center justify-between text-[12px]">
-                                            <span className="font-medium text-[var(--crm-text-muted)]">
-                                                Team Seats
-                                            </span>
-                                            <span className="font-semibold text-[var(--crm-text)] tabular-nums">
-                                                {seatUsed} / {seatLimit}
-                                            </span>
-                                        </div>
-                                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--crm-border)]">
-                                            <div
-                                                className="h-full rounded-full bg-[#0078D4] transition-all dark:bg-sky-500"
-                                                style={{ width: `${seatPct}%` }}
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 px-3 py-2">
-                                        <div className="flex items-center justify-between text-[12px]">
-                                            <span className="font-medium text-[var(--crm-text-muted)]">
-                                                AI Credits
-                                            </span>
-                                            <span className="font-semibold text-[var(--crm-text)] tabular-nums">
-                                                {aiUsed.toLocaleString()} / {aiLimit.toLocaleString()}
-                                            </span>
-                                        </div>
-                                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--crm-border)]">
-                                            <div
-                                                className={`h-full rounded-full transition-all ${
-                                                    aiPct >= 90
-                                                        ? 'bg-[#D13438] dark:bg-rose-500'
-                                                        : 'bg-[var(--crm-accent)]'
-                                                }`}
-                                                style={{ width: `${aiPct}%` }}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {(resolvedPlanSummary?.features?.length ?? 0) > 0 && (
-                                    <div className="mt-3 space-y-1">
-                                        {(resolvedPlanSummary?.features ?? []).slice(0, 3).map((feat) => (
-                                            <div
-                                                key={feat}
-                                                className="flex items-center gap-1.5 text-[12px] text-[var(--crm-text-muted)]"
-                                            >
-                                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#107C10] dark:text-emerald-400" />
-                                                <span className="truncate">{feat}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--crm-border)] pt-3">
-                                <Link
-                                    href="/invoices"
-                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                                >
-                                    <Receipt className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                                    View Invoices
-                                </Link>
-                                <Link
-                                    href="/setup"
-                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                                >
-                                    <Settings className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                                    Module Setup
-                                </Link>
-                                {activePlans.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setPlanModalOpen(true)}
-                                        className="inline-flex items-center gap-1 rounded-md bg-[var(--crm-primary)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
-                                    >
-                                        <Layers className="h-3.5 w-3.5" />
-                                        {isOwner ? 'Plans' : 'View Plans'}
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {/* 4. Bottom 2-Column Operational Grid */}
-                <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                    {/* Left: Active Deals Table */}
-                    <div className="polaris-card overflow-hidden lg:col-span-7">
-                        <div className="flex items-center justify-between border-b border-[var(--crm-border)] px-4 py-3">
-                            <div>
-                                <h2 className="fluent-card-title text-[14px] font-semibold text-[var(--crm-text)]">
-                                    Active Deals
-                                </h2>
-                                <p className="text-[12px] text-[var(--crm-text-muted)]">
-                                    Recent opportunities with stage &amp; AI win probability
-                                </p>
-                            </div>
-                            <Link
-                                href="/deals"
-                                className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--crm-accent)] hover:underline"
-                            >
-                                All deals
-                                <ArrowUpRight className="h-3.5 w-3.5" />
+                    <div className="mt-5 border-t border-[var(--crm-border)] pt-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                Open pipeline by stage
+                            </h2>
+                            <Link href="/deals" className={cardLink}>
+                                View pipeline
                             </Link>
                         </div>
 
-                        <div className="overflow-x-auto">
-                            {recentDeals.length === 0 ? (
-                                <p className="py-10 text-center text-[13px] text-[var(--crm-text-muted)]">
-                                    No deals yet. Create your first deal from the toolbar above.
-                                </p>
-                            ) : (
-                                <table className="w-full text-left text-[13.5px]">
-                                    <thead>
-                                        <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12px] font-semibold text-[var(--crm-text-muted)]">
-                                            <th className="px-4 py-2.5 font-semibold">Deal</th>
-                                            <th className="px-3 py-2.5 font-semibold">Stage</th>
-                                            <th className="px-3 py-2.5 text-right font-semibold">
-                                                Value
-                                            </th>
-                                            <th className="px-4 py-2.5 text-right font-semibold">
-                                                Win Prob
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-[var(--crm-border)]">
-                                        {recentDeals.map((deal) => (
-                                            <tr
-                                                key={deal.id}
-                                                className="transition hover:bg-[var(--crm-surface-muted)]/60"
-                                            >
-                                                <td className="px-4 py-2.5">
-                                                    <Link
-                                                        href="/deals"
-                                                        className="font-semibold text-[var(--crm-text)] hover:text-[var(--crm-accent)]"
-                                                    >
-                                                        {deal.title}
-                                                    </Link>
-                                                    {deal.company && (
-                                                        <div className="text-[12px] text-[var(--crm-text-muted)]">
-                                                            {deal.company.name}
-                                                        </div>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    <StageBadge stage={deal.stage} />
-                                                </td>
-                                                <td className="px-3 py-2.5 text-right font-semibold text-[var(--crm-text)] tabular-nums">
-                                                    {formatCurrency(deal.value)}
-                                                </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
-                                                    <ScoreBadge
-                                                        score={deal.ai_win_score}
-                                                        suffix="%"
-                                                    />
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            )}
-                        </div>
-                    </div>
+                        {openPipelineTotal > 0 ? (
+                            <div
+                                className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-[var(--crm-surface-muted)]"
+                                role="img"
+                                aria-label={openStageRows
+                                    .map((r) => `${stageLabels[r.stage]} ${formatCurrency(r.value)}`)
+                                    .join(', ')}
+                            >
+                                {openStageRows
+                                    .filter((r) => Number(r.value) > 0)
+                                    .map((row) => (
+                                        <div
+                                            key={row.stage}
+                                            className={`h-full ${stageColors[row.stage]} border-r-2 border-[var(--crm-surface)] last:border-r-0`}
+                                            style={{
+                                                width: `${(Number(row.value) / openPipelineTotal) * 100}%`,
+                                            }}
+                                        />
+                                    ))}
+                            </div>
+                        ) : (
+                            <p className="mt-2 text-[12.5px] text-[var(--crm-text-muted)]">
+                                No open deals yet. Add one to see your pipeline here.
+                            </p>
+                        )}
 
-                    {/* Right: AI Insights & Recent Activity Feed */}
-                    <div className="flex flex-col gap-4 lg:col-span-5">
-                        {/* Actionable AI Alerts */}
-                        <div className="polaris-card p-4">
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                    <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#EFF6FC] text-[#0078D4] dark:bg-sky-500/15 dark:text-sky-400">
-                                        <Sparkles className="h-3.5 w-3.5" />
-                                    </div>
-                                    <div>
-                                        <h2 className="fluent-card-title text-[14px] font-semibold text-[var(--crm-text)]">
-                                            AI Insights
-                                        </h2>
-                                        <p className="text-[12px] text-[var(--crm-text-muted)]">
-                                            Proactive risks &amp; opportunities
-                                        </p>
-                                    </div>
-                                </div>
-                                <Link
-                                    href="/ai/insights"
-                                    className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--crm-accent)] hover:underline"
-                                >
-                                    All Insights
-                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                        <ul className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+                            {openStageRows.map((row) => (
+                                <li key={row.stage}>
+                                    <Link
+                                        href={`/deals?stage=${row.stage}`}
+                                        className="group block rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--crm-accent)]"
+                                    >
+                                        <span className="flex items-center gap-1.5 text-[12.5px] text-[var(--crm-text-muted)] group-hover:text-[var(--crm-text)]">
+                                            <span
+                                                className={`inline-block h-2 w-2 rounded-full ${stageColors[row.stage]}`}
+                                            />
+                                            {stageLabels[row.stage]}
+                                            <span className="tabular-nums">({row.count})</span>
+                                        </span>
+                                        <span className="mt-0.5 block text-[13.5px] font-semibold text-[var(--crm-text)] tabular-nums">
+                                            {formatCurrency(row.value)}
+                                        </span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </section>
+
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                    {/* Left column */}
+                    <div className="flex flex-col gap-4 lg:col-span-7">
+                        <section className="polaris-card overflow-hidden" aria-labelledby="dash-deals">
+                            <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+                                <h2 id="dash-deals" className={cardTitle}>
+                                    Recent deals
+                                </h2>
+                                <Link href="/deals" className={cardLink}>
+                                    All deals
                                 </Link>
                             </div>
-
-                            <div className="mt-3 space-y-2">
-                                {resolvedInsights.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-[var(--crm-border-strong)] p-4 text-center">
-                                        <Sparkles className="mb-1.5 h-4 w-4 text-[var(--crm-text-muted)]" />
-                                        <p className="text-[12.5px] text-[var(--crm-text-muted)]">
-                                            No active AI alerts right now.
-                                        </p>
-                                    </div>
-                                ) : (
-                                    resolvedInsights.slice(0, 3).map((insight) => {
-                                        const link = insightEntityUrl(insight);
-                                        return (
-                                            <div
-                                                key={insight.id}
-                                                className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 p-2.5 transition hover:border-[var(--crm-border-strong)]"
+                            {recentDeals.length === 0 ? (
+                                <p className="px-4 pb-5 pt-2 text-[13px] text-[var(--crm-text-muted)]">
+                                    No deals yet. Use New deal to add your first one.
+                                </p>
+                            ) : (
+                                <ul className="divide-y divide-[var(--crm-border)] border-t border-[var(--crm-border)]">
+                                    {recentDeals.slice(0, 5).map((deal) => (
+                                        <li key={deal.id}>
+                                            <Link
+                                                href="/deals"
+                                                className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-[var(--crm-surface-muted)]/60"
                                             >
-                                                <div className="flex items-start justify-between gap-2">
-                                                    <div className="flex flex-wrap items-center gap-1.5">
-                                                        <Badge variant="indigo">
-                                                            {insight.category}
-                                                        </Badge>
-                                                        <ScoreBadge
-                                                            score={insight.confidence}
-                                                            suffix="% conf"
-                                                        />
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-[13px] font-semibold text-[var(--crm-text)]">
+                                                        {deal.title}
+                                                    </p>
+                                                    {deal.company && (
+                                                        <p className="truncate text-[12px] text-[var(--crm-text-muted)]">
+                                                            {deal.company.name}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <span className="hidden sm:block">
+                                                    <StageBadge stage={deal.stage} />
+                                                </span>
+                                                <span className="w-24 shrink-0 text-right text-[13px] font-semibold text-[var(--crm-text)] tabular-nums">
+                                                    {formatCurrency(deal.value)}
+                                                </span>
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </section>
+
+                        <section className="polaris-card overflow-hidden" aria-labelledby="dash-activity">
+                            <div className="px-4 pb-2 pt-3.5">
+                                <h2 id="dash-activity" className={cardTitle}>
+                                    Recent activity
+                                </h2>
+                            </div>
+                            {recentActivities.length === 0 ? (
+                                <p className="px-4 pb-5 pt-2 text-[13px] text-[var(--crm-text-muted)]">
+                                    Calls, emails and meetings you log will show up here.
+                                </p>
+                            ) : (
+                                <ul className="divide-y divide-[var(--crm-border)] border-t border-[var(--crm-border)]">
+                                    {recentActivities.slice(0, 4).map((act) => {
+                                        const Icon = activityIcons[act.type] ?? MessageSquare;
+                                        const related =
+                                            act.contact?.name ?? act.deal?.title ?? act.project?.name;
+                                        return (
+                                            <li key={act.id} className="flex items-start gap-3 px-4 py-2.5">
+                                                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-[13px] text-[var(--crm-text)]">
+                                                        {act.subject}
+                                                    </p>
+                                                    <p className="truncate text-[12px] text-[var(--crm-text-muted)]">
+                                                        {act.actor?.name ?? 'System'}
+                                                        {related ? `, ${related}` : ''}
+                                                    </p>
+                                                </div>
+                                                <span className="shrink-0 text-[12px] text-[var(--crm-text-muted)] tabular-nums">
+                                                    {formatDate(act.created_at)}
+                                                </span>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </section>
+                    </div>
+
+                    {/* Right column */}
+                    <div className="flex flex-col gap-4 lg:col-span-5">
+                        <section className="polaris-card overflow-hidden" aria-labelledby="dash-tasks">
+                            <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+                                <h2 id="dash-tasks" className={cardTitle}>
+                                    Up next
+                                </h2>
+                                <Link href="/tasks" className={cardLink}>
+                                    My tasks
+                                </Link>
+                            </div>
+                            {upcomingTasks.length === 0 ? (
+                                <p className="px-4 pb-5 pt-2 text-[13px] text-[var(--crm-text-muted)]">
+                                    You're all caught up.
+                                </p>
+                            ) : (
+                                <ul className="divide-y divide-[var(--crm-border)] border-t border-[var(--crm-border)]">
+                                    {upcomingTasks.slice(0, 5).map((task) => {
+                                        const overdue = isTaskOverdue(task);
+                                        return (
+                                            <li key={task.id}>
+                                                <Link
+                                                    href={task.project_id ? `/projects/${task.project_id}` : '/tasks'}
+                                                    className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-[var(--crm-surface-muted)]/60"
+                                                >
+                                                    <CheckSquare className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
+                                                    <p className="min-w-0 flex-1 truncate text-[13px] text-[var(--crm-text)]">
+                                                        {task.title}
+                                                    </p>
+                                                    <span
+                                                        className={`shrink-0 text-[12px] tabular-nums ${
+                                                            overdue
+                                                                ? 'font-semibold text-[#C4262E] dark:text-rose-400'
+                                                                : 'text-[var(--crm-text-muted)]'
+                                                        }`}
+                                                    >
+                                                        {overdue ? 'Overdue, ' : ''}
+                                                        {formatDate(task.due_date)}
+                                                    </span>
+                                                </Link>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </section>
+
+                        <section className="polaris-card overflow-hidden" aria-labelledby="dash-ai">
+                            <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+                                <h2 id="dash-ai" className={cardTitle}>
+                                    AI insights
+                                </h2>
+                                <button
+                                    type="button"
+                                    onClick={() => openAiCopilot()}
+                                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--crm-border-strong)] px-2.5 py-1 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                                >
+                                    <Sparkles className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                    Ask AI
+                                </button>
+                            </div>
+                            {resolvedInsights.length === 0 ? (
+                                <p className="px-4 pb-5 pt-2 text-[13px] text-[var(--crm-text-muted)]">
+                                    Nothing needs your attention right now.
+                                </p>
+                            ) : (
+                                <>
+                                    <ul className="divide-y divide-[var(--crm-border)] border-t border-[var(--crm-border)]">
+                                        {resolvedInsights.slice(0, 2).map((insight) => {
+                                            const link = insightEntityUrl(insight);
+                                            return (
+                                                <li key={insight.id} className="flex items-start gap-2 px-4 py-2.5">
+                                                    <div className="min-w-0 flex-1">
+                                                        {link ? (
+                                                            <Link
+                                                                href={link}
+                                                                className="text-[13px] font-semibold text-[var(--crm-text)] hover:text-[var(--crm-accent)]"
+                                                            >
+                                                                {insight.title}
+                                                            </Link>
+                                                        ) : (
+                                                            <p className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                                                {insight.title}
+                                                            </p>
+                                                        )}
+                                                        <p className="mt-0.5 line-clamp-2 text-[12px] text-[var(--crm-text-muted)]">
+                                                            {insight.summary}
+                                                        </p>
                                                     </div>
                                                     {canMutate && (
                                                         <button
                                                             type="button"
                                                             disabled={dismissingId === insight.id}
                                                             onClick={() => handleDismissInsight(insight.id)}
-                                                            className="rounded p-0.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface)] hover:text-[var(--crm-text)]"
-                                                            title="Dismiss insight"
+                                                            aria-label={`Dismiss insight: ${insight.title}`}
+                                                            className="rounded p-1 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)] disabled:opacity-50"
                                                         >
                                                             <X className="h-3.5 w-3.5" />
                                                         </button>
                                                     )}
-                                                </div>
-                                                <h3 className="mt-1.5 text-[13px] font-semibold text-[var(--crm-text)]">
-                                                    {insight.title}
-                                                </h3>
-                                                <p className="mt-0.5 line-clamp-2 text-[12px] text-[var(--crm-text-muted)]">
-                                                    {insight.summary}
-                                                </p>
-                                                {link && (
-                                                    <Link
-                                                        href={link}
-                                                        className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--crm-accent)] hover:underline"
-                                                    >
-                                                        Inspect {insight.entity_type}
-                                                        <ArrowUpRight className="h-3 w-3" />
-                                                    </Link>
-                                                )}
-                                            </div>
-                                        );
-                                    })
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Recent Activity Stream */}
-                        <div className="polaris-card flex flex-col">
-                            <div className="flex items-center justify-between border-b border-[var(--crm-border)] px-4 py-3">
-                                <h2 className="fluent-card-title text-[14px] font-semibold text-[var(--crm-text)]">
-                                    Recent Activity Feed
-                                </h2>
-                                <ActivityIcon className="h-4 w-4 text-[var(--crm-text-muted)]" />
-                            </div>
-
-                            <div className="divide-y divide-[var(--crm-border)] px-4">
-                                {recentActivities.length === 0 ? (
-                                    <p className="py-6 text-center text-[12.5px] text-[var(--crm-text-muted)]">
-                                        No recent activity logged.
-                                    </p>
-                                ) : (
-                                    recentActivities.slice(0, 5).map((act) => {
-                                        const Icon = activityIcons[act.type] ?? MessageSquare;
-                                        return (
-                                            <div
-                                                key={act.id}
-                                                className="flex items-start gap-2.5 py-2.5"
-                                            >
-                                                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-accent)]">
-                                                    <Icon className="h-3.5 w-3.5" />
-                                                </div>
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="truncate text-[13px] font-semibold text-[var(--crm-text)]">
-                                                        {act.subject}
-                                                    </p>
-                                                    <p className="mt-0.5 truncate text-[12px] text-[var(--crm-text-muted)]">
-                                                        {act.actor?.name ?? 'System'}
-                                                        {act.contact
-                                                            ? ` · ${act.contact.name}`
-                                                            : act.deal
-                                                              ? ` · ${act.deal.title}`
-                                                              : act.project
-                                                                ? ` · ${act.project.name}`
-                                                                : ''}
-                                                    </p>
-                                                </div>
-                                                <span className="shrink-0 text-[11px] text-[var(--crm-text-muted)] tabular-nums">
-                                                    {formatDate(act.created_at)}
-                                                </span>
-                                            </div>
-                                        );
-                                    })
-                                )}
-                            </div>
-                        </div>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                    {resolvedInsights.length > 2 && (
+                                        <div className="border-t border-[var(--crm-border)] px-4 py-2">
+                                            <Link href="/ai/insights" className={cardLink}>
+                                                See all {resolvedInsights.length} insights
+                                            </Link>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </section>
                     </div>
-                </section>
+                </div>
+
+                {/* Plan and usage, kept quiet */}
+                <p className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-2 text-[12.5px] text-[var(--crm-text-muted)]">
+                    <span>
+                        {resolvedPlanSummary?.name ?? 'Free'} plan: {seatUsed} of {seatLimit} seats,{' '}
+                        <span className={aiPct >= 90 ? 'font-semibold text-[#C4262E] dark:text-rose-400' : ''}>
+                            {aiUsed.toLocaleString()} of {aiLimit.toLocaleString()} AI credits
+                        </span>{' '}
+                        used
+                    </span>
+                    {activePlans.length > 0 && (
+                        <button type="button" onClick={() => setPlanModalOpen(true)} className={cardLink}>
+                            {isOwner ? 'Change plan' : 'View plans'}
+                        </button>
+                    )}
+                </p>
             </div>
 
             {/* Quick Log Activity Modal */}
