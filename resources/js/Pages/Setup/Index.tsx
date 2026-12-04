@@ -30,6 +30,7 @@ import Badge from '@/Components/Badge';
 import IntegrationsSyncPanel from '@/Components/Setup/IntegrationsSyncPanel';
 import { LEAD_FORM_DESIGN_TEMPLATES } from '@/Components/LeadForms/designTemplates';
 import { LeadFormTemplateThumbnail } from '@/Components/LeadForms/LeadFormTemplateThumbnail';
+import { DocumentTemplateThumbnail } from '@/Components/Invoicing/DocumentTemplateThumbnail';
 import { CURRENCY_OPTIONS } from '@/lib/currencies';
 import type {
     DealStage,
@@ -1642,22 +1643,22 @@ export default function SetupIndex({
                                                     {
                                                         id: 'modern_a4' as DocumentTemplateStyle,
                                                         name: 'Modern A4',
-                                                        desc: 'Top accent bar & clean table',
+                                                        desc: 'Thin top rule, shaded table head',
                                                     },
                                                     {
                                                         id: 'classic_a4' as DocumentTemplateStyle,
                                                         name: 'Classic A4',
-                                                        desc: 'Formal serif & double rules',
+                                                        desc: 'Serif type, heavy double rules',
                                                     },
                                                     {
                                                         id: 'minimal_a4' as DocumentTemplateStyle,
                                                         name: 'Minimal A4',
-                                                        desc: 'Swiss whitespace & hairlines',
+                                                        desc: 'No rules, whitespace and hairlines',
                                                     },
                                                     {
                                                         id: 'executive_a4' as DocumentTemplateStyle,
                                                         name: 'Executive A4',
-                                                        desc: 'Bold colored header banner',
+                                                        desc: 'Solid header banner',
                                                     },
                                                 ] as const
                                             ).map((tpl) => {
@@ -1683,40 +1684,11 @@ export default function SetupIndex({
                                                                 : 'border-[var(--crm-border)] bg-[var(--crm-surface)] hover:border-[var(--crm-border-strong)]'
                                                         }`}
                                                     >
-                                                        {/* Mini A4 visual preview */}
-                                                        <div className="mb-2.5 h-16 w-full overflow-hidden rounded border border-[#E5E7EB] bg-white p-1.5">
-                                                            {tpl.id === 'modern_a4' && (
-                                                                <div
-                                                                    className="mb-1.5 h-1.5 w-full rounded-xs"
-                                                                    style={{
-                                                                        backgroundColor:
-                                                                            config.sales
-                                                                                .document_accent_color ||
-                                                                            '#008060',
-                                                                    }}
-                                                                />
-                                                            )}
-                                                            {tpl.id === 'executive_a4' && (
-                                                                <div
-                                                                    className="mb-1.5 h-4 w-full rounded-xs"
-                                                                    style={{
-                                                                        backgroundColor:
-                                                                            config.sales
-                                                                                .document_accent_color ||
-                                                                            '#008060',
-                                                                    }}
-                                                                />
-                                                            )}
-                                                            {tpl.id === 'classic_a4' && (
-                                                                <div className="mb-1.5 border-b-2 border-[#111827] pb-1 text-[8px] font-bold text-[#111827]">
-                                                                    INVOICE
-                                                                </div>
-                                                            )}
-                                                            <div className="space-y-1">
-                                                                <div className="h-1.5 w-2/3 rounded bg-[#E5E7EB]" />
-                                                                <div className="h-1 w-full rounded bg-[#F3F4F6]" />
-                                                                <div className="h-1 w-5/6 rounded bg-[#F3F4F6]" />
-                                                            </div>
+                                                        <div className="mb-2.5 rounded-lg bg-[var(--crm-surface-muted)] px-3 py-3">
+                                                            <DocumentTemplateThumbnail
+                                                                style={tpl.id}
+                                                                kind={group.field === 'invoice_template_style' ? 'invoice' : 'quote'}
+                                                            />
                                                         </div>
                                                         <div className="flex items-center justify-between">
                                                             <span className="text-[12.5px] font-semibold text-[var(--crm-text)]">
