@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import CanvasFrame, { queryCanvas } from '@/Components/PageBuilder/CanvasFrame';
 import { Link } from '@inertiajs/react';
 import axios from 'axios';
 import {
@@ -1733,8 +1734,10 @@ export default function PageBuilderStudio({
                         const href = anchor.getAttribute('href') || '';
                         if (href.length > 1 && canvasScrollRef.current) {
                             e.preventDefault();
-                            const targetEl =
-                                canvasScrollRef.current.querySelector(href);
+                            const targetEl = queryCanvas(
+                                canvasScrollRef.current,
+                                href,
+                            );
                             targetEl?.scrollIntoView({
                                 behavior: 'smooth',
                                 block: 'start',
@@ -1787,405 +1790,412 @@ export default function PageBuilderStudio({
                             )}
                         </div>
 
-                        {/* Optional Top Announcement Bar Preview */}
-                        {theme.announcementEnabled &&
-                            theme.announcementText && (
-                                <div
-                                    className="flex flex-wrap items-center justify-center gap-2 px-4 py-2 text-center text-xs font-semibold text-white"
-                                    style={{
-                                        backgroundColor:
-                                            theme.primaryColor || '#102D84',
-                                    }}
-                                >
-                                    <span>{theme.announcementText}</span>
-                                    {theme.announcementCtaText && (
-                                        <a
-                                            href={
-                                                theme.announcementCtaHref || '#'
-                                            }
-                                            onClick={(e) => e.preventDefault()}
-                                            className="underline opacity-95 hover:opacity-100"
-                                        >
-                                            {theme.announcementCtaText} &rarr;
-                                        </a>
-                                    )}
-                                </div>
-                            )}
-
-                        {blocks.length === 0 ? (
-                            <div
-                                onDragOver={(e) => {
-                                    e.preventDefault();
-                                    setDropIndex(0);
-                                }}
-                                onDragLeave={() => setDropIndex(null)}
-                                onDrop={(e) => {
-                                    e.preventDefault();
-                                    handleDropAt(0);
-                                }}
-                                className={`flex min-h-[420px] flex-col items-center justify-center border-2 border-dashed p-10 text-center transition ${
-                                    dropIndex === 0
-                                        ? 'border-blue-600 bg-blue-50/70'
-                                        : 'border-slate-300 bg-slate-50'
-                                }`}
-                            >
-                                <Layers className="h-10 w-10 text-slate-400" />
-                                <h3 className="mt-3 text-base font-bold text-slate-800">
-                                    Drop Ready Design Blocks Here
-                                </h3>
-                                <p className="mt-1 max-w-sm text-xs text-slate-500">
-                                    Drag blocks from the left library onto this canvas, or load a full-page Starter Template.
-                                </p>
-                            </div>
-                        ) : (
-                            blocks.map((blk, idx) => {
-                                if (previewMode && blk.visible === false) {
-                                    return null;
-                                }
-                                const isSelected =
-                                    !previewMode && selectedBlockId === blk.id;
-                                return (
-                                    <React.Fragment key={blk.id}>
-                                        {/* Drop Slot + Hover Quick-Insert Pill Before Block */}
-                                        {!previewMode && (
-                                            <div
-                                                onDragOver={(e) => {
-                                                    e.preventDefault();
-                                                    setDropIndex(idx);
-                                                }}
-                                                onDragLeave={() =>
-                                                    setDropIndex(null)
+                        <CanvasFrame
+                            enabled={viewport !== 'desktop'}
+                            backgroundColor={theme.backgroundColor || '#FFFFFF'}
+                            textColor={theme.textColor || '#0F172A'}
+                            title={`${viewport === 'mobile' ? 'Mobile' : 'Tablet'} preview`}
+                        >
+                            {/* Optional Top Announcement Bar Preview */}
+                            {theme.announcementEnabled &&
+                                theme.announcementText && (
+                                    <div
+                                        className="flex flex-wrap items-center justify-center gap-2 px-4 py-2 text-center text-xs font-semibold text-white"
+                                        style={{
+                                            backgroundColor:
+                                                theme.primaryColor || '#102D84',
+                                        }}
+                                    >
+                                        <span>{theme.announcementText}</span>
+                                        {theme.announcementCtaText && (
+                                            <a
+                                                href={
+                                                    theme.announcementCtaHref || '#'
                                                 }
-                                                onDrop={(e) => {
-                                                    e.preventDefault();
-                                                    handleDropAt(idx);
-                                                }}
-                                                className={`group/slot relative flex items-center justify-center text-[11px] font-semibold transition-all ${
-                                                    dropIndex === idx
-                                                        ? 'h-11 border-y-2 border-dashed border-blue-600 bg-blue-500/15 text-blue-700'
-                                                        : isDraggingAny
-                                                          ? 'h-5 bg-blue-500/5 text-blue-500 hover:h-9 hover:bg-blue-500/15'
-                                                          : 'h-0 hover:h-7'
-                                                }`}
+                                                onClick={(e) => e.preventDefault()}
+                                                className="underline opacity-95 hover:opacity-100"
                                             >
-                                                {dropIndex === idx ? (
-                                                    'Drop here to insert block'
-                                                ) : !isDraggingAny ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setInsertModalIndex(
-                                                                idx,
-                                                            )
-                                                        }
-                                                        className="z-20 hidden items-center gap-1 rounded-full border border-blue-300 bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-blue-700 shadow-sm group-hover/slot:inline-flex hover:bg-blue-600 hover:text-white"
-                                                    >
-                                                        <Plus className="h-3 w-3" />
-                                                        Insert Section Here
-                                                    </button>
-                                                ) : null}
-                                            </div>
+                                                {theme.announcementCtaText} &rarr;
+                                            </a>
                                         )}
+                                    </div>
+                                )}
 
-                                        <div
-                                            onDragOver={(e) => {
-                                                if (
-                                                    !previewMode &&
-                                                    isDraggingAny
-                                                ) {
-                                                    e.preventDefault();
-                                                }
-                                            }}
-                                            onMouseDownCapture={(e) => {
-                                                if (previewMode) return;
-                                                const onToolbar = (
-                                                    e.target as HTMLElement | null
-                                                )?.closest(
-                                                    '[data-pb-block-toolbar]',
-                                                );
-                                                if (!onToolbar) {
-                                                    activateBlockForEditing(
-                                                        blk.id,
-                                                    );
-                                                }
-                                            }}
-                                            onFocusCapture={(e) => {
-                                                if (previewMode) return;
-                                                const onToolbar = (
-                                                    e.target as HTMLElement | null
-                                                )?.closest(
-                                                    '[data-pb-block-toolbar]',
-                                                );
-                                                if (!onToolbar) {
-                                                    activateBlockForEditing(
-                                                        blk.id,
-                                                    );
-                                                }
-                                            }}
-                                            onClick={() => {
-                                                activateBlockForEditing(blk.id);
-                                            }}
-                                            className={`group relative transition ${
-                                                blk.visible === false
-                                                    ? 'opacity-40'
-                                                    : ''
-                                            } ${
-                                                isSelected
-                                                    ? 'ring-2 ring-inset ring-blue-600'
-                                                    : !previewMode
-                                                      ? 'hover:ring-1 hover:ring-inset hover:ring-blue-400'
-                                                      : ''
-                                            }`}
-                                        >
-                                            {/* Floating Drag Handle + Action Toolbar */}
+                            {blocks.length === 0 ? (
+                                <div
+                                    onDragOver={(e) => {
+                                        e.preventDefault();
+                                        setDropIndex(0);
+                                    }}
+                                    onDragLeave={() => setDropIndex(null)}
+                                    onDrop={(e) => {
+                                        e.preventDefault();
+                                        handleDropAt(0);
+                                    }}
+                                    className={`flex min-h-[420px] flex-col items-center justify-center border-2 border-dashed p-10 text-center transition ${
+                                        dropIndex === 0
+                                            ? 'border-blue-600 bg-blue-50/70'
+                                            : 'border-slate-300 bg-slate-50'
+                                    }`}
+                                >
+                                    <Layers className="h-10 w-10 text-slate-400" />
+                                    <h3 className="mt-3 text-base font-bold text-slate-800">
+                                        Drop Ready Design Blocks Here
+                                    </h3>
+                                    <p className="mt-1 max-w-sm text-xs text-slate-500">
+                                        Drag blocks from the left library onto this canvas, or load a full-page Starter Template.
+                                    </p>
+                                </div>
+                            ) : (
+                                blocks.map((blk, idx) => {
+                                    if (previewMode && blk.visible === false) {
+                                        return null;
+                                    }
+                                    const isSelected =
+                                        !previewMode && selectedBlockId === blk.id;
+                                    return (
+                                        <React.Fragment key={blk.id}>
+                                            {/* Drop Slot + Hover Quick-Insert Pill Before Block */}
                                             {!previewMode && (
                                                 <div
-                                                    data-pb-block-toolbar="1"
-                                                    onClick={(e) =>
-                                                        e.stopPropagation()
+                                                    onDragOver={(e) => {
+                                                        e.preventDefault();
+                                                        setDropIndex(idx);
+                                                    }}
+                                                    onDragLeave={() =>
+                                                        setDropIndex(null)
                                                     }
-                                                    className={`absolute right-3 z-30 flex items-center gap-1 rounded-lg border border-slate-200 bg-white/95 px-2 py-1 text-xs text-slate-700 shadow-md backdrop-blur transition ${
-                                                        idx === 0
-                                                            ? 'bottom-0 translate-y-1/2'
-                                                            : 'top-0 -translate-y-1/2'
-                                                    } ${
-                                                        isSelected
-                                                            ? 'opacity-100'
-                                                            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        handleDropAt(idx);
+                                                    }}
+                                                    className={`group/slot relative flex items-center justify-center text-[11px] font-semibold transition-all ${
+                                                        dropIndex === idx
+                                                            ? 'h-11 border-y-2 border-dashed border-blue-600 bg-blue-500/15 text-blue-700'
+                                                            : isDraggingAny
+                                                              ? 'h-5 bg-blue-500/5 text-blue-500 hover:h-9 hover:bg-blue-500/15'
+                                                              : 'h-0 hover:h-7'
                                                     }`}
                                                 >
-                                                    <span
-                                                        draggable
-                                                        onDragStart={(e) => {
-                                                            e.stopPropagation();
-                                                            e.dataTransfer.effectAllowed =
-                                                                'move';
-                                                            e.dataTransfer.setData(
-                                                                'text/plain',
-                                                                blk.id,
-                                                            );
-                                                            setDraggingBlockId(
-                                                                blk.id,
-                                                            );
-                                                            setDraggingPreset(
-                                                                null,
-                                                            );
-                                                        }}
-                                                        onDragEnd={() => {
-                                                            setDraggingBlockId(
-                                                                null,
-                                                            );
-                                                            setDropIndex(null);
-                                                        }}
-                                                        className="inline-flex cursor-grab items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-blue-700 active:cursor-grabbing"
-                                                        title="Drag to reorder block"
-                                                    >
-                                                        <GripVertical className="h-3 w-3" />
-                                                        {blk.type.replace(
-                                                            '_',
-                                                            ' ',
-                                                        )}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        disabled={idx === 0}
-                                                        onClick={() =>
-                                                            moveBlock(
-                                                                idx,
-                                                                idx - 1,
-                                                            )
-                                                        }
-                                                        className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"
-                                                        title="Move Up"
-                                                    >
-                                                        <ArrowUp className="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={
-                                                            idx ===
-                                                            blocks.length - 1
-                                                        }
-                                                        onClick={() =>
-                                                            moveBlock(
-                                                                idx,
-                                                                idx + 1,
-                                                            )
-                                                        }
-                                                        className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"
-                                                        title="Move Down"
-                                                    >
-                                                        <ArrowDown className="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setSelectedBlockId(
-                                                                blk.id,
-                                                            );
-                                                            setRightTab(
-                                                                'inspector',
-                                                            );
-                                                            setRightCollapsed(
-                                                                false,
-                                                            );
-                                                        }}
-                                                        className="rounded p-1 hover:bg-slate-100"
-                                                        title="Open Block Settings"
-                                                    >
-                                                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            saveBlockToUserLibrary(
-                                                                blk,
-                                                            )
-                                                        }
-                                                        className="rounded p-1 hover:bg-slate-100"
-                                                        title="Save Block to My Reusable Library"
-                                                    >
-                                                        <BookmarkPlus className="h-3.5 w-3.5 text-indigo-600" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            duplicateBlock(blk)
-                                                        }
-                                                        className="rounded p-1 hover:bg-slate-100"
-                                                        title="Duplicate Block (Ctrl+D)"
-                                                    >
-                                                        <Copy className="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            toggleBlockVisible(
-                                                                blk.id,
-                                                            )
-                                                        }
-                                                        className="rounded p-1 hover:bg-slate-100"
-                                                        title="Show / Hide"
-                                                    >
-                                                        {blk.visible ===
-                                                        false ? (
-                                                            <EyeOff className="h-3.5 w-3.5" />
-                                                        ) : (
-                                                            <Eye className="h-3.5 w-3.5" />
-                                                        )}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            deleteBlock(blk.id)
-                                                        }
-                                                        className="rounded p-1 text-rose-600 hover:bg-rose-50"
-                                                        title="Delete Block"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </button>
+                                                    {dropIndex === idx ? (
+                                                        'Drop here to insert block'
+                                                    ) : !isDraggingAny ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setInsertModalIndex(
+                                                                    idx,
+                                                                )
+                                                            }
+                                                            className="z-20 hidden items-center gap-1 rounded-full border border-blue-300 bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-blue-700 shadow-sm group-hover/slot:inline-flex hover:bg-blue-600 hover:text-white"
+                                                        >
+                                                            <Plus className="h-3 w-3" />
+                                                            Insert Section Here
+                                                        </button>
+                                                    ) : null}
                                                 </div>
                                             )}
 
-                                            <BlockRenderer
-                                                block={blk}
-                                                theme={theme}
-                                                pageSlug={slug}
-                                                leadForms={leadForms}
-                                                pageLeadFormId={
-                                                    leadFormId
-                                                        ? Number(leadFormId)
-                                                        : null
-                                                }
-                                                isBuilder={!previewMode}
-                                                inStudioPreview={previewMode}
-                                                viewport={viewport}
-                                                replayToken={
-                                                    replayTokens[blk.id] ?? 0
-                                                }
-                                                onPropChange={
-                                                    !previewMode
-                                                        ? (k, v) =>
-                                                              updateBlockPropById(
-                                                                  blk.id,
-                                                                  k,
-                                                                  v,
-                                                              )
-                                                        : undefined
-                                                }
-                                                onPickImage={
-                                                    !previewMode
-                                                        ? (apply) =>
-                                                              openMediaPicker(
-                                                                  apply,
-                                                              )
-                                                        : undefined
-                                                }
-                                            />
-                                        </div>
-                                    </React.Fragment>
-                                );
-                            })
-                        )}
+                                            <div
+                                                onDragOver={(e) => {
+                                                    if (
+                                                        !previewMode &&
+                                                        isDraggingAny
+                                                    ) {
+                                                        e.preventDefault();
+                                                    }
+                                                }}
+                                                onMouseDownCapture={(e) => {
+                                                    if (previewMode) return;
+                                                    const onToolbar = (
+                                                        e.target as HTMLElement | null
+                                                    )?.closest(
+                                                        '[data-pb-block-toolbar]',
+                                                    );
+                                                    if (!onToolbar) {
+                                                        activateBlockForEditing(
+                                                            blk.id,
+                                                        );
+                                                    }
+                                                }}
+                                                onFocusCapture={(e) => {
+                                                    if (previewMode) return;
+                                                    const onToolbar = (
+                                                        e.target as HTMLElement | null
+                                                    )?.closest(
+                                                        '[data-pb-block-toolbar]',
+                                                    );
+                                                    if (!onToolbar) {
+                                                        activateBlockForEditing(
+                                                            blk.id,
+                                                        );
+                                                    }
+                                                }}
+                                                onClick={() => {
+                                                    activateBlockForEditing(blk.id);
+                                                }}
+                                                className={`group relative transition ${
+                                                    blk.visible === false
+                                                        ? 'opacity-40'
+                                                        : ''
+                                                } ${
+                                                    isSelected
+                                                        ? 'ring-2 ring-inset ring-blue-600'
+                                                        : !previewMode
+                                                          ? 'hover:ring-1 hover:ring-inset hover:ring-blue-400'
+                                                          : ''
+                                                }`}
+                                            >
+                                                {/* Floating Drag Handle + Action Toolbar */}
+                                                {!previewMode && (
+                                                    <div
+                                                        data-pb-block-toolbar="1"
+                                                        onClick={(e) =>
+                                                            e.stopPropagation()
+                                                        }
+                                                        className={`absolute right-3 z-30 flex items-center gap-1 rounded-lg border border-slate-200 bg-white/95 px-2 py-1 text-xs text-slate-700 shadow-md backdrop-blur transition ${
+                                                            idx === 0
+                                                                ? 'bottom-0 translate-y-1/2'
+                                                                : 'top-0 -translate-y-1/2'
+                                                        } ${
+                                                            isSelected
+                                                                ? 'opacity-100'
+                                                                : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'
+                                                        }`}
+                                                    >
+                                                        <span
+                                                            draggable
+                                                            onDragStart={(e) => {
+                                                                e.stopPropagation();
+                                                                e.dataTransfer.effectAllowed =
+                                                                    'move';
+                                                                e.dataTransfer.setData(
+                                                                    'text/plain',
+                                                                    blk.id,
+                                                                );
+                                                                setDraggingBlockId(
+                                                                    blk.id,
+                                                                );
+                                                                setDraggingPreset(
+                                                                    null,
+                                                                );
+                                                            }}
+                                                            onDragEnd={() => {
+                                                                setDraggingBlockId(
+                                                                    null,
+                                                                );
+                                                                setDropIndex(null);
+                                                            }}
+                                                            className="inline-flex cursor-grab items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-blue-700 active:cursor-grabbing"
+                                                            title="Drag to reorder block"
+                                                        >
+                                                            <GripVertical className="h-3 w-3" />
+                                                            {blk.type.replace(
+                                                                '_',
+                                                                ' ',
+                                                            )}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            disabled={idx === 0}
+                                                            onClick={() =>
+                                                                moveBlock(
+                                                                    idx,
+                                                                    idx - 1,
+                                                                )
+                                                            }
+                                                            className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"
+                                                            title="Move Up"
+                                                        >
+                                                            <ArrowUp className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={
+                                                                idx ===
+                                                                blocks.length - 1
+                                                            }
+                                                            onClick={() =>
+                                                                moveBlock(
+                                                                    idx,
+                                                                    idx + 1,
+                                                                )
+                                                            }
+                                                            className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"
+                                                            title="Move Down"
+                                                        >
+                                                            <ArrowDown className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSelectedBlockId(
+                                                                    blk.id,
+                                                                );
+                                                                setRightTab(
+                                                                    'inspector',
+                                                                );
+                                                                setRightCollapsed(
+                                                                    false,
+                                                                );
+                                                            }}
+                                                            className="rounded p-1 hover:bg-slate-100"
+                                                            title="Open Block Settings"
+                                                        >
+                                                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                saveBlockToUserLibrary(
+                                                                    blk,
+                                                                )
+                                                            }
+                                                            className="rounded p-1 hover:bg-slate-100"
+                                                            title="Save Block to My Reusable Library"
+                                                        >
+                                                            <BookmarkPlus className="h-3.5 w-3.5 text-indigo-600" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                duplicateBlock(blk)
+                                                            }
+                                                            className="rounded p-1 hover:bg-slate-100"
+                                                            title="Duplicate Block (Ctrl+D)"
+                                                        >
+                                                            <Copy className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                toggleBlockVisible(
+                                                                    blk.id,
+                                                                )
+                                                            }
+                                                            className="rounded p-1 hover:bg-slate-100"
+                                                            title="Show / Hide"
+                                                        >
+                                                            {blk.visible ===
+                                                            false ? (
+                                                                <EyeOff className="h-3.5 w-3.5" />
+                                                            ) : (
+                                                                <Eye className="h-3.5 w-3.5" />
+                                                            )}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                deleteBlock(blk.id)
+                                                            }
+                                                            className="rounded p-1 text-rose-600 hover:bg-rose-50"
+                                                            title="Delete Block"
+                                                        >
+                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </div>
+                                                )}
 
-                        {/* Final Bottom Drop Zone + Quick Add Button */}
-                        {!previewMode && blocks.length > 0 && (
-                            <div
-                                onDragOver={(e) => {
-                                    e.preventDefault();
-                                    setDropIndex(blocks.length);
-                                }}
-                                onDragLeave={() => setDropIndex(null)}
-                                onDrop={(e) => {
-                                    e.preventDefault();
-                                    handleDropAt(blocks.length);
-                                }}
-                                className={`flex items-center justify-center gap-3 border-t border-dashed border-slate-300 text-xs font-medium text-slate-500 transition-all ${
-                                    dropIndex === blocks.length
-                                        ? 'h-14 bg-blue-500/15 font-semibold text-blue-700'
-                                        : 'h-12 bg-slate-50 hover:bg-slate-100'
-                                }`}
-                            >
-                                <span>
-                                    Drop a Ready Design Block here or
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setInsertModalIndex(blocks.length)
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
-                                >
-                                    <Plus className="h-3 w-3" />
-                                    Browse &amp; Add Section
-                                </button>
-                            </div>
-                        )}
+                                                <BlockRenderer
+                                                    block={blk}
+                                                    theme={theme}
+                                                    pageSlug={slug}
+                                                    leadForms={leadForms}
+                                                    pageLeadFormId={
+                                                        leadFormId
+                                                            ? Number(leadFormId)
+                                                            : null
+                                                    }
+                                                    isBuilder={!previewMode}
+                                                    inStudioPreview={previewMode}
+                                                    viewport={viewport}
+                                                    replayToken={
+                                                        replayTokens[blk.id] ?? 0
+                                                    }
+                                                    onPropChange={
+                                                        !previewMode
+                                                            ? (k, v) =>
+                                                                  updateBlockPropById(
+                                                                      blk.id,
+                                                                      k,
+                                                                      v,
+                                                                  )
+                                                            : undefined
+                                                    }
+                                                    onPickImage={
+                                                        !previewMode
+                                                            ? (apply) =>
+                                                                  openMediaPicker(
+                                                                      apply,
+                                                                  )
+                                                            : undefined
+                                                    }
+                                                />
+                                            </div>
+                                        </React.Fragment>
+                                    );
+                                })
+                            )}
 
-                        {/* Floating Conversion CTA / WhatsApp Preview */}
-                        {theme.floatingCtaEnabled && (
-                            <div className="sticky bottom-4 z-20 flex justify-end px-4 pb-3 pointer-events-none">
-                                <span
-                                    className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold text-white shadow-xl"
-                                    style={{
-                                        backgroundColor:
-                                            theme.floatingCtaType === 'whatsapp'
-                                                ? '#16A34A'
-                                                : theme.primaryColor ||
-                                                  '#102D84',
+                            {/* Final Bottom Drop Zone + Quick Add Button */}
+                            {!previewMode && blocks.length > 0 && (
+                                <div
+                                    onDragOver={(e) => {
+                                        e.preventDefault();
+                                        setDropIndex(blocks.length);
                                     }}
+                                    onDragLeave={() => setDropIndex(null)}
+                                    onDrop={(e) => {
+                                        e.preventDefault();
+                                        handleDropAt(blocks.length);
+                                    }}
+                                    className={`flex items-center justify-center gap-3 border-t border-dashed border-slate-300 text-xs font-medium text-slate-500 transition-all ${
+                                        dropIndex === blocks.length
+                                            ? 'h-14 bg-blue-500/15 font-semibold text-blue-700'
+                                            : 'h-12 bg-slate-50 hover:bg-slate-100'
+                                    }`}
                                 >
-                                    {theme.floatingCtaType === 'whatsapp' ? (
-                                        <MessageCircle className="h-4 w-4" />
-                                    ) : theme.floatingCtaType === 'phone' ? (
-                                        <Phone className="h-4 w-4" />
-                                    ) : (
-                                        <Sparkles className="h-4 w-4" />
-                                    )}
-                                    {theme.floatingCtaLabel || 'Chat with Us'}
-                                </span>
-                            </div>
-                        )}
+                                    <span>
+                                        Drop a Ready Design Block here or
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setInsertModalIndex(blocks.length)
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                                    >
+                                        <Plus className="h-3 w-3" />
+                                        Browse &amp; Add Section
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Floating Conversion CTA / WhatsApp Preview */}
+                            {theme.floatingCtaEnabled && (
+                                <div className="sticky bottom-4 z-20 flex justify-end px-4 pb-3 pointer-events-none">
+                                    <span
+                                        className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold text-white shadow-xl"
+                                        style={{
+                                            backgroundColor:
+                                                theme.floatingCtaType === 'whatsapp'
+                                                    ? '#16A34A'
+                                                    : theme.primaryColor ||
+                                                      '#102D84',
+                                        }}
+                                    >
+                                        {theme.floatingCtaType === 'whatsapp' ? (
+                                            <MessageCircle className="h-4 w-4" />
+                                        ) : theme.floatingCtaType === 'phone' ? (
+                                            <Phone className="h-4 w-4" />
+                                        ) : (
+                                            <Sparkles className="h-4 w-4" />
+                                        )}
+                                        {theme.floatingCtaLabel || 'Chat with Us'}
+                                    </span>
+                                </div>
+                            )}
+                        </CanvasFrame>
                     </div>
                 </div>
 
