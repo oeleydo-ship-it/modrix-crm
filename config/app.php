@@ -30,6 +30,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Demo Mode
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, the database seeder creates the demo workspaces and users
+    | (including superadmin@modrixcrm.io / "password") and the login page shows
+    | the one-click demo sign-in. Keep this off on real installs: there the
+    | first account registered becomes the platform super admin.
+    | Demo mode is always off when APP_ENV is "production".
+    |
+    */
+
+    // Never on in production, whatever APP_DEMO_MODE says.
+    'demo_mode' => (bool) env('APP_DEMO_MODE', false) && env('APP_ENV', 'production') !== 'production',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |

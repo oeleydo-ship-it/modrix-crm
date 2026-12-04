@@ -35,6 +35,14 @@ class DatabaseSeeder extends Seeder
     {
         TenantContext::clear();
 
+        // Real installs get no demo data and no default super admin account:
+        // the first person to register becomes the super admin instead.
+        if (! config('app.demo_mode')) {
+            $this->call(SuperAdminSeeder::class);
+
+            return;
+        }
+
         $acme = Organization::updateOrCreate(
             ['slug' => 'acme-corp'],
             [

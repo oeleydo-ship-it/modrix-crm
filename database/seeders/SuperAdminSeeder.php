@@ -12,6 +12,15 @@ class SuperAdminSeeder extends Seeder
 {
     public function run(): void
     {
+        if (config('app.demo_mode')) {
+            $this->seedDemoSuperAdmin();
+        }
+
+        $this->seedPlatformSettings();
+    }
+
+    private function seedDemoSuperAdmin(): void
+    {
         User::updateOrCreate(
             ['email' => 'superadmin@modrixcrm.io'],
             [
@@ -25,7 +34,10 @@ class SuperAdminSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
+    }
 
+    private function seedPlatformSettings(): void
+    {
         foreach (PlatformSetting::defaultGroups() as $group => $fields) {
             foreach ($fields as $field => $defaultValue) {
                 $fullKey = "{$group}.{$field}";

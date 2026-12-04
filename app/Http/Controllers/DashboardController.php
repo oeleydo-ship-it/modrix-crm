@@ -26,7 +26,7 @@ class DashboardController extends Controller
 {
     private const STAGES = ['lead', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $deals = Deal::query()->get(['id', 'value', 'stage', 'probability']);
 

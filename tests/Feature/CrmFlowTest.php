@@ -262,6 +262,29 @@ class CrmFlowTest extends TestCase
         $this->assertDatabaseMissing('deals', ['id' => $deal->id]);
     }
 
+    public function test_logging_call_with_followup_creates_task_without_project(): void
+    {
+        $contact = Contact::withoutGlobalScopes()->where('org_id', $this->acme->id)->firstOrFail();
+
+        $this->actingAs($this->alex)->withSession(['current_org_id' => $this->acme->id])
+            ->post('/activities', [
+                'type' => 'call',
+                'subject' => 'Call (Connected — Interested)',
+                'body' => 'Call outcome: Connected — Interested.',
+                'contact_id' => $contact->id,
+                'deal_id' => null,
+                'followup_in_days' => 1,
+                'followup_title' => 'Follow up with '.$contact->name,
+            ])->assertRedirect();
+
+        $this->assertDatabaseHas('tasks', [
+            'org_id' => $this->acme->id,
+            'contact_id' => $contact->id,
+            'project_id' => null,
+            'title' => 'Follow up with '.$contact->name,
+        ]);
+    }
+
     public function test_logging_activity_updates_contact_last_contacted_at(): void
     {
         $contact = Contact::withoutGlobalScopes()->where('org_id', $this->acme->id)->firstOrFail();

@@ -17,6 +17,7 @@ use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -28,13 +29,28 @@ use Inertia\Response;
 
 class AuthController extends Controller
 {
-    public function showLogin(): Response
+    /**
+     * A fresh install has no platform super admin yet. Until one exists,
+     * visitors are sent to registration and the first account created
+     * becomes the super admin.
+     */
+    public static function platformNeedsSuperAdmin(): bool
     {
+        return ! User::query()->where('is_superadmin', true)->exists();
+    }
+
+    public function showLogin(): Response|RedirectResponse
+    {
+        if (self::platformNeedsSuperAdmin()) {
+            return redirect()->route('register');
+        }
+
         $oauth = PlatformSetting::oauthConfig(true);
 
         return Inertia::render('Auth/Login', [
             'googleLoginEnabled' => (bool) ($oauth['google_configured'] && $oauth['google_login_enabled']),
             'outlookLoginEnabled' => (bool) ($oauth['outlook_configured'] && $oauth['outlook_login_enabled']),
+            'demoLoginEnabled' => (bool) config('app.demo_mode'),
         ]);
     }
 
@@ -171,6 +187,8 @@ class AuthController extends Controller
 
     public function demoLogin(Request $request): RedirectResponse
     {
+        abort_unless(config('app.demo_mode'), 404);
+
         $demoUser = User::where('email', 'alex@modrixcrm.io')->first();
 
         if (! $demoUser) {
@@ -194,7 +212,9 @@ class AuthController extends Controller
 
     public function showRegister(): Response
     {
-        return Inertia::render('Auth/Register');
+        return Inertia::render('Auth/Register', [
+            'isFirstUser' => self::platformNeedsSuperAdmin(),
+        ]);
     }
 
     public function register(Request $request, AuditService $audit): RedirectResponse
@@ -206,7 +226,9 @@ class AuthController extends Controller
             'organization_name' => ['required', 'string', 'max:255'],
         ]);
 
-        [$user, $organization] = DB::transaction(function () use ($validated) {
+        // The lock stops two simultaneous first sign-ups from both becoming super admin.
+        [$user, $organization] = Cache::lock('modrix:register', 10)->block(10, fn () => DB::transaction(function () use ($validated) {
+            $isFirstUser = self::platformNeedsSuperAdmin();
             $palette = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#0ea5e9', '#8b5cf6'];
 
             $user = User::create([
@@ -215,6 +237,10 @@ class AuthController extends Controller
                 'password' => $validated['password'],
                 'avatar_color' => $palette[array_rand($palette)],
             ]);
+
+            if ($isFirstUser) {
+                $user->forceFill(['is_superadmin' => true])->save();
+            }
 
             $baseSlug = Str::slug($validated['organization_name']) ?: 'workspace';
             $slug = $baseSlug;
@@ -248,7 +274,7 @@ class AuthController extends Controller
             app(WorkspaceStarterTemplateService::class)->seedForOrganization($organization, $user);
 
             return [$user, $organization];
-        });
+        }));
 
         Auth::login($user);
         $request->session()->regenerate();
