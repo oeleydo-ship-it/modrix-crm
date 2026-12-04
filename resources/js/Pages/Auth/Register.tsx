@@ -1,9 +1,13 @@
 import React from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowRight, Building2, Lock, Mail, Sparkles, User } from 'lucide-react';
+import { ArrowRight, Building2, Lock, Mail, ShieldCheck, Sparkles, User } from 'lucide-react';
 import type { PageProps } from '@/types';
 
-export default function Register() {
+interface RegisterProps {
+    isFirstUser?: boolean;
+}
+
+export default function Register({ isFirstUser = false }: RegisterProps) {
     const { platformBranding } = usePage<PageProps>().props;
     const appName = platformBranding?.app_name || 'ModrixCRM';
     const logoUrl = platformBranding?.logo_url || platformBranding?.dark_logo_url;
@@ -48,6 +52,16 @@ export default function Register() {
                         Start free with 5 seats &amp; 500 AI credits
                     </p>
                 </div>
+
+                {isFirstUser && (
+                    <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface-muted)] px-4 py-3 text-[13px] text-[var(--crm-text)]">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--crm-accent)]" />
+                        <p>
+                            <span className="font-semibold">Welcome! This is a new install.</span>{' '}
+                            The account you create now will be the platform super admin.
+                        </p>
+                    </div>
+                )}
 
                 <div className="polaris-card p-6 sm:p-7">
                     <form onSubmit={handleSubmit} className="space-y-4">

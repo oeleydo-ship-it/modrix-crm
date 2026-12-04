@@ -6,11 +6,13 @@ import type { PageProps } from '@/types';
 interface LoginProps {
     googleLoginEnabled?: boolean;
     outlookLoginEnabled?: boolean;
+    demoLoginEnabled?: boolean;
 }
 
 export default function Login({
     googleLoginEnabled = false,
     outlookLoginEnabled = false,
+    demoLoginEnabled = false,
 }: LoginProps) {
     const { platformBranding } = usePage<PageProps>().props;
     const appName = platformBranding?.app_name || 'ModrixCRM';
@@ -74,7 +76,8 @@ export default function Login({
 
                 {/* Card */}
                 <div className="polaris-card p-6 sm:p-7">
-                    {/* 1-Click Demo Login */}
+                    {/* 1-Click Demo Login (demo installs only) */}
+                    {demoLoginEnabled && (
                     <button
                         type="button"
                         onClick={handleDemoLogin}
@@ -88,6 +91,7 @@ export default function Login({
                                 : 'Sign in as Demo Owner (alex@modrixcrm.io)'}
                         </span>
                     </button>
+                    )}
 
                     {(googleLoginEnabled || outlookLoginEnabled) && (
                         <div className="mb-5 space-y-2.5">
@@ -165,7 +169,7 @@ export default function Login({
                                     onChange={(e) =>
                                         setData('email', e.target.value)
                                     }
-                                    placeholder="alex@modrixcrm.io"
+                                    placeholder="you@company.com"
                                     className="h-10 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-9 pr-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
                                 />
                             </div>
@@ -217,12 +221,14 @@ export default function Login({
                                 />
                                 Remember me
                             </label>
-                            <span className="text-[12px] text-[var(--crm-text-muted)]">
-                                Demo password:{' '}
-                                <code className="rounded bg-[var(--crm-surface-muted)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--crm-text)]">
-                                    password
-                                </code>
-                            </span>
+                            {demoLoginEnabled && (
+                                <span className="text-[12px] text-[var(--crm-text-muted)]">
+                                    Demo password:{' '}
+                                    <code className="rounded bg-[var(--crm-surface-muted)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--crm-text)]">
+                                        password
+                                    </code>
+                                </span>
+                            )}
                         </div>
 
                         <button
