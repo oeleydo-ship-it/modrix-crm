@@ -1109,29 +1109,6 @@ export default function ContactShow({
 
                                 {customerMoreMenuOpen && (
                                     <div className="absolute right-0 top-full z-30 mt-1.5 w-56 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] py-1.5 shadow-lg">
-                                        <a
-                                            href={
-                                                contact.phone
-                                                    ? `tel:${contact.phone}`
-                                                    : undefined
-                                            }
-                                            onClick={(e) => {
-                                                setCustomerMoreMenuOpen(false);
-                                                if (!contact.phone) {
-                                                    e.preventDefault();
-                                                    activityForm.setData(
-                                                        'type',
-                                                        'call',
-                                                    );
-                                                    setActiveTab('activities');
-                                                }
-                                            }}
-                                            className="flex items-center gap-2.5 px-3.5 py-2 text-[12.5px] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                                        >
-                                            <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                                            Call Contact
-                                        </a>
-
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -3446,26 +3423,14 @@ export default function ContactShow({
                                 <div className="space-y-4">
                                     {/* Quick Action Buttons */}
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <a
-                                            href={
-                                                contact.phone
-                                                    ? `tel:${contact.phone}`
-                                                    : undefined
-                                            }
-                                            onClick={(e) => {
-                                                if (!contact.phone) {
-                                                    e.preventDefault();
-                                                    activityForm.setData(
-                                                        'type',
-                                                        'call',
-                                                    );
-                                                }
-                                            }}
+                                        <button
+                                            type="button"
+                                            onClick={() => setCallModalOpen(true)}
                                             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                         >
                                             <Phone className="h-3.5 w-3.5 text-emerald-600" />
                                             Call
-                                        </a>
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() =>
