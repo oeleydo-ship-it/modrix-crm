@@ -770,10 +770,14 @@ class WebsitePageController extends Controller
 
                 $ownerId = $linkedForm?->assign_to_id ?: $page->assign_to_id;
 
+                $companyName = trim((string) ($validated['company'] ?? '')) ?: null;
+                $estimatedValue = isset($validated['deal_value']) ? (float) $validated['deal_value'] : null;
+
                 if ($contact) {
                     $existingNotes = trim((string) $contact->notes);
                     $contact->update([
                         'phone' => $contact->phone ?: ($validated['phone'] ?? null),
+                        'company_name' => $contact->company_name ?: $companyName,
                         'notes' => $existingNotes !== '' ? $existingNotes."\n".$notesLine : $notesLine,
                         'last_contacted_at' => now(),
                     ]);
@@ -785,10 +789,14 @@ class WebsitePageController extends Controller
                     ]);
                     $contact = Contact::query()->create([
                         'org_id' => $org->id,
+                        'is_lead' => true,
+                        'source' => 'web_form',
                         'owner_id' => $ownerId,
                         'name' => $resolvedName,
                         'email' => $emailClean,
                         'phone' => $validated['phone'] ?? null,
+                        'company_name' => $companyName,
+                        'estimated_value' => $estimatedValue,
                         'lead_status' => $linkedForm?->default_lead_status ?: 'new',
                         'lead_score' => $isNewsletter ? 45 : 65,
                         'tags' => array_values(array_unique($tags)),

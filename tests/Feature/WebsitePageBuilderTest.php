@@ -331,4 +331,32 @@ class WebsitePageBuilderTest extends TestCase
             'assign_to_id' => $user->id,
         ])->assertOk();
     }
+
+    public function test_landing_page_submission_becomes_a_lead(): void
+    {
+        [$user, $org] = $this->createOrgOwner();
+        $acting = $this->actingAs($user)->withSession(['current_org_id' => $org->id]);
+
+        $slug = (string) $acting->postJson('/website-pages', [
+            'title' => 'Demo Request',
+            'status' => 'published',
+            'blocks' => WebsitePage::defaultSaaSBlocks('Builder Labs'),
+        ])->assertCreated()->json('page.slug');
+
+        $this->postJson("/p/{$slug}/submit", [
+            'name' => 'Jane Doe',
+            'email' => 'Jane@Company.com',
+            'phone' => '+1 555 000 0000',
+            'company' => 'Acme Inc.',
+            'message' => 'We need a demo',
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $lead = Contact::withoutGlobalScopes()->where('org_id', $org->id)->where('email', 'jane@company.com')->firstOrFail();
+        $this->assertTrue((bool) $lead->is_lead);
+        $this->assertSame('web_form', $lead->source);
+        $this->assertSame('Acme Inc.', $lead->company_name);
+        $this->assertSame('new', $lead->lead_status);
+
+        $acting->get('/leads')->assertOk()->assertSee('jane@company.com');
+    }
 }

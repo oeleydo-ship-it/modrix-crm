@@ -587,6 +587,7 @@ class LeadFormController extends Controller
 
                     $contact = Contact::create([
                         'org_id' => $form->org_id,
+                        'is_lead' => true,
                         'owner_id' => $form->assign_to_id,
                         'name' => $name,
                         'email' => $email,
