@@ -28,6 +28,7 @@ import {
     Sparkles,
     Users,
 } from 'lucide-react';
+import { AdminOnlyBadge } from '@/Components/AdminOnly';
 import AppLayout from '@/Layouts/AppLayout';
 import ModuleGuideModal from '@/Components/Onboarding/ModuleGuideModal';
 import { CURRENCY_OPTIONS } from '@/lib/currencies';
@@ -545,6 +546,7 @@ export default function OnboardingIndex({
                         <BookOpen className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
                         Browse All Module Guides
                     </button>
+                    {!isAdmin && <AdminOnlyBadge withChange />}
                     <button
                         type="button"
                         disabled={saving}
@@ -552,7 +554,7 @@ export default function OnboardingIndex({
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
                     >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        {saving ? 'Saving...' : 'Save & Open Dashboard'}
+                        {saving ? 'Saving...' : isAdmin ? 'Save & Open Dashboard' : 'Open Dashboard'}
                     </button>
                 </div>
             }

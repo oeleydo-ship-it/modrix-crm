@@ -25,7 +25,12 @@ export default function WebsitePageBuilderEditor({
     backHref = '/landing-pages',
 }: BuilderProps) {
     const handleSave = async (payload: SavePagePayload) => {
-        await axios.put(`/website-pages/${page.id}`, payload);
+        const res = await axios.put<{ page?: WebsitePageRecord }>(
+            `/website-pages/${page.id}`,
+            payload,
+            { headers: { Accept: 'application/json' } },
+        );
+        return res.data?.page ?? null;
     };
 
     return (
@@ -40,7 +45,6 @@ export default function WebsitePageBuilderEditor({
                 initialPage={page}
                 onSave={handleSave}
                 backHref={backHref}
-                publicUrl={`/p/${page.slug}`}
                 leadForms={leadForms}
                 members={members}
             />

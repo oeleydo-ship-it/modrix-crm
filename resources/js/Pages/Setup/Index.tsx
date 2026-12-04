@@ -26,6 +26,7 @@ import {
     Users,
     Lock,
 } from 'lucide-react';
+import { AdminOnlyBadge } from '@/Components/AdminOnly';
 import AppLayout from '@/Layouts/AppLayout';
 import Badge from '@/Components/Badge';
 import IntegrationsSyncPanel from '@/Components/Setup/IntegrationsSyncPanel';
@@ -529,12 +530,7 @@ export default function SetupIndex({
                         <BookOpen className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
                         Onboarding & Module Guide
                     </Link>
-                    {!isAdmin && (
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            <Lock className="h-3.5 w-3.5" />
-                            Admin privilege required
-                        </span>
-                    )}
+                    {!isAdmin && <AdminOnlyBadge />}
                     {isAdmin && (
                         <>
                             <button
@@ -680,12 +676,7 @@ export default function SetupIndex({
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            {!isAdmin && (
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2.5 py-1 text-[12px] font-medium text-[var(--crm-text-muted)]">
-                                    <Lock className="h-3 w-3" />
-                                    Admin privilege required to change
-                                </span>
-                            )}
+                            {!isAdmin && <AdminOnlyBadge withChange />}
                             <Badge variant="indigo">
                                 {currentSectionMeta.group}
                             </Badge>

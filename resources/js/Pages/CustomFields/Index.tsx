@@ -24,6 +24,7 @@ import {
     Trash2,
     Users,
 } from 'lucide-react';
+import { AdminOnlyBadge, AdminOnlyNotice } from '@/Components/AdminOnly';
 import AppLayout from '@/Layouts/AppLayout';
 import Badge from '@/Components/Badge';
 import Modal from '@/Components/Modal';
@@ -509,7 +510,9 @@ export default function CustomFieldsIndex({
                         <Plus className="h-4 w-4" />
                         Add Custom Field
                     </button>
-                ) : null
+                ) : (
+                    <AdminOnlyBadge />
+                )
             }
         >
             {liveToast && (
@@ -611,19 +614,7 @@ export default function CustomFieldsIndex({
                 )}
             </div>
 
-            {!isAdmin && (
-                <div className="polaris-card mb-4 px-4 py-3 text-xs text-[var(--crm-text-muted)]">
-                    Only organization{' '}
-                    <span className="font-semibold text-[var(--crm-text)]">
-                        Admins
-                    </span>{' '}
-                    and{' '}
-                    <span className="font-semibold text-[var(--crm-text)]">
-                        Owners
-                    </span>{' '}
-                    can create, edit, or delete custom field definitions.
-                </div>
-            )}
+            {!isAdmin && <AdminOnlyNotice className="mb-4" />}
 
             {/* Definitions Table */}
             <div className="polaris-card overflow-hidden">

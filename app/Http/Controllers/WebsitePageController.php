@@ -131,8 +131,8 @@ class WebsitePageController extends Controller
             'theme' => ['nullable', 'array'],
             'seo' => ['nullable', 'array'],
             'status' => ['nullable', Rule::in([WebsitePage::STATUS_DRAFT, WebsitePage::STATUS_PUBLISHED])],
-            'lead_form_id' => ['nullable', 'integer', 'exists:lead_forms,id'],
-            'assign_to_id' => ['nullable', 'integer', 'exists:users,id'],
+            'lead_form_id' => ['nullable', 'integer', Rule::exists('lead_forms', 'id')->where('org_id', $org->id)],
+            'assign_to_id' => ['nullable', 'integer', Rule::exists('organization_user', 'user_id')->where('org_id', $org->id)],
             'create_deal_on_submit' => ['sometimes', 'boolean'],
             'open_builder' => ['sometimes', 'boolean'],
         ]);
@@ -211,11 +211,11 @@ class WebsitePageController extends Controller
             ],
             'page_type' => ['sometimes', Rule::in([WebsitePage::TYPE_LANDING, WebsitePage::TYPE_WEBSITE])],
             'status' => ['sometimes', Rule::in([WebsitePage::STATUS_DRAFT, WebsitePage::STATUS_PUBLISHED])],
-            'blocks' => ['required', 'array'],
+            'blocks' => ['present', 'array'],
             'theme' => ['nullable', 'array'],
             'seo' => ['nullable', 'array'],
-            'lead_form_id' => ['nullable', 'integer', 'exists:lead_forms,id'],
-            'assign_to_id' => ['nullable', 'integer', 'exists:users,id'],
+            'lead_form_id' => ['nullable', 'integer', Rule::exists('lead_forms', 'id')->where('org_id', $org->id)],
+            'assign_to_id' => ['nullable', 'integer', Rule::exists('organization_user', 'user_id')->where('org_id', $org->id)],
             'create_deal_on_submit' => ['sometimes', 'boolean'],
         ]);
 

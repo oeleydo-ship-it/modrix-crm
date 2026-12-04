@@ -46,6 +46,7 @@ import {
     XCircle,
     Zap,
 } from 'lucide-react';
+import { AdminOnlyNotice } from '@/Components/AdminOnly';
 import AppLayout from '@/Layouts/AppLayout';
 import Badge, { PlanBadge, RoleBadge } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
@@ -1608,6 +1609,12 @@ export default function SettingsIndex({
                 </aside>
 
                 <div className="space-y-4 lg:col-span-9">
+
+                {!isAdmin &&
+                    ['workspace', 'appearance', 'team', 'api-keys', 'webhooks', 'audit'].includes(activeTab) && (
+                        <AdminOnlyNotice />
+                    )}
+                {!isOwner && activeTab === 'billing' && <AdminOnlyNotice level="owner" />}
 
                 {/* Tab 1: Business Profile & Workspace Defaults */}
                 {activeTab === 'workspace' && (

@@ -96,7 +96,8 @@ interface MediaLibraryAsset {
 
 interface PageBuilderStudioProps {
     initialPage: WebsitePageRecord;
-    onSave: (payload: SavePagePayload) => Promise<void>;
+    /** May return the saved page so the editor can sync server-normalised values (e.g. slug). */
+    onSave: (payload: SavePagePayload) => Promise<void | { slug?: string } | null | undefined>;
     backHref?: string;
     publicUrl?: string;
     leadForms?: BuilderLeadFormOption[];
@@ -255,6 +256,7 @@ export default function PageBuilderStudio({
         Boolean(initialPage.create_deal_on_submit),
     );
     const [isDirty, setIsDirty] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
 
     // AI Full-Page Generator Modal state
     const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -364,6 +366,16 @@ export default function PageBuilderStudio({
     } | null>(null);
     const [copiedDnsKey, setCopiedDnsKey] = useState<string | null>(null);
 
+    // Mark page dirty when page-level settings change (theme, SEO, slug, lead routing)
+    const settingsMountedRef = useRef(false);
+    useEffect(() => {
+        if (!settingsMountedRef.current) {
+            settingsMountedRef.current = true;
+            return;
+        }
+        setIsDirty(true);
+    }, [theme, seo, slug, pageType, leadFormId, assignToId, createDealOnSubmit]);
+
     // Undo / Redo stacks
     const [past, setPast] = useState<PageBlock[][]>([]);
     const [future, setFuture] = useState<PageBlock[][]>([]);
@@ -445,6 +457,16 @@ export default function PageBuilderStudio({
                 target?.tagName === 'INPUT' ||
                 target?.tagName === 'TEXTAREA' ||
                 target?.tagName === 'SELECT';
+
+            const modalOpen =
+                aiModalOpen ||
+                insertModalIndex !== null ||
+                mediaPickerCallback !== null ||
+                Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+            const isModKey = e.ctrlKey || e.metaKey;
+            if (modalOpen && !(isModKey && e.key.toLowerCase() === 's')) {
+                return;
+            }
 
             if (e.key === 'Escape' && !inEditable) {
                 if (previewMode) {
@@ -853,18 +875,25 @@ export default function PageBuilderStudio({
                         : 'Smart Page Blueprint Generated!',
                 );
                 setTimeout(() => setToast(null), 2800);
+            } else {
+                setSaveError('AI returned an empty page. Try a more specific prompt.');
             }
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+            setSaveError(msg || 'AI page generation failed. Please try again.');
         } finally {
             setAiGenerating(false);
         }
     };
 
     const triggerSave = async (overrideStatus?: 'draft' | 'published') => {
+        if (saving) return;
+        const previousStatus = status;
         const nextStatus = overrideStatus ?? status;
-        setStatus(nextStatus);
         setSaving(true);
+        setSaveError(null);
         try {
-            await onSave({
+            const saved = await onSave({
                 title,
                 slug,
                 page_type: pageType,
@@ -876,11 +905,26 @@ export default function PageBuilderStudio({
                 assign_to_id: assignToId ? Number(assignToId) : null,
                 create_deal_on_submit: createDealOnSubmit,
             });
+            setStatus(nextStatus);
+            if (saved && typeof saved === 'object' && saved.slug && saved.slug !== slug) {
+                setSlug(saved.slug);
+                settingsMountedRef.current = false; // slug sync is not a user edit
+            }
             setIsDirty(false);
             setToast(
                 nextStatus === 'published' ? 'Published live!' : 'Saved!',
             );
             setTimeout(() => setToast(null), 2600);
+        } catch (err: unknown) {
+            setStatus(previousStatus);
+            const data = (err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } })
+                ?.response?.data;
+            const firstFieldError = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
+            setSaveError(
+                firstFieldError ||
+                    data?.message ||
+                    'Could not save the page. Check your connection and try again.',
+            );
         } finally {
             setSaving(false);
         }
@@ -1174,6 +1218,22 @@ export default function PageBuilderStudio({
 
                 {/* Right Save, AI, Import/Export, Domain & Publish Buttons */}
                 <div className="flex flex-wrap items-center gap-1.5">
+                    {saveError && (
+                        <span
+                            role="alert"
+                            className="inline-flex max-w-[320px] items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                        >
+                            <span className="truncate" title={saveError}>{saveError}</span>
+                            <button
+                                type="button"
+                                onClick={() => setSaveError(null)}
+                                className="shrink-0 rounded px-1 hover:bg-rose-100 dark:hover:bg-rose-500/20"
+                                aria-label="Dismiss error"
+                            >
+                                ×
+                            </button>
+                        </span>
+                    )}
                     {toast && (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
                             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1884,10 +1944,14 @@ export default function PageBuilderStudio({
                                                     onClick={(e) =>
                                                         e.stopPropagation()
                                                     }
-                                                    className={`absolute right-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-slate-200 bg-white/95 px-2 py-1 text-xs text-slate-700 shadow-md backdrop-blur transition ${
+                                                    className={`absolute right-3 z-30 flex items-center gap-1 rounded-lg border border-slate-200 bg-white/95 px-2 py-1 text-xs text-slate-700 shadow-md backdrop-blur transition ${
+                                                        idx === 0
+                                                            ? 'bottom-0 translate-y-1/2'
+                                                            : 'top-0 -translate-y-1/2'
+                                                    } ${
                                                         isSelected
                                                             ? 'opacity-100'
-                                                            : 'opacity-0 group-hover:opacity-100'
+                                                            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'
                                                     }`}
                                                 >
                                                     <span

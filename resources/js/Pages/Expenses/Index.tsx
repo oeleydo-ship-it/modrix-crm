@@ -12,6 +12,7 @@ import {
     Wallet,
     XCircle,
 } from 'lucide-react';
+import { AdminOnlyBadge } from '@/Components/AdminOnly';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, type BadgeVariant } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
@@ -892,6 +893,12 @@ export default function ExpensesIndex({
                                                                             Reject
                                                                         </button>
                                                                     </>
+                                                                )}
+
+                                                            {!canApprove &&
+                                                                expense.status ===
+                                                                    'pending' && (
+                                                                    <AdminOnlyBadge className="!py-0.5 !text-[11px]" />
                                                                 )}
 
                                                             {canApprove &&

@@ -279,4 +279,56 @@ class WebsitePageBuilderTest extends TestCase
         $this->assertSame('poppins', $savedBlocks[0]['style']['fontFamily']);
         $this->assertSame('fade-up', $savedBlocks[0]['style']['animation']);
     }
+
+    public function test_page_cannot_link_another_workspaces_lead_form_or_assignee(): void
+    {
+        [$user, $org] = $this->createOrgOwner();
+
+        $outsider = User::factory()->create();
+        $otherOrg = Organization::query()->create([
+            'name' => 'Other Co',
+            'slug' => 'other-co',
+            'plan' => 'pro',
+            'seats_limit' => 5,
+            'ai_credits_used' => 0,
+            'ai_credits_limit' => 100,
+        ]);
+        $otherOrg->users()->attach($outsider->id, ['role' => 'owner']);
+        $foreignFormId = \Illuminate\Support\Facades\DB::table('lead_forms')->insertGetId([
+            'org_id' => $otherOrg->id,
+            'name' => 'Foreign form',
+            'headline' => 'Foreign form',
+            'slug' => 'foreign-form',
+            'fields' => json_encode([]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $acting = $this->actingAs($user)->withSession(['current_org_id' => $org->id]);
+
+        $acting->postJson('/website-pages', [
+            'title' => 'Leaky page',
+            'blocks' => [],
+            'lead_form_id' => $foreignFormId,
+            'assign_to_id' => $outsider->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['lead_form_id', 'assign_to_id']);
+
+        $pageId = (int) $acting->postJson('/website-pages', [
+            'title' => 'Own page',
+            'blocks' => [],
+        ])->assertCreated()->json('page.id');
+
+        $acting->putJson("/website-pages/{$pageId}", [
+            'title' => 'Own page',
+            'blocks' => [],
+            'lead_form_id' => $foreignFormId,
+            'assign_to_id' => $outsider->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['lead_form_id', 'assign_to_id']);
+
+        $acting->putJson("/website-pages/{$pageId}", [
+            'title' => 'Own page',
+            'blocks' => [],
+            'assign_to_id' => $user->id,
+        ])->assertOk();
+    }
 }

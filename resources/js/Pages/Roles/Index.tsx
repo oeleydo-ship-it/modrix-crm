@@ -7,7 +7,6 @@ import {
     Edit2,
     KeyRound,
     Layers,
-    Lock,
     Plus,
     RotateCcw,
     Search,
@@ -20,6 +19,7 @@ import {
     Users,
     X,
 } from 'lucide-react';
+import { AdminOnlyBadge, AdminOnlyNotice } from '@/Components/AdminOnly';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, RoleBadge } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
@@ -474,23 +474,13 @@ export default function RolesIndex({
                         <Plus className="h-4 w-4" />
                         New Custom Role
                     </button>
-                ) : null
+                ) : (
+                    <AdminOnlyBadge />
+                )
             }
         >
             <div className="space-y-5">
-                {!canManageRoles && (
-                    <div className="polaris-card flex items-center gap-3 border-l-4 border-l-[var(--crm-accent)] px-4 py-3 text-[13px] text-[var(--crm-text-muted)]">
-                        <Lock className="h-4 w-4 shrink-0 text-[var(--crm-accent)]" />
-                        <span>
-                            You are viewing workspace roles in read-only mode.
-                            Workspace owners, admins, or users with{' '}
-                            <code className="rounded bg-[var(--crm-surface-muted)] px-1.5 py-0.5 text-[12px] text-[var(--crm-text)]">
-                                roles.manage
-                            </code>{' '}
-                            can modify role definitions and member privileges.
-                        </span>
-                    </div>
-                )}
+                {!canManageRoles && <AdminOnlyNotice />}
 
                 {/* KPI Strip */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
