@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import {
+    BookOpen,
     Briefcase,
     Building2,
     CheckCircle2,
@@ -10,9 +11,11 @@ import {
     CreditCard,
     FolderKanban,
     Globe,
+    Home,
     Layers,
     LifeBuoy,
     Mail,
+    MessageSquare,
     Plus,
     Receipt,
     RotateCcw,
@@ -25,6 +28,8 @@ import {
 import AppLayout from '@/Layouts/AppLayout';
 import Badge from '@/Components/Badge';
 import IntegrationsSyncPanel from '@/Components/Setup/IntegrationsSyncPanel';
+import { LEAD_FORM_DESIGN_TEMPLATES } from '@/Components/LeadForms/designTemplates';
+import { LeadFormTemplateThumbnail } from '@/Components/LeadForms/LeadFormTemplateThumbnail';
 import { CURRENCY_OPTIONS } from '@/lib/currencies';
 import type {
     DealStage,
@@ -38,6 +43,7 @@ import type {
     CalendarConnectionItem,
     DocumentTemplateStyle,
     EmailConnectionItem,
+    MeetingIntegrationItem,
     ModuleSetupConfig,
     PredefinedReplyItem,
     SetupSectionKey,
@@ -52,22 +58,34 @@ interface SetupIndexProps {
     initialSection?: SetupSectionKey;
     calendarConnections?: CalendarConnectionItem[];
     emailConnections?: EmailConnectionItem[];
+    meetingIntegrations?: MeetingIntegrationItem[];
     oauthCallbacks?: {
         google: string;
         outlook: string;
+        zoom?: string;
     };
     platformOauth?: {
         google_configured: boolean;
         outlook_configured: boolean;
+        zoom_configured?: boolean;
     };
     platformOauthStatus?: {
         google_configured: boolean;
         outlook_configured: boolean;
+        zoom_configured?: boolean;
     };
 }
 
+type SetupTabKey =
+    | SetupSectionKey
+    | 'leads'
+    | 'contracts_setup'
+    | 'client_portal'
+    | 'timesheets';
+
 const SECTION_NAV: Array<{
-    key: SetupSectionKey;
+    key: SetupTabKey;
+    backendKey: SetupSectionKey;
     label: string;
     group: string;
     icon: React.ComponentType<{ className?: string }>;
@@ -75,6 +93,7 @@ const SECTION_NAV: Array<{
 }> = [
     {
         key: 'modules',
+        backendKey: 'modules',
         label: 'Modules & Menu Setup',
         group: 'Core Setup',
         icon: Layers,
@@ -83,6 +102,7 @@ const SECTION_NAV: Array<{
     },
     {
         key: 'companies',
+        backendKey: 'companies',
         label: 'Customers & Companies',
         group: 'CRM & Pipeline',
         icon: Building2,
@@ -90,15 +110,26 @@ const SECTION_NAV: Array<{
             'Configure customer groups, industries, company size tiers, and account requirements.',
     },
     {
+        key: 'leads',
+        backendKey: 'contacts',
+        label: 'Leads',
+        group: 'CRM & Pipeline',
+        icon: ClipboardList,
+        description:
+            'Lead sources, default lead status & initial score, and automatic deal creation when qualified.',
+    },
+    {
         key: 'contacts',
-        label: 'Contacts & Leads',
+        backendKey: 'contacts',
+        label: 'Contacts',
         group: 'CRM & Pipeline',
         icon: Users,
         description:
-            'Lead sources, default lead status & score, duplicate email rules, and qualified lead automation.',
+            'Stakeholder record requirements, duplicate email prevention, and company linking rules.',
     },
     {
         key: 'deals',
+        backendKey: 'deals',
         label: 'Deals & Pipeline',
         group: 'CRM & Pipeline',
         icon: Briefcase,
@@ -106,31 +137,71 @@ const SECTION_NAV: Array<{
             'Pipeline stage win probabilities, default deal value, stale deal alerts, and AI scoring controls.',
     },
     {
+        key: 'properties',
+        backendKey: 'properties',
+        label: 'Properties Management',
+        group: 'CRM & Pipeline',
+        icon: Home,
+        description:
+            'Property code prefix, currency, brokerage commission, listing modes, photo gallery, viewings & maintenance, and amenity presets.',
+    },
+    {
         key: 'sales',
-        label: 'Sales, Finance & Contracts',
+        backendKey: 'sales',
+        label: 'Quotes & Invoices',
         group: 'Finance & Billing',
         icon: Receipt,
         description:
-            'Numbering prefixes, tax presets, payment terms, quotes, invoices, expenses, products, and contract types.',
+            'Numbering prefixes, tax presets, payment terms, document templates, and quote-to-invoice rules.',
+    },
+    {
+        key: 'contracts_setup',
+        backendKey: 'sales',
+        label: 'Expenses & Contracts',
+        group: 'Finance & Billing',
+        icon: CreditCard,
+        description:
+            'Configure expense categories, contract types, and e-signature agreement classifications.',
     },
     {
         key: 'projects',
-        label: 'Projects & Client Portal',
+        backendKey: 'projects',
+        label: 'Projects',
         group: 'Delivery & Support',
         icon: FolderKanban,
         description:
-            'Default project billing model, hourly rate, milestone templates, and client portal visibility rules.',
+            'Default project billing model, hourly rate, status, priority, and milestone templates.',
+    },
+    {
+        key: 'client_portal',
+        backendKey: 'projects',
+        label: 'Client Portal',
+        group: 'Delivery & Support',
+        icon: Globe,
+        description:
+            'Control milestone visibility and client-facing access inside shared Client Portals.',
     },
     {
         key: 'tasks',
-        label: 'Tasks & Timesheets',
+        backendKey: 'tasks',
+        label: 'Tasks',
         group: 'Delivery & Support',
         icon: CheckSquare,
         description:
-            'Task defaults, subtask controls, time entry note requirements, and milestone auto-completion.',
+            'Default task status, priority, and subtask checklist controls.',
+    },
+    {
+        key: 'timesheets',
+        backendKey: 'tasks',
+        label: 'Timesheets',
+        group: 'Delivery & Support',
+        icon: SlidersHorizontal,
+        description:
+            'Time entry note requirements and billable hour logging defaults.',
     },
     {
         key: 'support',
+        backendKey: 'support',
         label: 'Support & Tickets',
         group: 'Delivery & Support',
         icon: LifeBuoy,
@@ -138,7 +209,26 @@ const SECTION_NAV: Array<{
             'Support departments, predefined replies, SLA target hours by priority, and resolution enforcement.',
     },
     {
+        key: 'collaboration',
+        backendKey: 'collaboration',
+        label: 'Team Chat & Collaboration',
+        group: 'Delivery & Support',
+        icon: MessageSquare,
+        description:
+            'Control direct messages, private channels, file attachments, reactions, message editing/deletion, pinning, and retention.',
+    },
+    {
+        key: 'lead_forms',
+        backendKey: 'lead_forms',
+        label: 'Lead Capture Forms',
+        group: 'Platform & Integrations',
+        icon: ClipboardList,
+        description:
+            'Default design template, brand accent color, submission copy, and CRM routing for new lead capture forms.',
+    },
+    {
         key: 'integrations',
+        backendKey: 'integrations',
         label: 'Calendar & Email Sync',
         group: 'Platform & Integrations',
         icon: Mail,
@@ -157,6 +247,7 @@ const MODULE_GROUPS: Array<{
             { key: 'contacts', label: 'Contacts & Leads', hint: 'Lead scoring, tags, and stakeholder records' },
             { key: 'companies', label: 'Customers / Companies', hint: 'B2B accounts, ARR, and customer groups' },
             { key: 'deals', label: 'Deals Pipeline', hint: 'Kanban pipeline, forecasting, and AI win scores' },
+            { key: 'properties', label: 'Properties Management', hint: 'Real estate units, landlord/tenant roles, portfolios, and property deals' },
         ],
     },
     {
@@ -181,6 +272,7 @@ const MODULE_GROUPS: Array<{
             { key: 'calendar', label: 'Calendar & Events', hint: 'Meetings, calls, and due-date schedules' },
             { key: 'tickets', label: 'Support Tickets', hint: 'Helpdesk, SLA tracking, and resolution workflows' },
             { key: 'client_portals', label: 'Client Portals', hint: 'Branded external customer self-service portals' },
+            { key: 'collaboration', label: 'Team Chat & Collaboration', hint: 'Internal staff channels, direct messages, file sharing, and mentions' },
         ],
     },
     {
@@ -188,6 +280,8 @@ const MODULE_GROUPS: Array<{
         items: [
             { key: 'automations', label: 'Workflow Automations', hint: 'Trigger-based rules and automated actions' },
             { key: 'lead_forms', label: 'Web-to-Lead Forms', hint: 'Embeddable public lead capture forms' },
+            { key: 'landing_pages', label: 'Website Landing Pages', hint: 'Public campaign landing pages (/p/slug) with view & conversion tracking' },
+            { key: 'page_builder', label: 'Website Page Builder', hint: 'Visual drag-and-drop block studio & ready-made design templates' },
             { key: 'custom_fields', label: 'Custom Fields', hint: 'Dynamic schema fields across CRM entities' },
             { key: 'reports', label: 'Analytics & Reports', hint: 'Executive revenue, pipeline, and delivery charts' },
             { key: 'email_templates', label: 'Email Templates', hint: 'Reusable merge-variable email templates' },
@@ -299,6 +393,7 @@ export default function SetupIndex({
     initialSection = 'modules',
     calendarConnections = [],
     emailConnections = [],
+    meetingIntegrations = [],
     oauthCallbacks = {
         google: '/integrations/oauth/google/callback',
         outlook: '/integrations/oauth/outlook/callback',
@@ -306,12 +401,21 @@ export default function SetupIndex({
     platformOauth,
     platformOauthStatus,
 }: SetupIndexProps) {
-    const { currentRole } = usePage<PageProps>().props;
+    const pageProps = usePage<PageProps>().props;
+    const { currentRole, auth } = pageProps;
+    const hiddenModules = Array.isArray(pageProps.hiddenModules)
+        ? (pageProps.hiddenModules as string[])
+        : [];
+    const planGates =
+        pageProps.planGates && typeof pageProps.planGates === 'object'
+            ? (pageProps.planGates as Record<string, boolean>)
+            : {};
     const isAdmin = currentRole === 'owner' || currentRole === 'admin';
+    const isSuperAdmin = Boolean(auth?.user?.is_superadmin);
 
-    const [activeSection, setActiveSection] = useState<SetupSectionKey>(
+    const [activeSection, setActiveSection] = useState<SetupTabKey>(
         SECTION_NAV.some((s) => s.key === initialSection)
-            ? initialSection
+            ? (initialSection as SetupTabKey)
             : 'modules',
     );
     const [config, setConfig] = useState<ModuleSetupConfig>(initialSetup);
@@ -339,13 +443,14 @@ export default function SetupIndex({
     const handleSaveSection = async (e?: React.FormEvent) => {
         e?.preventDefault();
         if (!isAdmin) return;
+        const targetSection = currentSectionMeta.backendKey;
         setSaving(true);
         try {
             const res = await axios.patch<{
                 setup: ModuleSetupConfig;
                 message: string;
-            }>(`/setup/${activeSection}`, {
-                config: config[activeSection],
+            }>(`/setup/${targetSection}`, {
+                config: config[targetSection],
             });
             setConfig(res.data.setup);
             flashToast(res.data.message || 'Setup saved.');
@@ -357,13 +462,14 @@ export default function SetupIndex({
 
     const handleResetSection = async () => {
         if (!isAdmin) return;
+        const targetSection = currentSectionMeta.backendKey;
         setSaving(true);
         try {
             const res = await axios.post<{
                 setup: ModuleSetupConfig;
                 message: string;
             }>('/setup/reset', {
-                section: activeSection,
+                section: targetSection,
             });
             setConfig(res.data.setup);
             flashToast(`${currentSectionMeta.label} reset to defaults.`);
@@ -413,28 +519,37 @@ export default function SetupIndex({
                 <SlidersHorizontal className="h-5 w-5 text-[var(--crm-text-muted)]" />
             }
             headerActions={
-                isAdmin ? (
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            disabled={saving}
-                            onClick={handleResetSection}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
-                        >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Reset Section
-                        </button>
-                        <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handleSaveSection()}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
-                        >
-                            <Save className="h-3.5 w-3.5" />
-                            {saving ? 'Saving...' : 'Save Setup'}
-                        </button>
-                    </div>
-                ) : null
+                <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                        href="/onboarding"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                    >
+                        <BookOpen className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                        Onboarding & Module Guide
+                    </Link>
+                    {isAdmin && (
+                        <>
+                            <button
+                                type="button"
+                                disabled={saving}
+                                onClick={handleResetSection}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
+                            >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Reset Section
+                            </button>
+                            <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleSaveSection()}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                            >
+                                <Save className="h-3.5 w-3.5" />
+                                {saving ? 'Saving...' : 'Save Setup'}
+                            </button>
+                        </>
+                    )}
+                </div>
             }
         >
             {savedToast && (
@@ -568,24 +683,75 @@ export default function SetupIndex({
                                     </h3>
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         {group.items.map((mod) => {
-                                            const enabled =
-                                                config.modules[mod.key] ?? true;
+                                            const gateKey =
+                                                mod.key === 'client_portals'
+                                                    ? 'client_portal'
+                                                    : mod.key;
+                                            const hiddenByPlatform =
+                                                hiddenModules.includes(mod.key);
+                                            const lockedByPlan =
+                                                !hiddenByPlatform &&
+                                                Object.prototype.hasOwnProperty.call(
+                                                    planGates,
+                                                    gateKey,
+                                                ) &&
+                                                !planGates[gateKey];
+                                            const isLocked =
+                                                hiddenByPlatform || lockedByPlan;
+                                            const enabled = isLocked
+                                                ? false
+                                                : (config.modules[mod.key] ??
+                                                  true);
                                             return (
                                                 <label
                                                     key={mod.key}
-                                                    className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]"
+                                                    className={`flex items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition ${
+                                                        isLocked
+                                                            ? 'cursor-not-allowed opacity-75'
+                                                            : 'cursor-pointer hover:border-[var(--crm-border-strong)]'
+                                                    }`}
                                                 >
                                                     <div>
-                                                        <div className="text-[13px] font-semibold text-[var(--crm-text)]">
-                                                            {mod.label}
+                                                        <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[var(--crm-text)]">
+                                                            <span>
+                                                                {mod.label}
+                                                            </span>
+                                                            {hiddenByPlatform && (
+                                                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                                                                    Hidden by Super Admin
+                                                                </span>
+                                                            )}
+                                                            {lockedByPlan && (
+                                                                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                                    Plan Restricted
+                                                                </span>
+                                                            )}
                                                         </div>
                                                         <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
                                                             {mod.hint}
                                                         </div>
+                                                        {hiddenByPlatform && (
+                                                            <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                                                                Disabled globally in{' '}
+                                                                {isSuperAdmin ? (
+                                                                    <Link
+                                                                        href="/superadmin/settings"
+                                                                        className="font-semibold underline"
+                                                                    >
+                                                                        Super Admin &rarr; Settings &rarr; Modules
+                                                                    </Link>
+                                                                ) : (
+                                                                    'Super Admin Platform Settings'
+                                                                )}
+                                                                .
+                                                            </div>
+                                                        )}
                                                     </div>
                                                     <input
                                                         type="checkbox"
-                                                        disabled={!isAdmin}
+                                                        disabled={
+                                                            !isAdmin || isLocked
+                                                        }
                                                         checked={enabled}
                                                         onChange={(e) =>
                                                             setConfig(
@@ -724,7 +890,8 @@ export default function SetupIndex({
                     )}
 
                     {/* 3. CONTACTS & LEADS SETUP */}
-                    {activeSection === 'contacts' && (
+                    {/* 3A. LEADS SETUP */}
+                    {activeSection === 'leads' && (
                         <div className="space-y-5">
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
@@ -792,7 +959,7 @@ export default function SetupIndex({
 
                             <TagListEditor
                                 label="Lead Sources"
-                                hint="Attribution sources for inbound and outbound contacts."
+                                hint="Attribution sources for inbound and outbound leads."
                                 items={config.contacts.lead_sources}
                                 disabled={!isAdmin}
                                 placeholder="e.g. LinkedIn, Webinar, Partner..."
@@ -807,7 +974,35 @@ export default function SetupIndex({
                                 }
                             />
 
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    disabled={!isAdmin}
+                                    checked={
+                                        config.contacts
+                                            .auto_create_deal_on_qualified
+                                    }
+                                    onChange={(e) =>
+                                        setConfig((prev) => ({
+                                            ...prev,
+                                            contacts: {
+                                                ...prev.contacts,
+                                                auto_create_deal_on_qualified:
+                                                    e.target.checked,
+                                            },
+                                        }))
+                                    }
+                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                />
+                                Auto-create Deal when Qualified
+                            </label>
+                        </div>
+                    )}
+
+                    {/* 3B. CONTACTS SETUP */}
+                    {activeSection === 'contacts' && (
+                        <div className="space-y-5">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
                                     <input
                                         type="checkbox"
@@ -827,7 +1022,7 @@ export default function SetupIndex({
                                         }
                                         className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
                                     />
-                                    Require linked Company
+                                    Require linked Company on Contacts
                                 </label>
                                 <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
                                     <input
@@ -849,30 +1044,33 @@ export default function SetupIndex({
                                         }
                                         className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
                                     />
-                                    Prevent duplicate emails
+                                    Prevent duplicate Contact emails
                                 </label>
-                                <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
-                                    <input
-                                        type="checkbox"
-                                        disabled={!isAdmin}
-                                        checked={
-                                            config.contacts
-                                                .auto_create_deal_on_qualified
-                                        }
-                                        onChange={(e) =>
-                                            setConfig((prev) => ({
-                                                ...prev,
-                                                contacts: {
-                                                    ...prev.contacts,
-                                                    auto_create_deal_on_qualified:
-                                                        e.target.checked,
-                                                },
-                                            }))
-                                        }
-                                        className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
-                                    />
-                                    Auto-create Deal when Qualified
-                                </label>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-4 text-[13px]">
+                                <div>
+                                    <div className="font-semibold text-[var(--crm-text)]">
+                                        Contact Custom Fields &amp; Segmentation
+                                    </div>
+                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                        Manage custom stakeholder attributes and marketing consent groups.
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Link
+                                        href="/custom-fields"
+                                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                    >
+                                        Custom Fields
+                                    </Link>
+                                    <Link
+                                        href="/segments"
+                                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                    >
+                                        Segments
+                                    </Link>
+                                </div>
                             </div>
                         </div>
                     )}
@@ -1595,39 +1793,134 @@ export default function SetupIndex({
                                         className={inputCls}
                                     />
                                 </div>
+
+                                {/* Display Controls for Invoices & Quotations */}
+                                <div className="space-y-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4">
+                                    <div>
+                                        <div className="text-[12.5px] font-semibold text-[var(--crm-text)]">
+                                            Display Only Selected Fields on Invoices &amp; Quotations
+                                        </div>
+                                        <p className="text-[11.5px] text-[var(--crm-text-muted)]">
+                                            Control which company, customer, and document sections appear on both the on-screen A4 sheet and downloaded PDF.
+                                        </p>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                        <div className="space-y-1.5">
+                                            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                Issued By (Company)
+                                            </div>
+                                            {(
+                                                [
+                                                    ['document_show_company_address', 'Show Address'],
+                                                    ['document_show_company_phone', 'Show Phone'],
+                                                    ['document_show_company_email', 'Show Email'],
+                                                    ['document_show_company_website', 'Show Website'],
+                                                    ['document_show_company_vat', 'Show VAT / TRN'],
+                                                    ['document_show_company_license', 'Show License / CR'],
+                                                    ['document_show_bank_details', 'Show Bank Details'],
+                                                    ['document_show_qr_code', 'Show QR Code'],
+                                                    ['document_show_stamp', 'Show Company Stamp'],
+                                                ] as const
+                                            ).map(([key, label]) => (
+                                                <label
+                                                    key={key}
+                                                    className="flex items-center gap-2 text-[12px] text-[var(--crm-text)]"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        disabled={!isAdmin}
+                                                        checked={Boolean(config.sales[key] ?? (key !== 'document_show_stamp'))}
+                                                        onChange={(e) =>
+                                                            setConfig((prev) => ({
+                                                                ...prev,
+                                                                sales: {
+                                                                    ...prev.sales,
+                                                                    [key]: e.target.checked,
+                                                                },
+                                                            }))
+                                                        }
+                                                        className="h-3.5 w-3.5 rounded accent-[var(--crm-accent)]"
+                                                    />
+                                                    {label}
+                                                </label>
+                                            ))}
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                Bill To (Customer)
+                                            </div>
+                                            {(
+                                                [
+                                                    ['document_show_customer_address', 'Show Customer Address'],
+                                                    ['document_show_customer_contact', 'Show Contact Person'],
+                                                    ['document_show_customer_email', 'Show Customer Email'],
+                                                    ['document_show_customer_phone', 'Show Customer Phone'],
+                                                    ['document_show_customer_vat', 'Show Customer VAT / TRN'],
+                                                ] as const
+                                            ).map(([key, label]) => (
+                                                <label
+                                                    key={key}
+                                                    className="flex items-center gap-2 text-[12px] text-[var(--crm-text)]"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        disabled={!isAdmin}
+                                                        checked={Boolean(config.sales[key] ?? true)}
+                                                        onChange={(e) =>
+                                                            setConfig((prev) => ({
+                                                                ...prev,
+                                                                sales: {
+                                                                    ...prev.sales,
+                                                                    [key]: e.target.checked,
+                                                                },
+                                                            }))
+                                                        }
+                                                        className="h-3.5 w-3.5 rounded accent-[var(--crm-accent)]"
+                                                    />
+                                                    {label}
+                                                </label>
+                                            ))}
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                Document Sections
+                                            </div>
+                                            {(
+                                                [
+                                                    ['document_show_related_deal', 'Show Related Deal / Project'],
+                                                    ['document_show_erp_columns', 'Show ERP Line Columns (SKU, Unit, Tax %)'],
+                                                    ['document_show_signatures', 'Show Signatures Block'],
+                                                ] as const
+                                            ).map(([key, label]) => (
+                                                <label
+                                                    key={key}
+                                                    className="flex items-center gap-2 text-[12px] text-[var(--crm-text)]"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        disabled={!isAdmin}
+                                                        checked={Boolean(config.sales[key] ?? true)}
+                                                        onChange={(e) =>
+                                                            setConfig((prev) => ({
+                                                                ...prev,
+                                                                sales: {
+                                                                    ...prev.sales,
+                                                                    [key]: e.target.checked,
+                                                                },
+                                                            }))
+                                                        }
+                                                        className="h-3.5 w-3.5 rounded accent-[var(--crm-accent)]"
+                                                    />
+                                                    {label}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-
-                            <TagListEditor
-                                label="Expense Categories"
-                                items={config.sales.expense_categories}
-                                disabled={!isAdmin}
-                                placeholder="e.g. Cloud Hosting, Legal..."
-                                onChange={(expense_categories) =>
-                                    setConfig((prev) => ({
-                                        ...prev,
-                                        sales: {
-                                            ...prev.sales,
-                                            expense_categories,
-                                        },
-                                    }))
-                                }
-                            />
-
-                            <TagListEditor
-                                label="Contract Types"
-                                items={config.sales.contract_types}
-                                disabled={!isAdmin}
-                                placeholder="e.g. SLA, DPA, Retainer..."
-                                onChange={(contract_types) =>
-                                    setConfig((prev) => ({
-                                        ...prev,
-                                        sales: {
-                                            ...prev.sales,
-                                            contract_types,
-                                        },
-                                    }))
-                                }
-                            />
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
@@ -1694,6 +1987,60 @@ export default function SetupIndex({
                                     />
                                     Lock Paid Invoices from Editing
                                 </label>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 5B. EXPENSES & CONTRACTS SETUP */}
+                    {activeSection === 'contracts_setup' && (
+                        <div className="space-y-5">
+                            <TagListEditor
+                                label="Expense Categories"
+                                hint="Standardized categories for vendor spend and billable client expenses."
+                                items={config.sales.expense_categories}
+                                disabled={!isAdmin}
+                                placeholder="e.g. Cloud Hosting, Legal..."
+                                onChange={(expense_categories) =>
+                                    setConfig((prev) => ({
+                                        ...prev,
+                                        sales: {
+                                            ...prev.sales,
+                                            expense_categories,
+                                        },
+                                    }))
+                                }
+                            />
+
+                            <TagListEditor
+                                label="Contract Types"
+                                hint="Agreement classifications available when creating contracts & e-sign requests."
+                                items={config.sales.contract_types}
+                                disabled={!isAdmin}
+                                placeholder="e.g. SLA, DPA, Retainer..."
+                                onChange={(contract_types) =>
+                                    setConfig((prev) => ({
+                                        ...prev,
+                                        sales: {
+                                            ...prev.sales,
+                                            contract_types,
+                                        },
+                                    }))
+                                }
+                            />
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <Link
+                                    href="/expenses"
+                                    className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                >
+                                    Open Expenses &rarr;
+                                </Link>
+                                <Link
+                                    href="/contracts"
+                                    className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                >
+                                    Open Contracts &rarr;
+                                </Link>
                             </div>
                         </div>
                     )}
@@ -1832,51 +2179,71 @@ export default function SetupIndex({
                                 }
                             />
 
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
-                                    <input
-                                        type="checkbox"
-                                        disabled={!isAdmin}
-                                        checked={
-                                            config.projects
-                                                .auto_create_default_milestones
-                                        }
-                                        onChange={(e) =>
-                                            setConfig((prev) => ({
-                                                ...prev,
-                                                projects: {
-                                                    ...prev.projects,
-                                                    auto_create_default_milestones:
-                                                        e.target.checked,
-                                                },
-                                            }))
-                                        }
-                                        className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
-                                    />
-                                    Auto-create Default Milestones on New Projects
-                                </label>
-                                <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
-                                    <input
-                                        type="checkbox"
-                                        disabled={!isAdmin}
-                                        checked={
-                                            config.projects
-                                                .portal_show_milestones
-                                        }
-                                        onChange={(e) =>
-                                            setConfig((prev) => ({
-                                                ...prev,
-                                                projects: {
-                                                    ...prev.projects,
-                                                    portal_show_milestones:
-                                                        e.target.checked,
-                                                },
-                                            }))
-                                        }
-                                        className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
-                                    />
-                                    Show Project Milestones in Client Portals
-                                </label>
+                            <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    disabled={!isAdmin}
+                                    checked={
+                                        config.projects
+                                            .auto_create_default_milestones
+                                    }
+                                    onChange={(e) =>
+                                        setConfig((prev) => ({
+                                            ...prev,
+                                            projects: {
+                                                ...prev.projects,
+                                                auto_create_default_milestones:
+                                                    e.target.checked,
+                                            },
+                                        }))
+                                    }
+                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                />
+                                Auto-create Default Milestones on New Projects
+                            </label>
+                        </div>
+                    )}
+
+                    {/* 6B. CLIENT PORTAL SETUP */}
+                    {activeSection === 'client_portal' && (
+                        <div className="space-y-5">
+                            <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    disabled={!isAdmin}
+                                    checked={
+                                        config.projects.portal_show_milestones
+                                    }
+                                    onChange={(e) =>
+                                        setConfig((prev) => ({
+                                            ...prev,
+                                            projects: {
+                                                ...prev.projects,
+                                                portal_show_milestones:
+                                                    e.target.checked,
+                                            },
+                                        }))
+                                    }
+                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                />
+                                Show Project Milestones in Client Portals
+                            </label>
+
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-4 text-[13px]">
+                                <div>
+                                    <div className="font-semibold text-[var(--crm-text)]">
+                                        Client Portal Workspaces
+                                    </div>
+                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                        Manage shared portal links, custom welcome notes, and client access tokens.
+                                    </div>
+                                </div>
+                                <Link
+                                    href="/client-portals"
+                                    className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                >
+                                    Manage Client Portals &rarr;
+                                </Link>
                             </div>
                         </div>
                     )}
@@ -1938,47 +2305,73 @@ export default function SetupIndex({
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
-                                    <input
-                                        type="checkbox"
-                                        disabled={!isAdmin}
-                                        checked={config.tasks.allow_subtasks}
-                                        onChange={(e) =>
-                                            setConfig((prev) => ({
-                                                ...prev,
-                                                tasks: {
-                                                    ...prev.tasks,
-                                                    allow_subtasks:
-                                                        e.target.checked,
-                                                },
-                                            }))
-                                        }
-                                        className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
-                                    />
-                                    Enable Subtasks & Checklist Items
-                                </label>
-                                <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
-                                    <input
-                                        type="checkbox"
-                                        disabled={!isAdmin}
-                                        checked={
-                                            config.tasks.require_time_entry_note
-                                        }
-                                        onChange={(e) =>
-                                            setConfig((prev) => ({
-                                                ...prev,
-                                                tasks: {
-                                                    ...prev.tasks,
-                                                    require_time_entry_note:
-                                                        e.target.checked,
-                                                },
-                                            }))
-                                        }
-                                        className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
-                                    />
-                                    Require Description Note on Time Entries
-                                </label>
+                            <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    disabled={!isAdmin}
+                                    checked={config.tasks.allow_subtasks}
+                                    onChange={(e) =>
+                                        setConfig((prev) => ({
+                                            ...prev,
+                                            tasks: {
+                                                ...prev.tasks,
+                                                allow_subtasks:
+                                                    e.target.checked,
+                                            },
+                                        }))
+                                    }
+                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                />
+                                Enable Subtasks &amp; Checklist Items
+                            </label>
+                        </div>
+                    )}
+
+                    {/* 7B. TIMESHEETS SETUP */}
+                    {activeSection === 'timesheets' && (
+                        <div className="space-y-5">
+                            <label className="flex items-center gap-2.5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3 text-[13px] text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    disabled={!isAdmin}
+                                    checked={
+                                        config.tasks.require_time_entry_note
+                                    }
+                                    onChange={(e) =>
+                                        setConfig((prev) => ({
+                                            ...prev,
+                                            tasks: {
+                                                ...prev.tasks,
+                                                require_time_entry_note:
+                                                    e.target.checked,
+                                            },
+                                        }))
+                                    }
+                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                />
+                                Require Description Note on Time Entries
+                            </label>
+
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-4 text-[13px]">
+                                <div>
+                                    <div className="font-semibold text-[var(--crm-text)]">
+                                        Billable Hourly Rate
+                                    </div>
+                                    <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                        Default project hourly rate is currently{' '}
+                                        <strong>
+                                            {config.projects.default_hourly_rate}
+                                        </strong>{' '}
+                                        (configured in Projects setup).
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveSection('projects')}
+                                    className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                >
+                                    Edit Hourly Rate
+                                </button>
                             </div>
                         </div>
                     )}
@@ -2263,6 +2656,892 @@ export default function SetupIndex({
                         </div>
                     )}
 
+                    {/* PROPERTIES MANAGEMENT SETUP */}
+                    {activeSection === 'properties' && (
+                        <div className="space-y-5">
+                            <div className="flex items-center justify-between rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 px-4 py-3 text-[13px]">
+                                <span className="text-[var(--crm-text-muted)]">
+                                    Total Properties in Workspace
+                                </span>
+                                <span className="font-semibold text-[var(--crm-text)]">
+                                    {counts.properties ?? 0}
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                <div>
+                                    <label className={labelCls}>
+                                        Property Code Prefix
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled={!isAdmin}
+                                        value={
+                                            config.properties?.property_prefix ??
+                                            'PROP-'
+                                        }
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    property_prefix:
+                                                        e.target.value,
+                                                },
+                                            }))
+                                        }
+                                        placeholder="PROP-"
+                                        className={inputCls}
+                                    />
+                                </div>
+                                <div>
+                                    <label className={labelCls}>
+                                        Default Currency
+                                    </label>
+                                    <select
+                                        disabled={!isAdmin}
+                                        value={
+                                            config.properties
+                                                ?.default_currency ?? 'USD'
+                                        }
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    default_currency:
+                                                        e.target.value,
+                                                },
+                                            }))
+                                        }
+                                        className={inputCls}
+                                    >
+                                        {CURRENCY_OPTIONS.map((c) => (
+                                            <option
+                                                key={c.value}
+                                                value={c.value}
+                                            >
+                                                {c.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className={labelCls}>
+                                        Default Commission Rate (%)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.25"
+                                        disabled={!isAdmin}
+                                        value={
+                                            config.properties
+                                                ?.default_commission_rate ?? 2.0
+                                        }
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    default_commission_rate:
+                                                        Number(
+                                                            e.target.value || 0,
+                                                        ),
+                                                },
+                                            }))
+                                        }
+                                        className={inputCls}
+                                    />
+                                </div>
+                                <div>
+                                    <label className={labelCls}>
+                                        Default Listing Mode
+                                    </label>
+                                    <select
+                                        disabled={!isAdmin}
+                                        value={
+                                            config.properties
+                                                ?.default_listing_mode ?? 'both'
+                                        }
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    default_listing_mode: e
+                                                        .target.value as
+                                                        | 'lease'
+                                                        | 'sale'
+                                                        | 'both',
+                                                },
+                                            }))
+                                        }
+                                        className={inputCls}
+                                    >
+                                        <option value="both">
+                                            Both (For Sale &amp; For Rent)
+                                        </option>
+                                        <option value="sale">
+                                            For Sale Only
+                                        </option>
+                                        <option value="lease">
+                                            For Rent / Lease Only
+                                        </option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className={labelCls}>
+                                        Default Listing View
+                                    </label>
+                                    <select
+                                        disabled={!isAdmin}
+                                        value={
+                                            config.properties?.default_view ??
+                                            'list'
+                                        }
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    default_view: e.target
+                                                        .value as
+                                                        | 'list'
+                                                        | 'gallery',
+                                                },
+                                            }))
+                                        }
+                                        className={inputCls}
+                                    >
+                                        <option value="list">
+                                            List View (Table)
+                                        </option>
+                                        <option value="gallery">
+                                            Gallery View (Cards)
+                                        </option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className={labelCls}>
+                                        Renewal Reminder Intervals (days before expiry)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled={!isAdmin}
+                                        value={(
+                                            config.properties
+                                                ?.renewal_reminder_days ?? [
+                                                90, 60, 30, 7,
+                                            ]
+                                        ).join(', ')}
+                                        onChange={(e) => {
+                                            const parsed = e.target.value
+                                                .split(',')
+                                                .map((s) =>
+                                                    Number.parseInt(
+                                                        s.trim(),
+                                                        10,
+                                                    ),
+                                                )
+                                                .filter(
+                                                    (n) =>
+                                                        !Number.isNaN(n) &&
+                                                        n > 0 &&
+                                                        n <= 365,
+                                                );
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    renewal_reminder_days:
+                                                        parsed.length > 0
+                                                            ? parsed
+                                                            : [90, 60, 30, 7],
+                                                },
+                                            }));
+                                        }}
+                                        placeholder="90, 60, 30, 7"
+                                        className={inputCls}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]">
+                                    <div>
+                                        <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Enable Property Sales
+                                        </div>
+                                        <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Allow properties to be listed for sale with asking price, commission, buyer offers, and sale completion.
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        disabled={!isAdmin}
+                                        checked={Boolean(
+                                            config.properties?.enable_sales ??
+                                                config.properties
+                                                    ?.enable_for_sale ??
+                                                true,
+                                        )}
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    enable_sales:
+                                                        e.target.checked,
+                                                    enable_for_sale:
+                                                        e.target.checked,
+                                                },
+                                            }))
+                                        }
+                                        className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                    />
+                                </label>
+
+                                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]">
+                                    <div>
+                                        <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Enable Property Rentals
+                                        </div>
+                                        <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Allow monthly or annual rent listings, security deposits, tenant assignment, and rent schedules.
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        disabled={!isAdmin}
+                                        checked={Boolean(
+                                            config.properties?.enable_rentals ??
+                                                config.properties
+                                                    ?.enable_for_rent ??
+                                                true,
+                                        )}
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    enable_rentals:
+                                                        e.target.checked,
+                                                    enable_for_rent:
+                                                        e.target.checked,
+                                                },
+                                            }))
+                                        }
+                                        className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                    />
+                                </label>
+
+                                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]">
+                                    <div>
+                                        <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Enable Property Leasing
+                                        </div>
+                                        <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Enable commercial &amp; long-term lease contracts with lease frequency, duration, and renewal options.
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        disabled={!isAdmin}
+                                        checked={Boolean(
+                                            config.properties?.enable_leasing ??
+                                                true,
+                                        )}
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    enable_leasing:
+                                                        e.target.checked,
+                                                },
+                                            }))
+                                        }
+                                        className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                    />
+                                </label>
+
+                                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]">
+                                    <div>
+                                        <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Enable Lease Renewals
+                                        </div>
+                                        <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Allow versioned agreement renewals, expiry countdown badges, and automated renewal reminders.
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        disabled={!isAdmin}
+                                        checked={Boolean(
+                                            config.properties
+                                                ?.enable_renewals ?? true,
+                                        )}
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    enable_renewals:
+                                                        e.target.checked,
+                                                },
+                                            }))
+                                        }
+                                        className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                    />
+                                </label>
+
+                                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]">
+                                    <div>
+                                        <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Enable Maintenance Tracking
+                                        </div>
+                                        <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Track maintenance requests, vendor assignments, viewings, inspections, and maintenance spend.
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        disabled={!isAdmin}
+                                        checked={Boolean(
+                                            config.properties
+                                                ?.enable_maintenance ??
+                                                config.properties
+                                                    ?.enable_viewings_maintenance ??
+                                                true,
+                                        )}
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                properties: {
+                                                    ...prev.properties,
+                                                    enable_maintenance:
+                                                        e.target.checked,
+                                                    enable_viewings_maintenance:
+                                                        e.target.checked,
+                                                },
+                                            }))
+                                        }
+                                        className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                    />
+                                </label>
+
+                                {(
+                                    [
+                                        {
+                                            key: 'enable_photo_gallery',
+                                            label: 'Enable Property Photo Gallery',
+                                            hint: 'Allow uploading multiple property images, setting cover photos, and gallery grid view.',
+                                        },
+                                        {
+                                            key: 'enable_one_click_deal',
+                                            label: 'Enable One-Click Deal Creation',
+                                            hint: 'Show the quick "Create Sale / Lease Deal" button on property profiles.',
+                                        },
+                                        {
+                                            key: 'require_permit_number',
+                                            label: 'Require Permit / Title Deed Number',
+                                            hint: 'Make the Permit / Title Deed # field mandatory when creating or updating properties.',
+                                        },
+                                    ] as const
+                                ).map((item) => (
+                                    <label
+                                        key={item.key}
+                                        className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]"
+                                    >
+                                        <div>
+                                            <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                                {item.label}
+                                            </div>
+                                            <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                                {item.hint}
+                                            </div>
+                                        </div>
+                                        <input
+                                            type="checkbox"
+                                            disabled={!isAdmin}
+                                            checked={Boolean(
+                                                config.properties?.[item.key],
+                                            )}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    properties: {
+                                                        ...prev.properties,
+                                                        [item.key]:
+                                                            e.target.checked,
+                                                    },
+                                                }))
+                                            }
+                                            className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+
+                            <TagListEditor
+                                label="Default Property Amenities"
+                                hint="Quick-toggle amenity tags displayed on every property profile."
+                                items={
+                                    config.properties?.default_amenities ?? []
+                                }
+                                disabled={!isAdmin}
+                                placeholder="e.g. Rooftop Lounge, EV Charging, Sea View..."
+                                onChange={(default_amenities) =>
+                                    setConfig((prev) => ({
+                                        ...prev,
+                                        properties: {
+                                            ...prev.properties,
+                                            default_amenities,
+                                        },
+                                    }))
+                                }
+                            />
+                        </div>
+                    )}
+
+                    {/* TEAM CHAT & COLLABORATION SETUP */}
+                    {activeSection === 'collaboration' && (
+                        <div className="space-y-5">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label className={labelCls}>
+                                        Max Attachment Size (MB)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max="100"
+                                        disabled={!isAdmin}
+                                        value={
+                                            config.collaboration
+                                                ?.max_attachment_mb ?? 10
+                                        }
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                collaboration: {
+                                                    ...prev.collaboration,
+                                                    max_attachment_mb: Number(
+                                                        e.target.value || 1,
+                                                    ),
+                                                },
+                                            }))
+                                        }
+                                        className={inputCls}
+                                    />
+                                    <p className="mt-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                        Maximum allowed file upload size per chat message (1–100 MB).
+                                    </p>
+                                </div>
+                                <div>
+                                    <label className={labelCls}>
+                                        Message Retention Period (Days)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="3650"
+                                        disabled={!isAdmin}
+                                        value={
+                                            config.collaboration
+                                                ?.retention_days ?? 365
+                                        }
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                collaboration: {
+                                                    ...prev.collaboration,
+                                                    retention_days: Number(
+                                                        e.target.value || 0,
+                                                    ),
+                                                },
+                                            }))
+                                        }
+                                        className={inputCls}
+                                    />
+                                    <p className="mt-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                        Number of days to retain chat history (0 = keep indefinitely).
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                {(
+                                    [
+                                        {
+                                            key: 'allow_direct_messages',
+                                            label: 'Allow Direct Messages (1:1 DMs)',
+                                            hint: 'Staff members can start private direct message threads with teammates.',
+                                        },
+                                        {
+                                            key: 'allow_private_channels',
+                                            label: 'Allow Private Channels',
+                                            hint: 'Permit creating invite-only channels for sensitive teams or deals.',
+                                        },
+                                        {
+                                            key: 'allow_file_attachments',
+                                            label: 'Allow File Attachments',
+                                            hint: 'Enable uploading documents, images, and screenshots inside chat.',
+                                        },
+                                        {
+                                            key: 'allow_message_edit',
+                                            label: 'Allow Message Editing',
+                                            hint: 'Let senders edit their own messages after posting.',
+                                        },
+                                        {
+                                            key: 'allow_message_delete',
+                                            label: 'Allow Message Deletion',
+                                            hint: 'Let senders delete their own messages (admins can always moderate).',
+                                        },
+                                        {
+                                            key: 'allow_reactions',
+                                            label: 'Allow Emoji Reactions',
+                                            hint: 'Enable quick emoji reactions on chat messages.',
+                                        },
+                                        {
+                                            key: 'allow_pinned_messages',
+                                            label: 'Allow Pinned Messages',
+                                            hint: 'Allow pinning important announcements and links in channels.',
+                                        },
+                                    ] as const
+                                ).map((item) => (
+                                    <label
+                                        key={item.key}
+                                        className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3.5 transition hover:border-[var(--crm-border-strong)]"
+                                    >
+                                        <div>
+                                            <div className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                                {item.label}
+                                            </div>
+                                            <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                                {item.hint}
+                                            </div>
+                                        </div>
+                                        <input
+                                            type="checkbox"
+                                            disabled={!isAdmin}
+                                            checked={Boolean(
+                                                config.collaboration?.[
+                                                    item.key
+                                                ],
+                                            )}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    collaboration: {
+                                                        ...prev.collaboration,
+                                                        [item.key]:
+                                                            e.target.checked,
+                                                    },
+                                                }))
+                                            }
+                                            className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {activeSection === 'lead_forms' && (
+                        <div className="space-y-4">
+                            <div className="polaris-card p-5 space-y-5">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <h2 className="text-[15px] font-bold text-[var(--crm-text)]">
+                                            Lead Capture Form Settings &amp; Design Templates
+                                        </h2>
+                                        <p className="text-[12.5px] text-[var(--crm-text-muted)]">
+                                            Configure default appearance, design template, and CRM routing applied when creating new lead capture forms.
+                                        </p>
+                                    </div>
+                                    <Link
+                                        href="/lead-forms"
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                    >
+                                        Open Lead Forms
+                                    </Link>
+                                </div>
+
+                                <div>
+                                    <label className="mb-2 block text-xs font-semibold text-[var(--crm-text)]">
+                                        Default Design Template
+                                    </label>
+                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                        {LEAD_FORM_DESIGN_TEMPLATES.map((tpl) => {
+                                            const selected =
+                                                config.lead_forms.default_design_template === tpl.id;
+                                            const accent =
+                                                config.lead_forms.default_theme_color || '#102D84';
+                                            return (
+                                                <button
+                                                    key={tpl.id}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setConfig((prev) => ({
+                                                            ...prev,
+                                                            lead_forms: {
+                                                                ...prev.lead_forms,
+                                                                default_design_template: tpl.id,
+                                                            },
+                                                        }))
+                                                    }
+                                                    className={`flex flex-col rounded-xl border p-3 text-left transition ${
+                                                        selected
+                                                            ? 'border-[var(--crm-accent)] bg-[var(--crm-accent)]/5 ring-1 ring-[var(--crm-accent)]'
+                                                            : 'border-[var(--crm-border)] bg-[var(--crm-surface)] hover:border-[var(--crm-border-strong)]'
+                                                    }`}
+                                                >
+                                                    <div className="mb-2.5 w-full">
+                                                        <LeadFormTemplateThumbnail
+                                                            designTemplate={tpl.id}
+                                                            themeColor={accent}
+                                                            headline={tpl.name}
+                                                            submitLabel={
+                                                                config.lead_forms
+                                                                    .default_submit_button_text ||
+                                                                'Submit'
+                                                            }
+                                                            compact
+                                                        />
+                                                    </div>
+                                                    <div className="text-xs font-semibold text-[var(--crm-text)]">
+                                                        {tpl.name}
+                                                    </div>
+                                                    <div className="mt-0.5 text-[11px] text-[var(--crm-text-muted)]">
+                                                        {tpl.description}
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label className="mb-1.5 block text-xs font-semibold text-[var(--crm-text)]">
+                                            Default Brand Accent Color
+                                        </label>
+                                        <div className="flex items-center gap-2">
+                                            {[
+                                                '#102D84',
+                                                '#008060',
+                                                '#2563EB',
+                                                '#7C3AED',
+                                                '#DC2626',
+                                                '#0F172A',
+                                            ].map((hex) => (
+                                                <button
+                                                    key={hex}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setConfig((prev) => ({
+                                                            ...prev,
+                                                            lead_forms: {
+                                                                ...prev.lead_forms,
+                                                                default_theme_color: hex,
+                                                            },
+                                                        }))
+                                                    }
+                                                    className={`h-7 w-7 rounded-full border-2 transition ${
+                                                        config.lead_forms.default_theme_color === hex
+                                                            ? 'scale-110 border-slate-900 dark:border-white'
+                                                            : 'border-transparent'
+                                                    }`}
+                                                    style={{ backgroundColor: hex }}
+                                                    title={hex}
+                                                />
+                                            ))}
+                                            <input
+                                                type="text"
+                                                value={config.lead_forms.default_theme_color}
+                                                onChange={(e) =>
+                                                    setConfig((prev) => ({
+                                                        ...prev,
+                                                        lead_forms: {
+                                                            ...prev.lead_forms,
+                                                            default_theme_color: e.target.value,
+                                                        },
+                                                    }))
+                                                }
+                                                className="w-24 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1 font-mono text-xs text-[var(--crm-text)]"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="mb-1.5 block text-xs font-semibold text-[var(--crm-text)]">
+                                            Default Hero / Eyebrow Badge
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={config.lead_forms.default_hero_badge}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    lead_forms: {
+                                                        ...prev.lead_forms,
+                                                        default_hero_badge: e.target.value,
+                                                    },
+                                                }))
+                                            }
+                                            placeholder="e.g. Early Access, Free Consultation"
+                                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-xs text-[var(--crm-text)]"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="mb-1.5 block text-xs font-semibold text-[var(--crm-text)]">
+                                            Default Submit Button Text
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={config.lead_forms.default_submit_button_text}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    lead_forms: {
+                                                        ...prev.lead_forms,
+                                                        default_submit_button_text: e.target.value,
+                                                    },
+                                                }))
+                                            }
+                                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-xs text-[var(--crm-text)]"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="mb-1.5 block text-xs font-semibold text-[var(--crm-text)]">
+                                            Default Lead Status
+                                        </label>
+                                        <select
+                                            value={config.lead_forms.default_lead_status}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    lead_forms: {
+                                                        ...prev.lead_forms,
+                                                        default_lead_status: e.target.value as LeadStatus,
+                                                    },
+                                                }))
+                                            }
+                                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-xs text-[var(--crm-text)]"
+                                        >
+                                            <option value="new">New</option>
+                                            <option value="contacted">Contacted</option>
+                                            <option value="qualified">Qualified</option>
+                                            <option value="customer">Customer</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-semibold text-[var(--crm-text)]">
+                                        Default Thank-You / Success Message
+                                    </label>
+                                    <textarea
+                                        rows={2}
+                                        value={config.lead_forms.default_success_message}
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                lead_forms: {
+                                                    ...prev.lead_forms,
+                                                    default_success_message: e.target.value,
+                                                },
+                                            }))
+                                        }
+                                        className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-xs text-[var(--crm-text)]"
+                                    />
+                                </div>
+
+                                <div className="grid gap-3 border-t border-[var(--crm-border)] pt-4 sm:grid-cols-3">
+                                    <label className="flex items-start gap-2.5 rounded-lg border border-[var(--crm-border)] p-3 text-xs">
+                                        <input
+                                            type="checkbox"
+                                            checked={config.lead_forms.default_create_deal}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    lead_forms: {
+                                                        ...prev.lead_forms,
+                                                        default_create_deal: e.target.checked,
+                                                    },
+                                                }))
+                                            }
+                                            className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                        />
+                                        <span>
+                                            <span className="block font-semibold text-[var(--crm-text)]">
+                                                Auto-create Deal
+                                            </span>
+                                            <span className="text-[11px] text-[var(--crm-text-muted)]">
+                                                Create a pipeline deal on submission
+                                            </span>
+                                        </span>
+                                    </label>
+
+                                    <label className="flex items-start gap-2.5 rounded-lg border border-[var(--crm-border)] p-3 text-xs">
+                                        <input
+                                            type="checkbox"
+                                            checked={config.lead_forms.default_notify_assignee}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    lead_forms: {
+                                                        ...prev.lead_forms,
+                                                        default_notify_assignee: e.target.checked,
+                                                    },
+                                                }))
+                                            }
+                                            className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                        />
+                                        <span>
+                                            <span className="block font-semibold text-[var(--crm-text)]">
+                                                Notify Assignee
+                                            </span>
+                                            <span className="text-[11px] text-[var(--crm-text-muted)]">
+                                                Alert owner when a lead submits
+                                            </span>
+                                        </span>
+                                    </label>
+
+                                    <label className="flex items-start gap-2.5 rounded-lg border border-[var(--crm-border)] p-3 text-xs">
+                                        <input
+                                            type="checkbox"
+                                            checked={config.lead_forms.show_powered_by}
+                                            onChange={(e) =>
+                                                setConfig((prev) => ({
+                                                    ...prev,
+                                                    lead_forms: {
+                                                        ...prev.lead_forms,
+                                                        show_powered_by: e.target.checked,
+                                                    },
+                                                }))
+                                            }
+                                            className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                        />
+                                        <span>
+                                            <span className="block font-semibold text-[var(--crm-text)]">
+                                                Show Powered By
+                                            </span>
+                                            <span className="text-[11px] text-[var(--crm-text-muted)]">
+                                                Display ModrixCRM footer badge
+                                            </span>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {activeSection === 'integrations' && (
                         <IntegrationsSyncPanel
                             config={config.integrations}
@@ -2274,6 +3553,7 @@ export default function SetupIndex({
                             }
                             initialCalendarConnections={calendarConnections}
                             initialEmailConnections={emailConnections}
+                            initialMeetingIntegrations={meetingIntegrations}
                             oauthCallbacks={oauthCallbacks}
                             platformOauth={platformOauth ?? platformOauthStatus}
                             isAdmin={isAdmin}

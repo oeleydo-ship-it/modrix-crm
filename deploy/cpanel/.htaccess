@@ -1,0 +1,22 @@
+# ==============================================================================
+# ModrixCRM Root .htaccess for cPanel / DirectAdmin Shared Hosting
+# ==============================================================================
+# Use this file ONLY when your control panel forces the DocumentRoot to
+# `public_html` instead of `public_html/public`.
+# Copy this file to your application root (`public_html/.htaccess`).
+# ==============================================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to sensitive files and directories
+    RewriteRule ^(\.env|\.git|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|artisan) - [F,L,NC]
+    RewriteRule ^(app|bootstrap|config|database|deploy|resources|routes|storage|tests|vendor)/ - [F,L,NC]
+
+    # Route all other requests to the public/ directory
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L,QSA]
+</IfModule>
+
+# Disable directory browsing
+Options -Indexes

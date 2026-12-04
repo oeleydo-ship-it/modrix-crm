@@ -16,6 +16,7 @@ import {
     Layers,
     Mail,
     Megaphone,
+    MessageSquare,
     Plus,
     RotateCcw,
     Save,
@@ -49,7 +50,10 @@ type SettingsTab =
     | 'cloudflare'
     | 'ai'
     | 'ads'
-    | 'oauth';
+    | 'oauth'
+    | 'whatsapp'
+    | 'sms'
+    | 'modules';
 
 const VALID_TABS: SettingsTab[] = [
     'general',
@@ -61,6 +65,9 @@ const VALID_TABS: SettingsTab[] = [
     'ai',
     'ads',
     'oauth',
+    'whatsapp',
+    'sms',
+    'modules',
 ];
 
 const FALLBACK_AI_PROVIDERS: PlatformAiProviderConfig[] = [
@@ -186,6 +193,74 @@ export default function SuperAdminSettings({
     oauth,
     oauthCallbacks,
 }: SuperAdminSettingsProps) {
+    const pageProps = usePage().props as Record<string, any>;
+    const whatsappCfg = pageProps.whatsapp ?? {};
+    const whatsappWebhookBase: string = pageProps.whatsappWebhookBase ?? '';
+    const smsCfg = pageProps.sms ?? {};
+    const broadcastCfg = pageProps.broadcast ?? {};
+    const [hiddenModules, setHiddenModules] = useState<string[]>(() =>
+        Array.isArray(pageProps.hiddenModules)
+            ? pageProps.hiddenModules
+            : ['client_chat_whatsapp'],
+    );
+    const [savingModules, setSavingModules] = useState(false);
+
+    const toggleHiddenModule = (key: string) => {
+        setHiddenModules((prev) =>
+            prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+        );
+    };
+
+    const handleSaveModules = (e: React.FormEvent) => {
+        e.preventDefault();
+        setSavingModules(true);
+        router.patch(
+            '/superadmin/settings/modules',
+            { hidden: hiddenModules },
+            {
+                preserveScroll: true,
+                onFinish: () => setSavingModules(false),
+            },
+        );
+    };
+
+    const waForm = useForm({
+        enabled: Boolean(whatsappCfg.enabled ?? false),
+        api_version: String(whatsappCfg.api_version ?? 'v21.0'),
+        graph_base_url: String(whatsappCfg.graph_base_url ?? 'https://graph.facebook.com'),
+        app_id: String(whatsappCfg.app_id ?? ''),
+        app_secret: '',
+        system_access_token: '',
+        webhook_verify_token: '',
+    });
+
+    const smsForm = useForm({
+        enabled: Boolean(smsCfg.enabled ?? false),
+        driver: String(smsCfg.driver ?? 'log'),
+        from_number: String(smsCfg.from_number ?? ''),
+        account_sid: String(smsCfg.account_sid ?? ''),
+        auth_token: '',
+        custom_endpoint: String(smsCfg.custom_endpoint ?? ''),
+        custom_api_key: '',
+    });
+
+    const testSmsForm = useForm({
+        to: '',
+        message: '',
+    });
+
+    const broadcastForm = useForm({
+        enabled: Boolean(broadcastCfg.enabled ?? false),
+        driver: String(broadcastCfg.driver ?? 'reverb'),
+        app_id: String(broadcastCfg.app_id ?? ''),
+        app_key: String(broadcastCfg.app_key ?? ''),
+        app_secret: '',
+        host: String(broadcastCfg.host ?? '127.0.0.1'),
+        port: String(broadcastCfg.port ?? 8080),
+        cluster: String(broadcastCfg.cluster ?? 'mt1'),
+        force_tls: Boolean(broadcastCfg.force_tls ?? false),
+    });
+
     const currentUrl = usePage().url;
     const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
         extractTabFromUrl(currentUrl),
@@ -269,6 +344,110 @@ export default function SuperAdminSettings({
         const src = plans?.[tier] ?? payment?.plans?.[tier];
         const fallback = defaults[tier];
 
+        const defaultGatesMap: Record<OrganizationPlan, Record<string, boolean>> = {
+            free: {
+                contacts: true,
+                companies: true,
+                deals: true,
+                quotes: true,
+                projects: true,
+                tasks: true,
+                properties: true,
+                invoices: true,
+                contracts: false,
+                subscriptions: false,
+                automations: false,
+                client_portal: true,
+                custom_fields: false,
+                custom_domains: false,
+                api_keys: false,
+                webhooks: false,
+                payment_gateways: false,
+                whatsapp: false,
+                sms_marketing: false,
+                ads_management: false,
+            },
+            pro: {
+                contacts: true,
+                companies: true,
+                deals: true,
+                quotes: true,
+                projects: true,
+                tasks: true,
+                properties: true,
+                invoices: true,
+                contracts: true,
+                subscriptions: true,
+                automations: true,
+                client_portal: true,
+                custom_fields: true,
+                custom_domains: true,
+                api_keys: true,
+                webhooks: true,
+                payment_gateways: true,
+                whatsapp: true,
+                sms_marketing: true,
+                ads_management: true,
+            },
+            enterprise: {
+                contacts: true,
+                companies: true,
+                deals: true,
+                quotes: true,
+                projects: true,
+                tasks: true,
+                properties: true,
+                invoices: true,
+                contracts: true,
+                subscriptions: true,
+                automations: true,
+                client_portal: true,
+                custom_fields: true,
+                custom_domains: true,
+                api_keys: true,
+                webhooks: true,
+                payment_gateways: true,
+                whatsapp: true,
+                sms_marketing: true,
+                ads_management: true,
+            },
+        };
+        const defaultContactsLimit: Record<OrganizationPlan, string> = {
+            free: '500',
+            pro: '10000',
+            enterprise: '0',
+        };
+        const defaultCompaniesLimit: Record<OrganizationPlan, string> = {
+            free: '250',
+            pro: '5000',
+            enterprise: '0',
+        };
+        const defaultDealsLimit: Record<OrganizationPlan, string> = {
+            free: '250',
+            pro: '5000',
+            enterprise: '0',
+        };
+        const defaultQuotesLimit: Record<OrganizationPlan, string> = {
+            free: '100',
+            pro: '2500',
+            enterprise: '0',
+        };
+        const defaultProjectsLimit: Record<OrganizationPlan, string> = {
+            free: '25',
+            pro: '500',
+            enterprise: '0',
+        };
+        const defaultTasksLimit: Record<OrganizationPlan, string> = {
+            free: '500',
+            pro: '10000',
+            enterprise: '0',
+        };
+        const defaultPropertiesLimit: Record<OrganizationPlan, string> = {
+            free: '25',
+            pro: '500',
+            enterprise: '0',
+        };
+
         return {
             name: String(src?.name ?? fallback.name),
             tagline: String(src?.tagline ?? fallback.tagline),
@@ -278,6 +457,25 @@ export default function SuperAdminSettings({
             ai_credits_limit: String(
                 src?.ai_credits_limit ?? fallback.ai_credits_limit,
             ),
+            contacts_limit: String(
+                src?.contacts_limit ?? defaultContactsLimit[tier],
+            ),
+            companies_limit: String(
+                src?.companies_limit ?? defaultCompaniesLimit[tier],
+            ),
+            deals_limit: String(src?.deals_limit ?? defaultDealsLimit[tier]),
+            quotes_limit: String(src?.quotes_limit ?? defaultQuotesLimit[tier]),
+            projects_limit: String(
+                src?.projects_limit ?? defaultProjectsLimit[tier],
+            ),
+            tasks_limit: String(src?.tasks_limit ?? defaultTasksLimit[tier]),
+            properties_limit: String(
+                src?.properties_limit ?? defaultPropertiesLimit[tier],
+            ),
+            gates: {
+                ...defaultGatesMap[tier],
+                ...(src?.gates ?? {}),
+            },
             badge: String(src?.badge ?? fallback.badge),
             highlighted: Boolean(src?.highlighted ?? fallback.highlighted),
             is_active: Boolean(src?.is_active ?? true),
@@ -314,6 +512,14 @@ export default function SuperAdminSettings({
                 price_yearly: Number(d.price_yearly) || 0,
                 seats_limit: Math.max(1, Number(d.seats_limit) || 1),
                 ai_credits_limit: Math.max(0, Number(d.ai_credits_limit) || 0),
+                contacts_limit: Math.max(0, Number(d.contacts_limit) || 0),
+                companies_limit: Math.max(0, Number(d.companies_limit) || 0),
+                deals_limit: Math.max(0, Number(d.deals_limit) || 0),
+                quotes_limit: Math.max(0, Number(d.quotes_limit) || 0),
+                projects_limit: Math.max(0, Number(d.projects_limit) || 0),
+                tasks_limit: Math.max(0, Number(d.tasks_limit) || 0),
+                properties_limit: Math.max(0, Number(d.properties_limit) || 0),
+                gates: d.gates,
                 badge: d.badge.trim(),
                 highlighted: d.highlighted,
                 is_active: d.is_active,
@@ -350,6 +556,7 @@ export default function SuperAdminSettings({
         support_email: general?.support_email ?? '',
         default_plan: (general?.default_plan ?? 'free') as OrganizationPlan,
         allow_registration: Boolean(general?.allow_registration ?? true),
+        require_email_verification: Boolean(general?.require_email_verification ?? true),
         maintenance_mode: Boolean(general?.maintenance_mode ?? false),
         maintenance_message: general?.maintenance_message ?? '',
         default_currency: general?.default_currency ?? 'USD',
@@ -488,10 +695,14 @@ export default function SuperAdminSettings({
         outlook_tenant_id: oauth?.outlook_tenant_id || 'common',
         outlook_login_enabled: Boolean(oauth?.outlook_login_enabled ?? false),
         outlook_sync_enabled: Boolean(oauth?.outlook_sync_enabled ?? true),
+        zoom_enabled: Boolean(oauth?.zoom_enabled ?? false),
+        zoom_client_id: oauth?.zoom_client_id ?? '',
+        zoom_client_secret: '',
     });
 
     const [showOutlookSecret, setShowOutlookSecret] = useState(false);
     const [showGoogleSecret, setShowGoogleSecret] = useState(false);
+    const [showZoomSecret, setShowZoomSecret] = useState(false);
     const [copiedOauthUri, setCopiedOauthUri] = useState<string | null>(null);
 
     const copyOauthUri = (key: string, uri: string) => {
@@ -625,6 +836,7 @@ export default function SuperAdminSettings({
                     ...prev,
                     google_client_secret: '',
                     outlook_client_secret: '',
+                    zoom_client_secret: '',
                 }));
             },
         });
@@ -945,6 +1157,9 @@ export default function SuperAdminSettings({
         { id: 'ai', label: 'AI API & Providers', icon: Sparkles },
         { id: 'ads', label: 'Ads API (Meta & Google)', icon: Megaphone },
         { id: 'oauth', label: 'OAuth & Integrations', icon: KeyRound },
+        { id: 'whatsapp', label: 'WhatsApp API & Echo', icon: Sparkles },
+        { id: 'sms', label: 'SMS Gateway', icon: MessageSquare },
+        { id: 'modules', label: 'Modules & Visibility', icon: EyeOff },
     ];
 
     return (
@@ -1122,7 +1337,7 @@ export default function SuperAdminSettings({
                         </div>
                     </div>
 
-                    <div className="mt-5 grid grid-cols-1 gap-4 border-t border-[var(--crm-border)] pt-5 md:grid-cols-2">
+                    <div className="mt-5 grid grid-cols-1 gap-4 border-t border-[var(--crm-border)] pt-5 md:grid-cols-3">
                         <label className="flex items-start gap-3 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 p-3.5">
                             <input
                                 type="checkbox"
@@ -1141,6 +1356,28 @@ export default function SuperAdminSettings({
                                 </div>
                                 <div className="text-[11px] text-[var(--crm-text-muted)]">
                                     Allow new visitors to create workspaces from /register.
+                                </div>
+                            </div>
+                        </label>
+
+                        <label className="flex items-start gap-3 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 p-3.5">
+                            <input
+                                type="checkbox"
+                                checked={generalForm.data.require_email_verification}
+                                onChange={(e) =>
+                                    generalForm.setData(
+                                        'require_email_verification',
+                                        e.target.checked,
+                                    )
+                                }
+                                className="mt-0.5 h-4 w-4 rounded border-[var(--crm-border-strong)] text-[var(--crm-accent)]"
+                            />
+                            <div>
+                                <div className="text-xs font-semibold text-[var(--crm-text)]">
+                                    Require Email Verification
+                                </div>
+                                <div className="text-[11px] text-[var(--crm-text-muted)]">
+                                    Require new users to verify their email via SMTP before accessing workspaces.
                                 </div>
                             </div>
                         </label>
@@ -2449,6 +2686,174 @@ export default function SuperAdminSettings({
                                                     className={inputClass}
                                                 />
                                             </div>
+                                            <div>
+                                                <label className={labelClass}>
+                                                    Contacts Quota (0 = ∞)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={draft.contacts_limit}
+                                                    onChange={(e) =>
+                                                        updateTier({
+                                                            contacts_limit: e.target.value,
+                                                        })
+                                                    }
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>
+                                                    Companies Quota (0 = ∞)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={draft.companies_limit}
+                                                    onChange={(e) =>
+                                                        updateTier({
+                                                            companies_limit: e.target.value,
+                                                        })
+                                                    }
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>
+                                                    Deals Quota (0 = ∞)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={draft.deals_limit}
+                                                    onChange={(e) =>
+                                                        updateTier({
+                                                            deals_limit: e.target.value,
+                                                        })
+                                                    }
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>
+                                                    Quotations Quota (0 = ∞)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={draft.quotes_limit}
+                                                    onChange={(e) =>
+                                                        updateTier({
+                                                            quotes_limit: e.target.value,
+                                                        })
+                                                    }
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>
+                                                    Projects Quota (0 = ∞)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={draft.projects_limit}
+                                                    onChange={(e) =>
+                                                        updateTier({
+                                                            projects_limit: e.target.value,
+                                                        })
+                                                    }
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>
+                                                    Tasks Quota (0 = ∞)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={draft.tasks_limit}
+                                                    onChange={(e) =>
+                                                        updateTier({
+                                                            tasks_limit: e.target.value,
+                                                        })
+                                                    }
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                            <div className="col-span-2">
+                                                <label className={labelClass}>
+                                                    Properties Quota (0 = ∞)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={draft.properties_limit}
+                                                    onChange={(e) =>
+                                                        updateTier({
+                                                            properties_limit: e.target.value,
+                                                        })
+                                                    }
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label className={labelClass}>
+                                                Plan-Gated Modules &amp; Features
+                                            </label>
+                                            <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-2.5">
+                                                {(
+                                                    [
+                                                        ['contacts', 'Contacts'],
+                                                        ['companies', 'Companies'],
+                                                        ['deals', 'Deals'],
+                                                        ['quotes', 'Quotations'],
+                                                        ['projects', 'Projects'],
+                                                        ['tasks', 'Tasks'],
+                                                        ['properties', 'Properties'],
+                                                        ['invoices', 'Invoices'],
+                                                        ['contracts', 'Contracts'],
+                                                        ['subscriptions', 'Subscriptions'],
+                                                        ['automations', 'Automations'],
+                                                        ['landing_pages', 'Landing Pages'],
+                                                        ['page_builder', 'Page Builder'],
+                                                        ['client_portal', 'Client Portal'],
+                                                        ['custom_fields', 'Custom Fields'],
+                                                        ['custom_domains', 'Custom Domains'],
+                                                        ['api_keys', 'API Keys'],
+                                                        ['webhooks', 'Webhooks'],
+                                                        ['payment_gateways', 'Payment Gateways'],
+                                                        ['whatsapp', 'WhatsApp API'],
+                                                        ['sms_marketing', 'SMS Marketing'],
+                                                        ['ads_management', 'Ads Management'],
+                                                    ] as const
+                                                ).map(([gateKey, gateLabel]) => (
+                                                    <label
+                                                        key={gateKey}
+                                                        className="flex cursor-pointer items-center gap-1.5 text-[11.5px] text-[var(--crm-text)]"
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={Boolean(
+                                                                draft.gates?.[gateKey],
+                                                            )}
+                                                            onChange={(e) =>
+                                                                updateTier({
+                                                                    gates: {
+                                                                        ...draft.gates,
+                                                                        [gateKey]: e.target.checked,
+                                                                    },
+                                                                })
+                                                            }
+                                                            className="h-3.5 w-3.5 rounded border-[var(--crm-border-strong)] text-[var(--crm-primary)]"
+                                                        />
+                                                        <span>{gateLabel}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
                                         </div>
 
                                         <div>
@@ -3705,6 +4110,134 @@ export default function SuperAdminSettings({
                                     </div>
                                 </div>
                             </div>
+
+                            {/* Zoom Video Meetings OAuth Card */}
+                            <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-5 lg:col-span-2">
+                                <div className="flex items-start justify-between gap-3 border-b border-[var(--crm-border)] pb-4">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <h3 className="text-sm font-semibold text-[var(--crm-text)]">
+                                                Zoom Meetings OAuth (Platform App)
+                                            </h3>
+                                            {oauth?.zoom_has_secret && (
+                                                <Badge variant="emerald">Configured</Badge>
+                                            )}
+                                        </div>
+                                        <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
+                                            Zoom Marketplace OAuth 2.0 app credentials so tenant workspaces can connect Zoom in one click for online meetings.
+                                        </p>
+                                    </div>
+                                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--crm-text)]">
+                                        <input
+                                            type="checkbox"
+                                            checked={oauthForm.data.zoom_enabled}
+                                            onChange={(e) =>
+                                                oauthForm.setData('zoom_enabled', e.target.checked)
+                                            }
+                                            className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
+                                        />
+                                        Enable
+                                    </label>
+                                </div>
+
+                                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                    <div className="space-y-3.5">
+                                        <div>
+                                            <label className={labelClass}>Zoom Client ID</label>
+                                            <input
+                                                type="text"
+                                                value={oauthForm.data.zoom_client_id}
+                                                onChange={(e) =>
+                                                    oauthForm.setData('zoom_client_id', e.target.value)
+                                                }
+                                                placeholder="Zoom OAuth App Client ID"
+                                                className={inputClass}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <div className="mb-1.5 flex items-center justify-between">
+                                                <label className="text-[12.5px] font-medium text-[var(--crm-text)]">
+                                                    Zoom Client Secret
+                                                </label>
+                                                {oauth?.zoom_has_secret && (
+                                                    <span className="text-[11px] text-[var(--crm-text-muted)]">
+                                                        Saved ({oauth.zoom_client_secret_preview || '••••'})
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="relative">
+                                                <input
+                                                    type={showZoomSecret ? 'text' : 'password'}
+                                                    value={oauthForm.data.zoom_client_secret}
+                                                    onChange={(e) =>
+                                                        oauthForm.setData(
+                                                            'zoom_client_secret',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder={
+                                                        oauth?.zoom_has_secret
+                                                            ? 'Leave blank to keep existing secret'
+                                                            : 'Enter Zoom Client Secret'
+                                                    }
+                                                    className={`${inputClass} pr-10`}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowZoomSecret((v) => !v)}
+                                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
+                                                    aria-label="Toggle Zoom client secret visibility"
+                                                >
+                                                    {showZoomSecret ? (
+                                                        <EyeOff className="h-4 w-4" />
+                                                    ) : (
+                                                        <Eye className="h-4 w-4" />
+                                                    )}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-2 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3">
+                                        <div className="text-[11.5px] font-semibold text-[var(--crm-text)]">
+                                            Redirect URI (add to Zoom Marketplace OAuth App)
+                                        </div>
+                                        <div className="text-[11px] text-[var(--crm-text-muted)]">
+                                            Online Meetings OAuth Callback URI
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            <code className="flex-1 truncate rounded bg-[var(--crm-surface-muted)] px-2 py-1 font-mono text-[11px] text-[var(--crm-text)]">
+                                                {oauthCallbacks?.zoom_sync ||
+                                                    `${origin}/integrations/oauth/zoom/callback`}
+                                            </code>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    copyOauthUri(
+                                                        'zoom_sync',
+                                                        oauthCallbacks?.zoom_sync ||
+                                                            `${origin}/integrations/oauth/zoom/callback`,
+                                                    )
+                                                }
+                                                className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-1 text-[11px] font-medium text-[var(--crm-text)] hover:border-[var(--crm-accent)]"
+                                            >
+                                                {copiedOauthUri === 'zoom_sync' ? (
+                                                    <>
+                                                        <Check className="h-3 w-3 text-emerald-600" />
+                                                        Copied
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Copy className="h-3 w-3" />
+                                                        Copy
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </form>
@@ -4147,6 +4680,600 @@ export default function SuperAdminSettings({
                                     </button>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </form>
+            )}
+
+            {activeTab === 'whatsapp' && (
+                <div className="space-y-6">
+                    {/* Meta WhatsApp Cloud API Config */}
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            waForm.patch('/superadmin/settings/whatsapp', {
+                                preserveScroll: true,
+                            });
+                        }}
+                        className="polaris-card space-y-5 p-6"
+                    >
+                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--crm-border)] pb-4">
+                            <div>
+                                <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                    WhatsApp Cloud API (Platform Connection)
+                                </h2>
+                                <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
+                                    Configure Meta Graph API credentials here. Each workspace connects its own WhatsApp Business Phone Number ID inside Team Chat.
+                                </p>
+                            </div>
+                            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    checked={waForm.data.enabled}
+                                    onChange={(e) => waForm.setData('enabled', e.target.checked)}
+                                    className="h-4 w-4 rounded accent-[var(--crm-accent)]"
+                                />
+                                Enable WhatsApp Cloud API
+                            </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Graph API Base URL
+                                </label>
+                                <input
+                                    type="url"
+                                    value={waForm.data.graph_base_url}
+                                    onChange={(e) => waForm.setData('graph_base_url', e.target.value)}
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Graph API Version
+                                </label>
+                                <input
+                                    type="text"
+                                    value={waForm.data.api_version}
+                                    onChange={(e) => waForm.setData('api_version', e.target.value)}
+                                    placeholder="v21.0"
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Meta App ID
+                                </label>
+                                <input
+                                    type="text"
+                                    value={waForm.data.app_id}
+                                    onChange={(e) => waForm.setData('app_id', e.target.value)}
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Meta App Secret {whatsappCfg.has_app_secret ? `(Saved: ${whatsappCfg.app_secret_preview})` : ''}
+                                </label>
+                                <input
+                                    type="password"
+                                    value={waForm.data.app_secret}
+                                    onChange={(e) => waForm.setData('app_secret', e.target.value)}
+                                    placeholder="Leave blank to keep existing"
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Default System User Access Token {whatsappCfg.has_system_access_token ? `(Saved: ${whatsappCfg.system_access_token_preview})` : ''}
+                                </label>
+                                <input
+                                    type="password"
+                                    value={waForm.data.system_access_token}
+                                    onChange={(e) => waForm.setData('system_access_token', e.target.value)}
+                                    placeholder="Optional fallback token if workspace does not supply one"
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Global Webhook Verify Token {whatsappCfg.has_webhook_verify_token ? `(Saved: ${whatsappCfg.webhook_verify_token})` : ''}
+                                </label>
+                                <input
+                                    type="text"
+                                    value={waForm.data.webhook_verify_token}
+                                    onChange={(e) => waForm.setData('webhook_verify_token', e.target.value)}
+                                    placeholder="modrix-wa-verify"
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 p-3 text-xs text-[var(--crm-text-muted)]">
+                            Workspace Webhook Callback Pattern:{' '}
+                            <code className="rounded bg-[var(--crm-surface)] px-1.5 py-0.5 font-mono text-[var(--crm-text)]">
+                                {whatsappWebhookBase || `${origin}/webhooks/whatsapp`}/&#123;org_id&#125;
+                            </code>
+                        </div>
+
+                        <div className="flex justify-end">
+                            <button
+                                type="submit"
+                                disabled={waForm.processing}
+                                className="rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-xs font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                            >
+                                {waForm.processing ? 'Saving...' : 'Save WhatsApp API Settings'}
+                            </button>
+                        </div>
+                    </form>
+
+                    {/* Real-Time Broadcast / Laravel Echo Config */}
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            broadcastForm.patch('/superadmin/settings/broadcast', {
+                                preserveScroll: true,
+                            });
+                        }}
+                        className="polaris-card space-y-5 p-6"
+                    >
+                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--crm-border)] pb-4">
+                            <div>
+                                <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                    Real-Time Broadcast (Laravel Echo · Reverb / Pusher)
+                                </h2>
+                                <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
+                                    Power instant WebSocket delivery in Team Chat &amp; WhatsApp Client Chat. Polling automatically backs up connections when disabled.
+                                </p>
+                            </div>
+                            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    checked={broadcastForm.data.enabled}
+                                    onChange={(e) => broadcastForm.setData('enabled', e.target.checked)}
+                                    className="h-4 w-4 rounded accent-[var(--crm-accent)]"
+                                />
+                                Enable Echo Broadcasting
+                            </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Broadcast Driver
+                                </label>
+                                <select
+                                    value={broadcastForm.data.driver}
+                                    onChange={(e) => broadcastForm.setData('driver', e.target.value)}
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                >
+                                    <option value="reverb">Laravel Reverb (WebSocket)</option>
+                                    <option value="pusher">Pusher Channels</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    App ID
+                                </label>
+                                <input
+                                    type="text"
+                                    value={broadcastForm.data.app_id}
+                                    onChange={(e) => broadcastForm.setData('app_id', e.target.value)}
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    App Key (Public)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={broadcastForm.data.app_key}
+                                    onChange={(e) => broadcastForm.setData('app_key', e.target.value)}
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    App Secret {broadcastCfg.has_app_secret ? `(Saved: ${broadcastCfg.app_secret_preview})` : ''}
+                                </label>
+                                <input
+                                    type="password"
+                                    value={broadcastForm.data.app_secret}
+                                    onChange={(e) => broadcastForm.setData('app_secret', e.target.value)}
+                                    placeholder="Leave blank to keep existing"
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Host (Reverb) / Cluster (Pusher)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={broadcastForm.data.driver === 'pusher' ? broadcastForm.data.cluster : broadcastForm.data.host}
+                                    onChange={(e) =>
+                                        broadcastForm.data.driver === 'pusher'
+                                            ? broadcastForm.setData('cluster', e.target.value)
+                                            : broadcastForm.setData('host', e.target.value)
+                                    }
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-sm text-[var(--crm-text)]"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]">
+                                    Port &amp; TLS
+                                </label>
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="number"
+                                        value={broadcastForm.data.port}
+                                        onChange={(e) => broadcastForm.setData('port', e.target.value)}
+                                        className="w-24 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-2 text-sm text-[var(--crm-text)]"
+                                    />
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-[var(--crm-text)]">
+                                        <input
+                                            type="checkbox"
+                                            checked={broadcastForm.data.force_tls}
+                                            onChange={(e) => broadcastForm.setData('force_tls', e.target.checked)}
+                                            className="h-4 w-4 rounded accent-[var(--crm-accent)]"
+                                        />
+                                        TLS (wss)
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end">
+                            <button
+                                type="submit"
+                                disabled={broadcastForm.processing}
+                                className="rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-xs font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                            >
+                                {broadcastForm.processing ? 'Saving...' : 'Save Broadcast Settings'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* 10. MODULES & VISIBILITY (DEV / MAINTENANCE HIDE) */}
+            {activeTab === 'sms' && (
+                <div className="space-y-6">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            smsForm.patch('/superadmin/settings/sms', {
+                                preserveScroll: true,
+                                onSuccess: () => {
+                                    smsForm.setData('auth_token', '');
+                                    smsForm.setData('custom_api_key', '');
+                                },
+                            });
+                        }}
+                        className="polaris-card space-y-5 p-6"
+                    >
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--crm-border)] pb-4">
+                            <div>
+                                <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                    Platform SMS Gateway Configuration
+                                </h2>
+                                <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
+                                    Configure the SMS provider used for SMS Marketing campaigns and direct Lead / Contact messaging.
+                                </p>
+                            </div>
+                            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 py-2 text-xs font-semibold text-[var(--crm-text)]">
+                                <input
+                                    type="checkbox"
+                                    checked={smsForm.data.enabled}
+                                    onChange={(e) =>
+                                        smsForm.setData('enabled', e.target.checked)
+                                    }
+                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] text-[var(--crm-accent)]"
+                                />
+                                Enable SMS Gateway
+                            </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div>
+                                <label className={labelClass}>SMS Provider Driver</label>
+                                <select
+                                    value={smsForm.data.driver}
+                                    onChange={(e) =>
+                                        smsForm.setData('driver', e.target.value)
+                                    }
+                                    className={inputClass}
+                                >
+                                    <option value="log">Log Driver (Local Testing)</option>
+                                    <option value="twilio">Twilio</option>
+                                    <option value="vonage">Vonage (Nexmo)</option>
+                                    <option value="custom_http">Custom HTTP Gateway</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className={labelClass}>
+                                    From Number / Sender ID
+                                </label>
+                                <input
+                                    type="text"
+                                    value={smsForm.data.from_number}
+                                    onChange={(e) =>
+                                        smsForm.setData('from_number', e.target.value)
+                                    }
+                                    placeholder="+14155550199 or ModrixCRM"
+                                    className={inputClass}
+                                />
+                            </div>
+
+                            {(smsForm.data.driver === 'twilio' ||
+                                smsForm.data.driver === 'vonage') && (
+                                <>
+                                    <div>
+                                        <label className={labelClass}>
+                                            {smsForm.data.driver === 'twilio'
+                                                ? 'Twilio Account SID'
+                                                : 'Vonage API Key'}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={smsForm.data.account_sid}
+                                            onChange={(e) =>
+                                                smsForm.setData('account_sid', e.target.value)
+                                            }
+                                            placeholder={
+                                                smsForm.data.driver === 'twilio'
+                                                    ? 'ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                                                    : 'Vonage API Key'
+                                            }
+                                            className={inputClass}
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className={labelClass}>
+                                            {smsForm.data.driver === 'twilio'
+                                                ? 'Twilio Auth Token'
+                                                : 'Vonage API Secret'}{' '}
+                                            {smsCfg.has_auth_token
+                                                ? `(Saved: ${smsCfg.auth_token_preview})`
+                                                : ''}
+                                        </label>
+                                        <input
+                                            type="password"
+                                            value={smsForm.data.auth_token}
+                                            onChange={(e) =>
+                                                smsForm.setData('auth_token', e.target.value)
+                                            }
+                                            placeholder={
+                                                smsCfg.has_auth_token
+                                                    ? 'Leave blank to keep existing'
+                                                    : 'Enter secret token'
+                                            }
+                                            className={inputClass}
+                                        />
+                                    </div>
+                                </>
+                            )}
+
+                            {smsForm.data.driver === 'custom_http' && (
+                                <>
+                                    <div>
+                                        <label className={labelClass}>
+                                            HTTP Gateway Endpoint URL
+                                        </label>
+                                        <input
+                                            type="url"
+                                            value={smsForm.data.custom_endpoint}
+                                            onChange={(e) =>
+                                                smsForm.setData(
+                                                    'custom_endpoint',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="https://sms-gateway.example.com/send"
+                                            className={inputClass}
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className={labelClass}>
+                                            Bearer API Key{' '}
+                                            {smsCfg.has_custom_api_key
+                                                ? `(Saved: ${smsCfg.custom_api_key_preview})`
+                                                : ''}
+                                        </label>
+                                        <input
+                                            type="password"
+                                            value={smsForm.data.custom_api_key}
+                                            onChange={(e) =>
+                                                smsForm.setData(
+                                                    'custom_api_key',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Optional bearer token"
+                                            className={inputClass}
+                                        />
+                                    </div>
+                                </>
+                            )}
+                        </div>
+
+                        <div className="flex justify-end">
+                            <button
+                                type="submit"
+                                disabled={smsForm.processing}
+                                className="inline-flex items-center gap-2 rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-xs font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                            >
+                                <Save className="h-3.5 w-3.5" />
+                                {smsForm.processing ? 'Saving...' : 'Save SMS Settings'}
+                            </button>
+                        </div>
+                    </form>
+
+                    {/* Send Test SMS Card */}
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            testSmsForm.post('/superadmin/settings/sms/test', {
+                                preserveScroll: true,
+                            });
+                        }}
+                        className="polaris-card space-y-4 p-6"
+                    >
+                        <div>
+                            <h3 className="text-[14px] font-semibold text-[var(--crm-text)]">
+                                Send Test SMS
+                            </h3>
+                            <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
+                                Verify your active SMS gateway configuration by sending a test text message.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div>
+                                <label className={labelClass}>
+                                    Recipient Phone Number *
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={testSmsForm.data.to}
+                                    onChange={(e) =>
+                                        testSmsForm.setData('to', e.target.value)
+                                    }
+                                    placeholder="+14155550123"
+                                    className={inputClass}
+                                />
+                            </div>
+                            <div>
+                                <label className={labelClass}>
+                                    Test Message (Optional)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={testSmsForm.data.message}
+                                    onChange={(e) =>
+                                        testSmsForm.setData('message', e.target.value)
+                                    }
+                                    placeholder="Leave blank for default test message"
+                                    className={inputClass}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end">
+                            <button
+                                type="submit"
+                                disabled={testSmsForm.processing}
+                                className="inline-flex items-center gap-2 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-2 text-xs font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
+                            >
+                                <Send className="h-3.5 w-3.5" />
+                                {testSmsForm.processing ? 'Sending...' : 'Send Test SMS'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {activeTab === 'modules' && (
+                <form onSubmit={handleSaveModules} className="space-y-5">
+                    <div className="polaris-card p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--crm-border)] pb-4">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h2 className="text-base font-semibold text-[var(--crm-text)]">
+                                        Workspace Module Visibility
+                                    </h2>
+                                    <Badge variant={hiddenModules.length > 0 ? 'amber' : 'emerald'}>
+                                        {hiddenModules.length} Hidden
+                                    </Badge>
+                                </div>
+                                <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
+                                    Hide modules from all workspaces during development or bug fixes, and unhide them once ready for production.
+                                </p>
+                            </div>
+                            <button
+                                type="submit"
+                                disabled={savingModules}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-xs font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                            >
+                                <Save className="h-3.5 w-3.5" />
+                                {savingModules ? 'Saving...' : 'Save Module Visibility'}
+                            </button>
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {(
+                                [
+                                    ['client_chat_whatsapp', 'Client Chat (WhatsApp)', 'WhatsApp client chat tab & workspace chooser option'],
+                                    ['contacts', 'Contacts', 'CRM contacts directory & profiles'],
+                                    ['companies', 'Companies', 'Accounts & company records'],
+                                    ['deals', 'Deals & Pipeline', 'Sales deals & pipeline stages'],
+                                    ['properties', 'Properties', 'Real estate & property management'],
+                                    ['products', 'Products & Catalog', 'Product & service catalog'],
+                                    ['quotes', 'Quotations', 'Sales quotes & proposals'],
+                                    ['invoices', 'Invoices', 'Billing & invoice management'],
+                                    ['credit_notes', 'Credit Notes', 'Credit notes & refunds'],
+                                    ['expenses', 'Expenses', 'Expense tracking'],
+                                    ['subscriptions', 'Subscriptions', 'Recurring billing & subscriptions'],
+                                    ['contracts', 'Contracts', 'Contract management & e-signing'],
+                                    ['goals', 'Goals & Quotas', 'Sales goals & targets'],
+                                    ['projects', 'Projects', 'Project delivery & milestones'],
+                                    ['tasks', 'Tasks', 'Task boards & assignments'],
+                                    ['media', 'Media Library', 'Workspace media & asset library'],
+                                    ['calendar', 'Calendar', 'Team schedule & deadlines'],
+                                    ['tickets', 'Support Tickets', 'Helpdesk & client tickets'],
+                                    ['client_portals', 'Client Portals', 'External client self-service portals'],
+                                    ['collaboration', 'Team Chat', 'Internal team channels & DMs'],
+                                    ['automations', 'Automations', 'Workflow automation rules'],
+                                    ['lead_forms', 'Lead Forms', 'Public lead capture forms'],
+                                    ['landing_pages', 'Website Landing Pages', 'Campaign landing pages, /p/slug URLs & lead capture'],
+                                    ['page_builder', 'Website Page Builder', 'Visual drag-and-drop block studio & ready design templates'],
+                                    ['sms_marketing', 'SMS Marketing', 'SMS campaigns & direct lead/contact SMS'],
+                                    ['custom_fields', 'Custom Fields', 'Custom entity fields'],
+                                ] as const
+                            ).map(([modKey, modLabel, modDesc]) => {
+                                const isHidden = hiddenModules.includes(modKey);
+                                return (
+                                    <div
+                                        key={modKey}
+                                        className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition ${
+                                            isHidden
+                                                ? 'border-amber-300 bg-amber-50/70 dark:border-amber-500/30 dark:bg-amber-500/10'
+                                                : 'border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/30'
+                                        }`}
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[13px] font-semibold text-[var(--crm-text)]">
+                                                    {modLabel}
+                                                </span>
+                                                <Badge variant={isHidden ? 'amber' : 'emerald'}>
+                                                    {isHidden ? 'Hidden' : 'Visible'}
+                                                </Badge>
+                                            </div>
+                                            <p className="mt-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                                {modDesc}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleHiddenModule(modKey)}
+                                            className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                                                isHidden
+                                                    ? 'border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/40 dark:bg-[var(--crm-surface)] dark:text-emerald-300'
+                                                    : 'border-amber-300 bg-white text-amber-800 hover:bg-amber-50 dark:border-amber-500/40 dark:bg-[var(--crm-surface)] dark:text-amber-300'
+                                            }`}
+                                        >
+                                            {isHidden ? 'Show' : 'Hide'}
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
                 </form>

@@ -4,12 +4,16 @@ import type { InvoiceStatus, LineItem } from '@/types/invoicing';
 export type FileAttachableType =
     | 'workspace'
     | 'company'
+    | 'contact'
     | 'project'
     | 'deal'
     | 'contract'
     | 'ticket'
     | 'expense'
-    | 'invoice';
+    | 'invoice'
+    | 'quote'
+    | 'property'
+    | 'task';
 
 export type MediaCategory =
     | 'photo'

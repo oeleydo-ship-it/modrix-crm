@@ -33,9 +33,17 @@ class Ticket extends Model
         'status',
         'priority',
         'category',
+        'channel',
         'sla_due_at',
+        'escalation_level',
+        'escalated_at',
+        'sla_paused_at',
+        'sla_paused_seconds',
         'resolved_at',
         'resolved_by',
+        'csat_score',
+        'csat_comment',
+        'csat_token',
     ];
 
     protected $appends = [
@@ -68,7 +76,12 @@ class Ticket extends Model
     {
         return [
             'sla_due_at' => 'datetime',
+            'escalated_at' => 'datetime',
+            'sla_paused_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'escalation_level' => 'integer',
+            'sla_paused_seconds' => 'integer',
+            'csat_score' => 'integer',
         ];
     }
 
@@ -150,6 +163,19 @@ class Ticket extends Model
     {
         return $this->hasMany(TicketReply::class)
             ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
+    public function timeEntries(): HasMany
+    {
+        return $this->hasMany(TicketTimeEntry::class)
+            ->orderByDesc('logged_at')
+            ->orderByDesc('id');
+    }
+
+    public function watchers(): HasMany
+    {
+        return $this->hasMany(TicketWatcher::class)
             ->orderBy('id');
     }
 }

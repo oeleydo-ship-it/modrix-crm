@@ -204,7 +204,7 @@ export function ProjectStatusBadge({
 const taskStatusConfig: Record<TaskStatus, { label: string; variant: BadgeVariant }> = {
     backlog: { label: 'Backlog', variant: 'neutral' },
     todo: { label: 'To Do', variant: 'sky' },
-    in_progress: { label: 'In Progress', variant: 'indigo' },
+    in_progress: { label: 'In Progress', variant: 'violet' },
     review: { label: 'Review', variant: 'amber' },
     done: { label: 'Done', variant: 'emerald' },
 };

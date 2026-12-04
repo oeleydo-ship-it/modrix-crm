@@ -3,17 +3,32 @@
 namespace App\Services;
 
 use App\Models\Activity;
+use App\Models\AdCampaign;
 use App\Models\AiConversation;
 use App\Models\AiInsight;
 use App\Models\AiMessage;
+use App\Models\Automation;
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\ContactList;
+use App\Models\Contract;
+use App\Models\CreditNote;
 use App\Models\Deal;
+use App\Models\EmailCampaign;
+use App\Models\Expense;
+use App\Models\Goal;
+use App\Models\Invoice;
+use App\Models\LeadForm;
 use App\Models\Milestone;
 use App\Models\Organization;
 use App\Models\PlatformSetting;
 use App\Models\Project;
+use App\Models\Quote;
+use App\Models\Segment;
+use App\Models\Sequence;
+use App\Models\Subscription;
 use App\Models\Task;
+use App\Models\Ticket;
 use App\Models\User;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
@@ -72,14 +87,15 @@ class AiService
                 ->all()
             : [];
 
-        $aiResult = $this->generateChatReply($org, $message, $contextSummary, $history);
+        $aiResult = $this->generateChatReply($org, $message, $contextSummary, $history, $contextType);
+        $suggestedActions = $this->matchSuggestedActionsForPrompt($org, $message, $contextType, $contextId);
 
         if (! $org->consumeAiCredits($cost)) {
             throw new DomainException($this->exhaustedMessage($org), 422);
         }
 
         [$conversation, $userMessage, $assistantMessage] = DB::transaction(
-            function () use ($org, $user, $conversation, $message, $contextType, $contextId, $aiResult, $cost) {
+            function () use ($org, $user, $conversation, $message, $contextType, $contextId, $aiResult, $suggestedActions, $cost) {
                 if (! $conversation) {
                     $conversation = AiConversation::withoutGlobalScopes()->create([
                         'org_id' => $org->id,
@@ -117,6 +133,7 @@ class AiService
                         'provider' => $aiResult['provider'],
                         'model' => $aiResult['model'],
                         'credits_used' => $cost,
+                        'suggested_actions' => $suggestedActions,
                     ],
                 ]);
 
@@ -139,6 +156,7 @@ class AiService
             'conversation' => $conversation,
             'userMessage' => $userMessage,
             'assistantMessage' => $assistantMessage,
+            'suggestedActions' => $suggestedActions,
             'aiQuota' => $this->quotaPayload($org),
         ];
     }
@@ -468,6 +486,89 @@ class AiService
             }
         }
 
+        // 5. Overdue or pending invoices
+        $unpaidInvoices = Invoice::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->whereNotIn('status', ['paid', 'void'])
+            ->with('company')
+            ->get();
+
+        foreach ($unpaidInvoices as $inv) {
+            $balance = max(0, (float) $inv->total - (float) $inv->amount_paid);
+            $isOverdue = $inv->status === 'overdue' || ($inv->due_date && $inv->due_date->isPast());
+            $clientName = $inv->company?->name ?? 'Client';
+
+            if ($isOverdue && $balance > 0) {
+                $candidates[] = [
+                    'entity_type' => 'invoice',
+                    'entity_id' => $inv->id,
+                    'category' => 'overdue_billing',
+                    'title' => "Overdue Invoice {$inv->number} ({$clientName})",
+                    'summary' => "Invoice {$inv->number} has an outstanding balance of \$".number_format($balance, 2)." past due ({$inv->due_date?->toDateString()}). Dispatch a payment reminder or share the online payment link.",
+                    'confidence' => 95,
+                ];
+            } elseif ($inv->status === 'draft' && $balance > 0) {
+                $candidates[] = [
+                    'entity_type' => 'invoice',
+                    'entity_id' => $inv->id,
+                    'category' => 'pending_billing',
+                    'title' => "Draft Invoice Pending Dispatch: {$inv->number}",
+                    'summary' => "Draft invoice {$inv->number} for {$clientName} (\$".number_format($balance, 2).") has not been sent yet. Issue and mark sent to start the billing cycle.",
+                    'confidence' => 88,
+                ];
+            }
+        }
+
+        // 6. Expired or pending quotations
+        $openQuotes = Quote::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->whereIn('status', ['draft', 'sent'])
+            ->with('company')
+            ->get();
+
+        foreach ($openQuotes as $quote) {
+            $expired = $quote->valid_until && $quote->valid_until->isPast();
+            $clientName = $quote->company?->name ?? 'Prospect';
+            if ($expired) {
+                $candidates[] = [
+                    'entity_type' => 'quote',
+                    'entity_id' => $quote->id,
+                    'category' => 'overdue_quote',
+                    'title' => "Expired Quotation {$quote->number} ({$clientName})",
+                    'summary' => "Quotation {$quote->number} (\$".number_format((float) $quote->total, 2).") expired on {$quote->valid_until?->toDateString()}. Extend validity by 14 days and follow up.",
+                    'confidence' => 91,
+                ];
+            } elseif ($quote->status === 'draft') {
+                $candidates[] = [
+                    'entity_type' => 'quote',
+                    'entity_id' => $quote->id,
+                    'category' => 'pending_quote',
+                    'title' => "Draft Quotation Ready: {$quote->number}",
+                    'summary' => "Quotation {$quote->number} for {$clientName} (\$".number_format((float) $quote->total, 2).") is still in draft. Send to client for approval.",
+                    'confidence' => 85,
+                ];
+            }
+        }
+
+        // 7. Urgent or unassigned open support tickets
+        $urgentTickets = Ticket::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->whereIn('status', ['open', 'in_progress'])
+            ->whereIn('priority', ['urgent', 'high'])
+            ->with('company')
+            ->get();
+
+        foreach ($urgentTickets as $ticket) {
+            $candidates[] = [
+                'entity_type' => 'ticket',
+                'entity_id' => $ticket->id,
+                'category' => 'support_attention',
+                'title' => "High-Priority Ticket {$ticket->number}: {$ticket->subject}",
+                'summary' => "Support case {$ticket->number} ({$ticket->priority} priority, status '{$ticket->status}') requires immediate triage and customer response.",
+                'confidence' => 93,
+            ];
+        }
+
         if (! $org->consumeAiCredits($cost)) {
             throw new DomainException($this->exhaustedMessage($org), 422);
         }
@@ -537,8 +638,929 @@ class AiService
         return [
             'created' => $created,
             'insights' => $insights,
+            'radar' => $this->buildAttentionRadar($org),
             'aiQuota' => $this->quotaPayload($org),
         ];
+    }
+
+    /**
+     * Build a real-time, omniscient workspace attention radar across all modules:
+     * Deals, Leads, Contacts, Companies, Invoices, Quotations, Sales, Marketing, Delivery, Tickets, and Settings.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildAttentionRadar(Organization $org): array
+    {
+        $items = [];
+        $settings = $org->resolvedSettings();
+        $currency = (string) ($settings['default_currency'] ?? 'USD');
+
+        // 1. INVOICES (Overdue, Draft/Pending, Partially Paid)
+        $invoices = Invoice::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->with(['company:id,name', 'contact:id,name,email'])
+            ->latest('id')
+            ->get();
+
+        $overdueInvoiceTotal = 0.0;
+        $pendingInvoiceTotal = 0.0;
+
+        foreach ($invoices as $inv) {
+            if (in_array($inv->status, ['paid', 'void'], true)) {
+                continue;
+            }
+            $balance = max(0.0, (float) $inv->total - (float) $inv->amount_paid);
+            $isOverdue = $inv->status === 'overdue' || ($inv->due_date && $inv->due_date->isPast());
+            $clientName = $inv->company?->name ?? $inv->contact?->name ?? 'Unassigned Client';
+
+            if ($isOverdue && $balance > 0) {
+                $overdueInvoiceTotal += $balance;
+                $items[] = [
+                    'id' => "invoice-overdue-{$inv->id}",
+                    'severity' => 'overdue',
+                    'module' => 'invoices',
+                    'title' => "Overdue Invoice {$inv->number} — {$clientName}",
+                    'description' => "Balance due {$currency} ".number_format($balance, 2)." (due {$inv->due_date?->toDateString()}). Reminders sent: ".((int) $inv->reminder_count).'.',
+                    'href' => "/invoices/{$inv->id}",
+                    'action' => [
+                        'action_type' => 'invoice.send_reminder',
+                        'target_id' => $inv->id,
+                        'label' => 'Send Reminder & Extend +7d',
+                    ],
+                ];
+            } elseif ($inv->status === 'draft') {
+                $pendingInvoiceTotal += $balance;
+                $items[] = [
+                    'id' => "invoice-draft-{$inv->id}",
+                    'severity' => 'pending',
+                    'module' => 'invoices',
+                    'title' => "Draft Invoice {$inv->number} — {$clientName}",
+                    'description' => "Total {$currency} ".number_format((float) $inv->total, 2).' is sitting in draft and has not been issued to the client.',
+                    'href' => "/invoices/{$inv->id}",
+                    'action' => [
+                        'action_type' => 'invoice.mark_sent',
+                        'target_id' => $inv->id,
+                        'label' => 'Issue & Mark Sent',
+                    ],
+                ];
+            } elseif ($balance > 0) {
+                $pendingInvoiceTotal += $balance;
+            }
+        }
+
+        // 2. QUOTATIONS / QUOTES (Expired, Expiring, Draft, Accepted Pending Invoice)
+        $quotes = Quote::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->with(['company:id,name', 'contact:id,name,email'])
+            ->latest('id')
+            ->get();
+
+        $pendingQuoteTotal = 0.0;
+
+        foreach ($quotes as $quote) {
+            $clientName = $quote->company?->name ?? $quote->contact?->name ?? 'Prospect';
+            $expired = in_array($quote->status, ['draft', 'sent'], true) && $quote->valid_until && $quote->valid_until->isPast();
+
+            if ($expired) {
+                $pendingQuoteTotal += (float) $quote->total;
+                $items[] = [
+                    'id' => "quote-expired-{$quote->id}",
+                    'severity' => 'overdue',
+                    'module' => 'quotes',
+                    'title' => "Expired Quotation {$quote->number} — {$clientName}",
+                    'description' => "Quote worth {$currency} ".number_format((float) $quote->total, 2)." expired on {$quote->valid_until?->toDateString()}.",
+                    'href' => "/quotes/{$quote->id}",
+                    'action' => [
+                        'action_type' => 'quote.extend_validity',
+                        'target_id' => $quote->id,
+                        'label' => 'Extend +14 Days & Mark Sent',
+                    ],
+                ];
+            } elseif ($quote->status === 'draft') {
+                $pendingQuoteTotal += (float) $quote->total;
+                $items[] = [
+                    'id' => "quote-draft-{$quote->id}",
+                    'severity' => 'pending',
+                    'module' => 'quotes',
+                    'title' => "Pending Draft Quote {$quote->number} — {$clientName}",
+                    'description' => "Quotation ({$currency} ".number_format((float) $quote->total, 2).') is still in draft status awaiting dispatch.',
+                    'href' => "/quotes/{$quote->id}",
+                    'action' => [
+                        'action_type' => 'quote.mark_sent',
+                        'target_id' => $quote->id,
+                        'label' => 'Mark Quote Sent',
+                    ],
+                ];
+            } elseif ($quote->status === 'sent') {
+                $pendingQuoteTotal += (float) $quote->total;
+            }
+        }
+
+        // 3. DEALS & SALES PIPELINE (Past-due close dates, Stale deals, High-prob negotiation)
+        $deals = Deal::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->with(['company:id,name', 'contact:id,name'])
+            ->orderByDesc('value')
+            ->get();
+
+        $openDeals = $deals->whereNotIn('stage', ['won', 'lost']);
+        $atRiskDealsValue = 0.0;
+
+        foreach ($openDeals as $deal) {
+            $pastDue = $deal->expected_close_date && $deal->expected_close_date->isPast();
+            $daysSinceUpdate = $deal->updated_at ? (int) $deal->updated_at->diffInDays(now()) : 0;
+            $companyName = $deal->company?->name ?? 'Unlinked Account';
+
+            if ($pastDue) {
+                $atRiskDealsValue += (float) $deal->value;
+                $items[] = [
+                    'id' => "deal-overdue-{$deal->id}",
+                    'severity' => 'overdue',
+                    'module' => 'deals',
+                    'title' => "Past-Due Deal Close: {$deal->title}",
+                    'description' => "{$companyName} · {$currency} ".number_format((float) $deal->value)." in '{$deal->stage}' passed target close ({$deal->expected_close_date?->toDateString()}).",
+                    'href' => '/deals',
+                    'action' => [
+                        'action_type' => 'deal.extend_close_date',
+                        'target_id' => $deal->id,
+                        'label' => 'Extend Close +14d & Re-Score',
+                    ],
+                ];
+            } elseif ($daysSinceUpdate >= 7) {
+                $atRiskDealsValue += (float) $deal->value;
+                $items[] = [
+                    'id' => "deal-stale-{$deal->id}",
+                    'severity' => 'attention',
+                    'module' => 'deals',
+                    'title' => "Stalled Pipeline Deal: {$deal->title}",
+                    'description' => "No stage or activity movement for {$daysSinceUpdate}d ({$currency} ".number_format((float) $deal->value)." in '{$deal->stage}').",
+                    'href' => '/deals',
+                    'action' => [
+                        'action_type' => 'deal.rescore_and_followup',
+                        'target_id' => $deal->id,
+                        'label' => 'AI Re-Score & Log Follow-Up',
+                    ],
+                ];
+            } elseif ($deal->stage === 'Proposal' || $deal->stage === 'proposal') {
+                $items[] = [
+                    'id' => "deal-advance-{$deal->id}",
+                    'severity' => 'recommendation',
+                    'module' => 'sales',
+                    'title' => "Advance Proposal Deal: {$deal->title}",
+                    'description' => "{$companyName} ({$currency} ".number_format((float) $deal->value).') is in Proposal stage. Move to Negotiation once commercial terms are reviewed.',
+                    'href' => '/deals',
+                    'action' => [
+                        'action_type' => 'deal.advance_stage',
+                        'target_id' => $deal->id,
+                        'label' => 'Move to Negotiation',
+                    ],
+                ];
+            }
+        }
+
+        // 4. LEADS & CONTACTS (Uncontacted leads, Hot leads ready to qualify, Customers without portal)
+        $allPeople = Contact::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->with('company:id,name')
+            ->latest('id')
+            ->get();
+
+        $leads = $allPeople->where('is_lead', true);
+        $contacts = $allPeople->where('is_lead', false);
+        $uncontactedLeadsCount = 0;
+
+        foreach ($leads as $lead) {
+            if ($lead->lead_status === 'new') {
+                $uncontactedLeadsCount++;
+                $items[] = [
+                    'id' => "lead-new-{$lead->id}",
+                    'severity' => 'pending',
+                    'module' => 'leads',
+                    'title' => "Uncontacted Inbound Lead: {$lead->name}",
+                    'description' => ($lead->company_name ?: ($lead->company?->name ?: 'Prospect'))." · Score {$lead->lead_score}/100 · Est. {$currency} ".number_format((float) $lead->estimated_value).'. Needs first outreach.',
+                    'href' => "/contacts/{$lead->id}",
+                    'action' => [
+                        'action_type' => 'lead.mark_contacted',
+                        'target_id' => $lead->id,
+                        'label' => 'Mark Contacted & Log Call',
+                    ],
+                ];
+            } elseif ($lead->lead_score >= 75 && $lead->lead_status === 'contacted') {
+                $items[] = [
+                    'id' => "lead-hot-{$lead->id}",
+                    'severity' => 'attention',
+                    'module' => 'leads',
+                    'title' => "High-Score Lead Ready to Qualify: {$lead->name}",
+                    'description' => "Score {$lead->lead_score}/100 ({$lead->role_title}). Ready to promote to Qualified stage.",
+                    'href' => "/contacts/{$lead->id}",
+                    'action' => [
+                        'action_type' => 'lead.qualify',
+                        'target_id' => $lead->id,
+                        'label' => 'Qualify Lead',
+                    ],
+                ];
+            }
+        }
+
+        foreach ($contacts->take(10) as $customer) {
+            if ($customer->lead_status === 'customer' && ! $customer->portal_enabled && $customer->email) {
+                $items[] = [
+                    'id' => "contact-portal-{$customer->id}",
+                    'severity' => 'recommendation',
+                    'module' => 'contacts',
+                    'title' => "Enable Client Portal for Customer: {$customer->name}",
+                    'description' => "{$customer->name} ({$customer->email}) is a confirmed customer without active Client Portal access.",
+                    'href' => "/contacts/{$customer->id}",
+                    'action' => [
+                        'action_type' => 'contact.enable_portal',
+                        'target_id' => $customer->id,
+                        'label' => 'Enable Portal Access',
+                    ],
+                ];
+            }
+        }
+
+        // 5. DELIVERY: TASKS, PROJECTS & SUPPORT TICKETS
+        $tasks = Task::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->where('status', '!=', 'done')
+            ->with('project:id,name')
+            ->get();
+
+        foreach ($tasks as $task) {
+            if ($task->due_date && $task->due_date->isPast()) {
+                $items[] = [
+                    'id' => "task-overdue-{$task->id}",
+                    'severity' => 'overdue',
+                    'module' => 'delivery',
+                    'title' => "Overdue Task: {$task->title}",
+                    'description' => ($task->project?->name ?? 'Workspace Task')." · Due {$task->due_date->toDateString()} ({$task->priority} priority).",
+                    'href' => '/tasks',
+                    'action' => [
+                        'action_type' => 'task.reschedule',
+                        'target_id' => $task->id,
+                        'label' => 'Reschedule +3d & Start',
+                    ],
+                ];
+            }
+        }
+
+        $tickets = Ticket::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->whereIn('status', ['open', 'in_progress', 'waiting_customer'])
+            ->with('company:id,name')
+            ->get();
+
+        foreach ($tickets as $ticket) {
+            if (in_array($ticket->priority, ['urgent', 'high'], true) && $ticket->status === 'open') {
+                $items[] = [
+                    'id' => "ticket-urgent-{$ticket->id}",
+                    'severity' => 'attention',
+                    'module' => 'delivery',
+                    'title' => "Urgent Support Ticket {$ticket->number}: {$ticket->subject}",
+                    'description' => ($ticket->company?->name ?? 'Customer')." · Priority: {$ticket->priority} · Status: {$ticket->status}.",
+                    'href' => "/tickets/{$ticket->id}",
+                    'action' => [
+                        'action_type' => 'ticket.triage',
+                        'target_id' => $ticket->id,
+                        'label' => 'Assign to Me & In Progress',
+                    ],
+                ];
+            }
+        }
+
+        // 6. MARKETING (Email Campaigns, Ads, Sequences, Segments)
+        $emailCampaigns = EmailCampaign::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->latest('id')
+            ->get();
+
+        foreach ($emailCampaigns->where('status', 'draft')->take(4) as $camp) {
+            $items[] = [
+                'id' => "campaign-draft-{$camp->id}",
+                'severity' => 'pending',
+                'module' => 'marketing',
+                'title' => "Draft Email Broadcast: {$camp->name}",
+                'description' => "Subject: \"{$camp->subject}\" is saved as draft and ready to schedule or send.",
+                'href' => "/email-marketing/campaigns/{$camp->id}/edit",
+                'action' => [
+                    'action_type' => 'marketing.schedule_campaign',
+                    'target_id' => $camp->id,
+                    'label' => 'Schedule for Tomorrow',
+                ],
+            ];
+        }
+
+        $sequences = Sequence::withoutGlobalScopes()
+            ->where('org_id', $org->id)
+            ->get();
+
+        foreach ($sequences->where('status', '!=', 'active')->take(3) as $seq) {
+            $items[] = [
+                'id' => "sequence-paused-{$seq->id}",
+                'severity' => 'recommendation',
+                'module' => 'marketing',
+                'title' => "Paused Outbound Sequence: {$seq->name}",
+                'description' => "Sequence is currently '{$seq->status}'. Activate to resume automated multi-step outreach.",
+                'href' => '/sequences',
+                'action' => [
+                    'action_type' => 'marketing.activate_sequence',
+                    'target_id' => $seq->id,
+                    'label' => 'Activate Sequence',
+                ],
+            ];
+        }
+
+        // 7. WORKSPACE & SETTINGS RECOMMENDATIONS
+        if (empty($settings['ai_auto_score_deals']) || empty($settings['ai_weekly_digest'])) {
+            $items[] = [
+                'id' => 'settings-ai-automation',
+                'severity' => 'recommendation',
+                'module' => 'settings',
+                'title' => 'Enable Autonomous Deal Scoring & Weekly Digest in Settings',
+                'description' => 'Turn on automatic AI Win Scoring and Weekly Executive Digests in Workspace Settings.',
+                'href' => '/settings',
+                'action' => [
+                    'action_type' => 'settings.update',
+                    'target_id' => $org->id,
+                    'payload' => ['ai_auto_score_deals' => true, 'ai_weekly_digest' => true],
+                    'label' => 'Enable Both in Settings',
+                ],
+            ];
+        }
+
+        if (empty($settings['company_address']) || empty($settings['billing_email'])) {
+            $items[] = [
+                'id' => 'settings-billing-profile',
+                'severity' => 'attention',
+                'module' => 'settings',
+                'title' => 'Complete Workspace Billing Address & Sender Email',
+                'description' => 'Invoices and Quotations display your workspace address and billing email on A4 documents.',
+                'href' => '/settings',
+                'action' => [
+                    'action_type' => 'settings.update',
+                    'target_id' => $org->id,
+                    'payload' => [
+                        'billing_email' => $settings['billing_email'] ?: ('billing@'.Str::slug($org->name).'.com'),
+                        'company_address' => $settings['company_address'] ?: "{$org->name} Headquarters",
+                    ],
+                    'label' => 'Auto-Fill Billing Profile',
+                ],
+            ];
+        }
+
+        $overdueCount = count(array_filter($items, fn (array $i) => $i['severity'] === 'overdue'));
+        $pendingCount = count(array_filter($items, fn (array $i) => $i['severity'] === 'pending'));
+        $attentionCount = count(array_filter($items, fn (array $i) => $i['severity'] === 'attention'));
+        $recommendationCount = count(array_filter($items, fn (array $i) => $i['severity'] === 'recommendation'));
+
+        $companiesCount = Company::withoutGlobalScopes()->where('org_id', $org->id)->count();
+        $totalArr = (float) Company::withoutGlobalScopes()->where('org_id', $org->id)->sum('arr');
+        $adCampaignsCount = AdCampaign::withoutGlobalScopes()->where('org_id', $org->id)->count();
+        $automationsCount = Automation::withoutGlobalScopes()->where('org_id', $org->id)->where('is_active', true)->count();
+
+        return [
+            'summary' => [
+                'overdue_count' => $overdueCount,
+                'pending_count' => $pendingCount,
+                'attention_count' => $attentionCount,
+                'recommendation_count' => $recommendationCount,
+                'total_actionable' => count($items),
+                'overdue_invoices_total' => round($overdueInvoiceTotal, 2),
+                'pending_invoices_total' => round($pendingInvoiceTotal, 2),
+                'pending_quotes_total' => round($pendingQuoteTotal, 2),
+                'at_risk_deals_value' => round($atRiskDealsValue, 2),
+                'uncontacted_leads_count' => $uncontactedLeadsCount,
+                'currency' => $currency,
+            ],
+            'modules_snapshot' => [
+                'deals' => [
+                    'open_count' => $openDeals->count(),
+                    'open_value' => round((float) $openDeals->sum('value'), 2),
+                    'won_value' => round((float) $deals->where('stage', 'won')->sum('value'), 2),
+                ],
+                'leads' => [
+                    'total' => $leads->count(),
+                    'uncontacted' => $uncontactedLeadsCount,
+                    'qualified' => $leads->where('lead_status', 'qualified')->count(),
+                ],
+                'contacts' => [
+                    'total' => $contacts->count(),
+                    'customers' => $contacts->where('lead_status', 'customer')->count(),
+                    'companies' => $companiesCount,
+                    'total_arr' => round($totalArr, 2),
+                ],
+                'invoices' => [
+                    'total_count' => $invoices->count(),
+                    'overdue_total' => round($overdueInvoiceTotal, 2),
+                    'pending_total' => round($pendingInvoiceTotal, 2),
+                    'paid_total' => round((float) $invoices->where('status', 'paid')->sum('total'), 2),
+                ],
+                'quotes' => [
+                    'total_count' => $quotes->count(),
+                    'pending_total' => round($pendingQuoteTotal, 2),
+                    'accepted_count' => $quotes->where('status', 'accepted')->count(),
+                ],
+                'marketing' => [
+                    'email_campaigns' => $emailCampaigns->count(),
+                    'ad_campaigns' => $adCampaignsCount,
+                    'sequences' => $sequences->count(),
+                    'active_automations' => $automationsCount,
+                ],
+                'delivery' => [
+                    'open_tasks' => $tasks->count(),
+                    'open_tickets' => $tickets->count(),
+                ],
+                'settings' => [
+                    'currency' => $currency,
+                    'tax_rate' => (float) ($settings['default_tax_rate'] ?? 0),
+                    'payment_terms' => (int) ($settings['invoice_payment_terms'] ?? 30),
+                    'ai_auto_score_deals' => (bool) ($settings['ai_auto_score_deals'] ?? false),
+                    'ai_weekly_digest' => (bool) ($settings['ai_weekly_digest'] ?? false),
+                ],
+            ],
+            'items' => array_values($items),
+        ];
+    }
+
+    /**
+     * Execute a one-click AI modification or batch action across workspace records and settings.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function executeWorkspaceAction(
+        Organization $org,
+        User $user,
+        string $actionType,
+        ?int $targetId = null,
+        array $payload = []
+    ): array {
+        $message = 'Workspace modification applied.';
+
+        switch ($actionType) {
+            case 'invoice.mark_sent':
+                $inv = Invoice::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $inv->update([
+                    'status' => 'sent',
+                    'sent_at' => $inv->sent_at ?? now(),
+                ]);
+                $message = "Invoice {$inv->number} marked as Sent and issued.";
+                break;
+
+            case 'invoice.send_reminder':
+                $inv = Invoice::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $newDue = ($inv->due_date && $inv->due_date->isPast())
+                    ? now()->addDays(7)->toDateString()
+                    : ($inv->due_date?->toDateString() ?? now()->addDays(7)->toDateString());
+                $inv->update([
+                    'status' => 'sent',
+                    'due_date' => $newDue,
+                    'reminder_count' => ((int) $inv->reminder_count) + 1,
+                    'last_reminder_at' => now(),
+                ]);
+                $message = "Payment reminder logged for Invoice {$inv->number} and due date updated to {$newDue}.";
+                break;
+
+            case 'quote.mark_sent':
+                $quote = Quote::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $quote->update(['status' => 'sent']);
+                $message = "Quotation {$quote->number} marked as Sent.";
+                break;
+
+            case 'quote.extend_validity':
+                $quote = Quote::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $newValid = now()->addDays(14)->toDateString();
+                $quote->update([
+                    'status' => 'sent',
+                    'valid_until' => $newValid,
+                ]);
+                $message = "Quotation {$quote->number} validity extended to {$newValid} and marked Sent.";
+                break;
+
+            case 'deal.extend_close_date':
+                $deal = Deal::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $newClose = now()->addDays(14)->toDateString();
+                $deal->update([
+                    'expected_close_date' => $newClose,
+                    'ai_win_score' => min(95, max(35, ((int) $deal->ai_win_score) + 8)),
+                ]);
+                Activity::withoutGlobalScopes()->create([
+                    'org_id' => $org->id,
+                    'deal_id' => $deal->id,
+                    'contact_id' => $deal->contact_id,
+                    'user_id' => $user->id,
+                    'type' => 'note',
+                    'subject' => 'AI Copilot: Close Date Extended & Pipeline Refreshed',
+                    'body' => "Target close date extended to {$newClose} and AI win score refreshed.",
+                ]);
+                $message = "Deal \"{$deal->title}\" close date extended to {$newClose} and follow-up logged.";
+                break;
+
+            case 'deal.rescore_and_followup':
+                $deal = Deal::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $newScore = min(95, max(40, ((int) ($deal->ai_win_score ?? 50)) + 6));
+                $deal->update(['ai_win_score' => $newScore]);
+                Activity::withoutGlobalScopes()->create([
+                    'org_id' => $org->id,
+                    'deal_id' => $deal->id,
+                    'contact_id' => $deal->contact_id,
+                    'user_id' => $user->id,
+                    'type' => 'call',
+                    'subject' => 'AI Copilot: Executive Check-In Scheduled',
+                    'body' => "Automated AI pipeline check-in logged to re-engage {$deal->title} (Win Score {$newScore}%).",
+                ]);
+                $message = "Deal \"{$deal->title}\" re-scored to {$newScore}% and follow-up touchpoint logged.";
+                break;
+
+            case 'deal.advance_stage':
+                $deal = Deal::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $nextStage = match (strtolower((string) $deal->stage)) {
+                    'lead' => 'qualified',
+                    'qualified' => 'proposal',
+                    'proposal' => 'negotiation',
+                    'negotiation' => 'won',
+                    default => 'negotiation',
+                };
+                $prob = match ($nextStage) {
+                    'qualified' => 40,
+                    'proposal' => 60,
+                    'negotiation' => 80,
+                    'won' => 100,
+                    default => 50,
+                };
+                $deal->update([
+                    'stage' => $nextStage,
+                    'probability' => $prob,
+                ]);
+                $message = "Deal \"{$deal->title}\" advanced to '{$nextStage}' ({$prob}% probability).";
+                break;
+
+            case 'lead.mark_contacted':
+                $lead = Contact::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $lead->update([
+                    'lead_status' => 'contacted',
+                    'last_contacted_at' => now(),
+                    'lead_score' => min(100, ((int) $lead->lead_score) + 5),
+                ]);
+                Activity::withoutGlobalScopes()->create([
+                    'org_id' => $org->id,
+                    'contact_id' => $lead->id,
+                    'user_id' => $user->id,
+                    'type' => 'call',
+                    'subject' => 'AI Copilot: Initial Lead Discovery Outreach',
+                    'body' => "Marked {$lead->name} as Contacted and logged initial outreach.",
+                ]);
+                $message = "Lead \"{$lead->name}\" marked as Contacted and outreach logged.";
+                break;
+
+            case 'lead.qualify':
+                $lead = Contact::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $lead->update([
+                    'lead_status' => 'qualified',
+                    'last_contacted_at' => now(),
+                    'lead_score' => max(80, (int) $lead->lead_score),
+                ]);
+                $message = "Lead \"{$lead->name}\" promoted to Qualified (Ready for Deal).";
+                break;
+
+            case 'contact.enable_portal':
+                $contact = Contact::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $contact->update(['portal_enabled' => true]);
+                $message = "Client Portal access enabled for customer \"{$contact->name}\".";
+                break;
+
+            case 'task.reschedule':
+                $task = Task::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $newDue = now()->addDays(3)->toDateString();
+                $task->update([
+                    'due_date' => $newDue,
+                    'status' => $task->status === 'todo' ? 'in_progress' : $task->status,
+                ]);
+                $message = "Task \"{$task->title}\" rescheduled to {$newDue} and moved to In Progress.";
+                break;
+
+            case 'task.complete':
+                $task = Task::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $task->update(['status' => 'done']);
+                $message = "Task \"{$task->title}\" marked as Done.";
+                break;
+
+            case 'ticket.triage':
+                $ticket = Ticket::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $ticket->update([
+                    'status' => 'in_progress',
+                    'assigned_to' => $user->id,
+                ]);
+                $message = "Support Ticket {$ticket->number} assigned to {$user->name} and moved to In Progress.";
+                break;
+
+            case 'expense.approve':
+                $expense = Expense::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $expense->update(['status' => 'approved']);
+                $message = "Expense \"{$expense->title}\" approved.";
+                break;
+
+            case 'marketing.schedule_campaign':
+                $camp = EmailCampaign::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $camp->update([
+                    'status' => 'scheduled',
+                    'scheduled_at' => now()->addDay(),
+                ]);
+                $message = "Email Campaign \"{$camp->name}\" scheduled for tomorrow.";
+                break;
+
+            case 'marketing.activate_sequence':
+                $seq = Sequence::withoutGlobalScopes()->where('org_id', $org->id)->findOrFail($targetId);
+                $seq->update(['status' => 'active']);
+                $message = "Outbound Sequence \"{$seq->name}\" activated.";
+                break;
+
+            case 'settings.update':
+                $currentSettings = $org->resolvedSettings();
+                $allowedKeys = [
+                    'default_currency',
+                    'timezone',
+                    'date_format',
+                    'default_tax_rate',
+                    'quote_prefix',
+                    'invoice_prefix',
+                    'invoice_payment_terms',
+                    'company_address',
+                    'billing_email',
+                    'ai_auto_score_deals',
+                    'ai_weekly_digest',
+                ];
+                $updates = array_intersect_key($payload, array_flip($allowedKeys));
+                $org->update([
+                    'settings' => array_merge($currentSettings, $updates),
+                ]);
+                $updatedLabels = implode(', ', array_keys($updates));
+                $message = "Workspace settings updated ({$updatedLabels}).";
+                break;
+
+            case 'batch.fix_all_overdue':
+                $fixedCount = 0;
+
+                // 1. Overdue tasks -> reschedule +3 days
+                $overdueTasks = Task::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('status', '!=', 'done')
+                    ->whereNotNull('due_date')
+                    ->whereDate('due_date', '<', now()->toDateString())
+                    ->get();
+                foreach ($overdueTasks as $t) {
+                    $t->update([
+                        'due_date' => now()->addDays(3)->toDateString(),
+                        'status' => $t->status === 'todo' ? 'in_progress' : $t->status,
+                    ]);
+                    $fixedCount++;
+                }
+
+                // 2. Expired quotes -> extend +14 days
+                $expiredQuotes = Quote::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->whereIn('status', ['draft', 'sent'])
+                    ->whereNotNull('valid_until')
+                    ->whereDate('valid_until', '<', now()->toDateString())
+                    ->get();
+                foreach ($expiredQuotes as $q) {
+                    $q->update([
+                        'status' => 'sent',
+                        'valid_until' => now()->addDays(14)->toDateString(),
+                    ]);
+                    $fixedCount++;
+                }
+
+                // 3. Overdue invoices -> send reminder & extend +7 days
+                $overdueInvoices = Invoice::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->whereNotIn('status', ['paid', 'void'])
+                    ->whereNotNull('due_date')
+                    ->whereDate('due_date', '<', now()->toDateString())
+                    ->get();
+                foreach ($overdueInvoices as $inv) {
+                    $inv->update([
+                        'status' => 'sent',
+                        'due_date' => now()->addDays(7)->toDateString(),
+                        'reminder_count' => ((int) $inv->reminder_count) + 1,
+                        'last_reminder_at' => now(),
+                    ]);
+                    $fixedCount++;
+                }
+
+                // 4. Past-due deals -> extend close date +14 days
+                $overdueDeals = Deal::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->whereNotIn('stage', ['won', 'lost'])
+                    ->whereNotNull('expected_close_date')
+                    ->whereDate('expected_close_date', '<', now()->toDateString())
+                    ->get();
+                foreach ($overdueDeals as $d) {
+                    $d->update([
+                        'expected_close_date' => now()->addDays(14)->toDateString(),
+                    ]);
+                    $fixedCount++;
+                }
+
+                $message = "AI Batch Remedy complete: updated {$fixedCount} overdue invoice(s), quote(s), deal(s), and task(s).";
+                break;
+
+            default:
+                throw new DomainException("Unsupported AI workspace action: {$actionType}");
+        }
+
+        $this->audit->record('ai.action_executed', 'organization', $org->id, [
+            'action_type' => $actionType,
+            'target_id' => $targetId,
+            'message' => $message,
+        ], $user->id);
+
+        return [
+            'ok' => true,
+            'message' => $message,
+            'action_type' => $actionType,
+            'target_id' => $targetId,
+            'radar' => $this->buildAttentionRadar($org->fresh()),
+        ];
+    }
+
+    /**
+     * Match relevant one-click executable actions from the workspace radar based on the user's chat prompt.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function matchSuggestedActionsForPrompt(
+        Organization $org,
+        string $message,
+        ?string $contextType = null,
+        ?int $contextId = null
+    ): array {
+        $radar = $this->buildAttentionRadar($org);
+        $items = $radar['items'] ?? [];
+        $lower = Str::lower($message);
+        $matched = [];
+
+        // When scoped to a specific Contact, Company, Deal, Project, Invoice, Quote, or Task:
+        // ONLY return actions that directly belong to that specific record (never global workspace actions).
+        if ($contextType !== null && $contextId !== null) {
+            $allowedTargets = [
+                'contact' => [$contextId],
+                'lead' => [$contextId],
+                'company' => [],
+                'deal' => [],
+                'project' => [],
+                'task' => [],
+                'invoice' => [],
+                'quote' => [],
+            ];
+
+            if (in_array($contextType, ['contact', 'lead'], true)) {
+                $allowedTargets['deal'] = Deal::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('contact_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+                $allowedTargets['invoice'] = Invoice::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('contact_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+                $allowedTargets['quote'] = Quote::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('contact_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+            } elseif ($contextType === 'company') {
+                $allowedTargets['company'] = [$contextId];
+                $allowedTargets['contact'] = Contact::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('company_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+                $allowedTargets['lead'] = $allowedTargets['contact'];
+                $allowedTargets['deal'] = Deal::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('company_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+                $allowedTargets['project'] = Project::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('company_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+                $allowedTargets['invoice'] = Invoice::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('company_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+                $allowedTargets['quote'] = Quote::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->where('company_id', $contextId)
+                    ->pluck('id')
+                    ->all();
+            } else {
+                $allowedTargets[$contextType] = [$contextId];
+            }
+
+            foreach ($items as $item) {
+                if (empty($item['action'])) {
+                    continue;
+                }
+                $actType = (string) ($item['action']['action_type'] ?? '');
+                $targetId = isset($item['action']['target_id']) ? (int) $item['action']['target_id'] : 0;
+                $entityPrefix = Str::before($actType, '.');
+
+                if ($targetId > 0 && in_array($targetId, $allowedTargets[$entityPrefix] ?? [], true)) {
+                    $matched[] = [
+                        'id' => $item['id'],
+                        'title' => $item['title'],
+                        'description' => $item['description'],
+                        'severity' => $item['severity'],
+                        'module' => $item['module'] ?? $contextType,
+                        'href' => $item['href'] ?? null,
+                        'action_type' => $actType,
+                        'target_id' => $targetId,
+                        'payload' => $item['action']['payload'] ?? [],
+                        'label' => $item['action']['label'],
+                    ];
+                }
+            }
+
+            return array_slice($matched, 0, 5);
+        }
+
+        if (($radar['summary']['overdue_count'] ?? 0) > 0 && Str::contains($lower, ['overdue', 'pending', 'attention', 'scan', 'fix', 'everything', 'all'])) {
+            $matched[] = [
+                'id' => 'batch-fix-overdue',
+                'title' => "Fix All {$radar['summary']['overdue_count']} Overdue Items Across Workspace",
+                'description' => 'Extend expired quotes (+14d), send reminders on overdue invoices (+7d), and reschedule overdue tasks (+3d).',
+                'severity' => 'overdue',
+                'module' => 'workspace',
+                'action_type' => 'batch.fix_all_overdue',
+                'target_id' => $org->id,
+                'label' => 'Apply Batch Remedy',
+            ];
+        }
+
+        foreach ($items as $item) {
+            if (empty($item['action'])) {
+                continue;
+            }
+            $mod = $item['module'] ?? '';
+            $matchesContext = ($contextType && $mod === $contextType.'s')
+                || ($contextType === 'contact' && in_array($mod, ['contacts', 'leads'], true));
+
+            $matchesKeyword = Str::contains($lower, ['overdue', 'pending', 'attention', 'scan', 'everything', 'recommend', 'modify', 'help'])
+                || ($mod === 'invoices' && Str::contains($lower, ['invoice', 'bill', 'payment', 'overdue']))
+                || ($mod === 'quotes' && Str::contains($lower, ['quote', 'quotation', 'proposal', 'expire']))
+                || ($mod === 'deals' && Str::contains($lower, ['deal', 'pipeline', 'sales', 'stale', 'win']))
+                || ($mod === 'leads' && Str::contains($lower, ['lead', 'prospect', 'qualify', 'contact']))
+                || ($mod === 'contacts' && Str::contains($lower, ['contact', 'customer', 'portal']))
+                || ($mod === 'marketing' && Str::contains($lower, ['marketing', 'campaign', 'email', 'sequence', 'ad']))
+                || ($mod === 'delivery' && Str::contains($lower, ['task', 'project', 'ticket', 'delivery', 'support']))
+                || ($mod === 'settings' && Str::contains($lower, ['setting', 'config', 'currency', 'tax', 'workspace']));
+
+            if ($matchesContext || $matchesKeyword) {
+                $matched[] = [
+                    'id' => $item['id'],
+                    'title' => $item['title'],
+                    'description' => $item['description'],
+                    'severity' => $item['severity'],
+                    'module' => $mod,
+                    'href' => $item['href'] ?? null,
+                    'action_type' => $item['action']['action_type'],
+                    'target_id' => $item['action']['target_id'] ?? null,
+                    'payload' => $item['action']['payload'] ?? [],
+                    'label' => $item['action']['label'],
+                ];
+            }
+
+            if (count($matched) >= 6) {
+                break;
+            }
+        }
+
+        if ($matched === [] && count($items) > 0) {
+            foreach (array_slice($items, 0, 3) as $item) {
+                if (! empty($item['action'])) {
+                    $matched[] = [
+                        'id' => $item['id'],
+                        'title' => $item['title'],
+                        'description' => $item['description'],
+                        'severity' => $item['severity'],
+                        'module' => $item['module'] ?? 'workspace',
+                        'href' => $item['href'] ?? null,
+                        'action_type' => $item['action']['action_type'],
+                        'target_id' => $item['action']['target_id'] ?? null,
+                        'payload' => $item['action']['payload'] ?? [],
+                        'label' => $item['action']['label'],
+                    ];
+                }
+            }
+        }
+
+        return $matched;
     }
 
     private function assertHasCredits(Organization $org, int $cost): void
@@ -604,25 +1626,76 @@ class AiService
                 }
             }
 
-            if ($contextType === 'contact') {
+            if (in_array($contextType, ['contact', 'lead'], true)) {
                 $contact = Contact::withoutGlobalScopes()
                     ->where('org_id', $org->id)
-                    ->with(['company', 'deals', 'owner'])
+                    ->with(['company', 'deals', 'owner', 'contactLists'])
                     ->find($contextId);
                 if ($contact) {
                     $activities = Activity::withoutGlobalScopes()
                         ->where('org_id', $org->id)
                         ->where('contact_id', $contact->id)
-                        ->latest()
+                        ->latest('id')
+                        ->limit(10)
+                        ->get();
+                    $invoices = Invoice::withoutGlobalScopes()
+                        ->where('org_id', $org->id)
+                        ->where('contact_id', $contact->id)
+                        ->latest('id')
                         ->limit(5)
                         ->get();
+                    $quotes = Quote::withoutGlobalScopes()
+                        ->where('org_id', $org->id)
+                        ->where('contact_id', $contact->id)
+                        ->latest('id')
+                        ->limit(5)
+                        ->get();
+                    $tickets = Ticket::withoutGlobalScopes()
+                        ->where('org_id', $org->id)
+                        ->where('contact_id', $contact->id)
+                        ->latest('id')
+                        ->limit(5)
+                        ->get();
+
+                    $companyLabel = $contact->company?->name ?? ($contact->company_name ?: 'Unassigned');
+                    $tagsLabel = is_array($contact->tags) && $contact->tags !== []
+                        ? implode(', ', $contact->tags)
+                        : 'None';
+                    $listsLabel = $contact->contactLists->isNotEmpty()
+                        ? $contact->contactLists->pluck('name')->implode(', ')
+                        : 'None';
+
+                    $timelineLines = $activities->isNotEmpty()
+                        ? $activities->map(function (Activity $a) {
+                            $date = $a->created_at?->format('M j, Y') ?? '';
+                            $bodySnippet = $a->body ? ' — '.Str::limit(preg_replace('/\s+/', ' ', trim($a->body)), 160) : '';
+                            return "[".ucfirst((string) $a->type).($date ? " · {$date}" : '')."] {$a->subject}{$bodySnippet}";
+                        })->implode(' | ')
+                        : 'No timeline activities logged yet';
+
+                    $dealsSummary = $contact->deals->isNotEmpty()
+                        ? $contact->deals->map(fn (Deal $d) => "{$d->title} (\$".number_format((float) $d->value, 2).", stage: {$d->stage})")->implode('; ')
+                        : 'No linked deals';
+
+                    $billingSummary = [];
+                    if ($invoices->isNotEmpty()) {
+                        $billingSummary[] = 'Invoices: '.$invoices->map(fn (Invoice $i) => "{$i->number} ({$i->status}, {$i->currency} ".number_format((float) $i->total, 2).')')->implode(', ');
+                    }
+                    if ($quotes->isNotEmpty()) {
+                        $billingSummary[] = 'Quotes: '.$quotes->map(fn (Quote $q) => "{$q->number} ({$q->status}, {$q->currency} ".number_format((float) $q->total, 2).')')->implode(', ');
+                    }
+
                     $facts = [
-                        "Contact: {$contact->name} (".($contact->role_title ?? 'Stakeholder').')',
-                        'Company: '.($contact->company?->name ?? 'Unassigned'),
-                        "Lead Status: {$contact->lead_status} | Lead Score: {$contact->lead_score}/100",
-                        'Linked Deals: '.($contact->deals->isNotEmpty() ? $contact->deals->map(fn (Deal $d) => "{$d->title} (\${$d->value}, {$d->stage})")->implode('; ') : 'None'),
-                        'Last Contacted: '.($contact->last_contacted_at?->toDateString() ?? 'Never'),
-                        'Recent Activities: '.($activities->isNotEmpty() ? $activities->pluck('subject')->implode('; ') : 'None'),
+                        "Contact Person: {$contact->name} (Role: ".($contact->role_title ?: 'Stakeholder').')',
+                        "Company: {$companyLabel} | Owner: ".($contact->owner?->name ?? 'Unassigned'),
+                        'Email: '.($contact->email ?: 'None').' | Phone: '.($contact->phone ?: 'None').' | Email Opt-Out: '.($contact->email_unsubscribed ? 'Yes' : 'No'),
+                        "Lead Status: {$contact->lead_status} | Lead Score: {$contact->lead_score}/100 | Portal Access: ".($contact->portal_enabled ? 'Active' : 'Disabled'),
+                        "Tags: {$tagsLabel} | Lists: {$listsLabel}",
+                        'Description / Notes: '.($contact->notes ? Str::limit(trim($contact->notes), 300) : 'None'),
+                        "Pipeline Deals ({$contact->deals->count()}): {$dealsSummary}",
+                        'Billing & Proposals: '.($billingSummary !== [] ? implode(' | ', $billingSummary) : 'No linked invoices or quotes'),
+                        'Support Tickets: '.($tickets->isNotEmpty() ? $tickets->map(fn (Ticket $t) => "{$t->number} ({$t->subject} - {$t->status})")->implode('; ') : 'None'),
+                        "Timeline History ({$activities->count()} entries): {$timelineLines}",
                     ];
 
                     return [
@@ -639,10 +1712,65 @@ class AiService
                     ->with(['contacts', 'deals', 'projects'])
                     ->find($contextId);
                 if ($company) {
+                    $invoices = Invoice::withoutGlobalScopes()
+                        ->where('org_id', $org->id)
+                        ->where('company_id', $company->id)
+                        ->get();
+                    $quotes = Quote::withoutGlobalScopes()
+                        ->where('org_id', $org->id)
+                        ->where('company_id', $company->id)
+                        ->get();
+                    $tickets = Ticket::withoutGlobalScopes()
+                        ->where('org_id', $org->id)
+                        ->where('company_id', $company->id)
+                        ->get();
+
+                    $contactIds = $company->contacts->pluck('id')->all();
+                    $dealIds = $company->deals->pluck('id')->all();
+                    $activities = ($contactIds !== [] || $dealIds !== [])
+                        ? Activity::withoutGlobalScopes()
+                            ->where('org_id', $org->id)
+                            ->where(function ($q) use ($contactIds, $dealIds) {
+                                if ($contactIds !== []) {
+                                    $q->whereIn('contact_id', $contactIds);
+                                }
+                                if ($dealIds !== []) {
+                                    $q->orWhereIn('deal_id', $dealIds);
+                                }
+                            })
+                            ->latest('id')
+                            ->limit(8)
+                            ->get()
+                        : collect();
+
+                    $totalInvoiced = (float) $invoices->where('status', '!=', 'void')->sum('total');
+                    $totalPaid = (float) $invoices->where('status', '!=', 'void')->sum('amount_paid');
+                    $balanceDue = max(0, $totalInvoiced - $totalPaid);
+
+                    $contactsList = $company->contacts->isNotEmpty()
+                        ? $company->contacts->take(6)->map(fn (Contact $c) => "{$c->name} (".($c->role_title ?: $c->lead_status).')')->implode(', ')
+                        : 'No contacts linked';
+                    $dealsList = $company->deals->isNotEmpty()
+                        ? $company->deals->take(6)->map(fn (Deal $d) => "{$d->title} (\$".number_format((float) $d->value, 2).", {$d->stage})")->implode('; ')
+                        : 'No deals linked';
+                    $projectsList = $company->projects->isNotEmpty()
+                        ? $company->projects->take(5)->map(fn (Project $p) => "{$p->name} ({$p->status})")->implode(', ')
+                        : 'No projects linked';
+                    $timelineList = $activities->isNotEmpty()
+                        ? $activities->map(fn (Activity $a) => "[".ucfirst((string) $a->type)."] {$a->subject}".($a->body ? ' — '.Str::limit(trim($a->body), 120) : ''))->implode(' | ')
+                        : 'No timeline activities logged yet';
+
                     $facts = [
-                        "Company: {$company->name} (".($company->industry ?? 'General').')',
-                        'ARR: $'.number_format((float) $company->arr, 2).' | Size: '.($company->size ?? 'Unknown'),
-                        "Contacts: {$company->contacts->count()}, Deals: {$company->deals->count()}, Projects: {$company->projects->count()}",
+                        "Company Account: {$company->name} (Industry: ".($company->industry ?: 'General').' | Size: '.($company->size ?: 'N/A').')',
+                        'ARR: $'.number_format((float) $company->arr, 2).' | Domain/Website: '.($company->website ?: ($company->domain ?: 'N/A')).' | Phone: '.($company->phone ?: 'N/A'),
+                        'Location: '.($company->location ?: ($company->city ?: 'N/A')).' | Tax ID: '.($company->tax_id ?: 'N/A'),
+                        'Description: '.($company->description ? Str::limit(trim($company->description), 280) : 'None'),
+                        "Contacts ({$company->contacts->count()}): {$contactsList}",
+                        "Pipeline Deals ({$company->deals->count()}): {$dealsList}",
+                        "Projects ({$company->projects->count()}): {$projectsList}",
+                        'Billing & Invoices: Total Invoiced $'.number_format($totalInvoiced, 2).' | Paid $'.number_format($totalPaid, 2).' | Balance Due $'.number_format($balanceDue, 2)." ({$invoices->count()} invoices, {$quotes->count()} quotes)",
+                        "Open Support Tickets: ".$tickets->whereNotIn('status', ['resolved', 'closed'])->count()." of {$tickets->count()}",
+                        "Timeline History: {$timelineList}",
                     ];
 
                     return [
@@ -700,46 +1828,85 @@ class AiService
                     ];
                 }
             }
+            if ($contextType === 'invoice') {
+                $invoice = Invoice::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->with(['company', 'contact'])
+                    ->find($contextId);
+                if ($invoice) {
+                    $balance = max(0, (float) $invoice->total - (float) $invoice->amount_paid);
+                    $facts = [
+                        "Invoice: {$invoice->number} (Status: {$invoice->status})",
+                        'Client: '.($invoice->company?->name ?? $invoice->contact?->name ?? 'Unassigned'),
+                        "Total: {$invoice->currency} ".number_format((float) $invoice->total, 2).' | Balance Due: '.number_format($balance, 2),
+                        'Due Date: '.($invoice->due_date?->toDateString() ?? 'Not set'),
+                    ];
+
+                    return [
+                        'label' => "Invoice: {$invoice->number}",
+                        'facts' => $facts,
+                        'summary' => implode("\n", $facts),
+                    ];
+                }
+            }
+
+            if ($contextType === 'quote') {
+                $quote = Quote::withoutGlobalScopes()
+                    ->where('org_id', $org->id)
+                    ->with(['company', 'contact'])
+                    ->find($contextId);
+                if ($quote) {
+                    $facts = [
+                        "Quotation: {$quote->number} (Status: {$quote->status})",
+                        'Client: '.($quote->company?->name ?? $quote->contact?->name ?? 'Unassigned'),
+                        "Total: {$quote->currency} ".number_format((float) $quote->total, 2),
+                        'Valid Until: '.($quote->valid_until?->toDateString() ?? 'Not set'),
+                    ];
+
+                    return [
+                        'label' => "Quotation: {$quote->number}",
+                        'facts' => $facts,
+                        'summary' => implode("\n", $facts),
+                    ];
+                }
+            }
         }
 
-        // Workspace-wide fallback summary
+        // Full-Workspace Omniscient Summary across Deals, Leads, Contacts, Companies, Invoices, Quotes, Marketing, Delivery & Settings
+        $radar = $this->buildAttentionRadar($org);
+        $snap = $radar['modules_snapshot'];
+        $sum = $radar['summary'];
+        $cur = $sum['currency'];
+
         $openDeals = Deal::withoutGlobalScopes()
             ->where('org_id', $org->id)
             ->whereNotIn('stage', ['won', 'lost'])
             ->orderByDesc('value')
+            ->limit(4)
             ->get();
-        $wonValue = (float) Deal::withoutGlobalScopes()
-            ->where('org_id', $org->id)
-            ->where('stage', 'won')
-            ->sum('value');
-        $activeProjects = Project::withoutGlobalScopes()
-            ->where('org_id', $org->id)
-            ->whereIn('status', ['planning', 'active'])
-            ->get();
-        $openTasksCount = Task::withoutGlobalScopes()
-            ->where('org_id', $org->id)
-            ->where('status', '!=', 'done')
-            ->count();
-        $overdueTasksCount = Task::withoutGlobalScopes()
-            ->where('org_id', $org->id)
-            ->where('status', '!=', 'done')
-            ->whereNotNull('due_date')
-            ->whereDate('due_date', '<', now()->toDateString())
-            ->count();
-
-        $topDealSummary = $openDeals->take(3)
-            ->map(fn (Deal $d) => "{$d->title} (\$".number_format((float) $d->value).", {$d->stage})")
+        $topDealSummary = $openDeals
+            ->map(fn (Deal $d) => "{$d->title} ({$cur} ".number_format((float) $d->value).", {$d->stage})")
             ->implode('; ');
 
+        $urgentList = array_slice($radar['items'], 0, 6);
+        $urgentBulletText = implode(
+            '; ',
+            array_map(fn (array $it) => "[".strtoupper($it['severity'])."/{$it['module']}] {$it['title']}", $urgentList)
+        );
+
         $facts = [
-            "Workspace: {$org->name} (Plan: {$org->plan})",
-            'Open Pipeline: $'.number_format((float) $openDeals->sum('value'))." across {$openDeals->count()} deals | Won Revenue: \$".number_format($wonValue),
-            'Top Active Deals: '.($topDealSummary ?: 'None'),
-            "Active Projects: {$activeProjects->count()} | Open Tasks: {$openTasksCount} ({$overdueTasksCount} overdue)",
+            "Workspace: {$org->name} (Plan: {$org->plan} | Currency: {$cur} | Tax Rate: {$snap['settings']['tax_rate']}% | Terms: Net {$snap['settings']['payment_terms']})",
+            "Attention Radar: {$sum['overdue_count']} Overdue, {$sum['pending_count']} Pending, {$sum['attention_count']} Require Attention, {$sum['recommendation_count']} Recommendations",
+            "Sales & Deals: {$snap['deals']['open_count']} open deals worth {$cur} ".number_format($snap['deals']['open_value'])." | Won Revenue: {$cur} ".number_format($snap['deals']['won_value'])." | Top Deals: ".($topDealSummary ?: 'None'),
+            "Leads & Contacts: {$snap['leads']['total']} Leads ({$snap['leads']['uncontacted']} uncontacted, {$snap['leads']['qualified']} qualified) | {$snap['contacts']['total']} Contacts ({$snap['contacts']['customers']} Customers) across {$snap['contacts']['companies']} Companies (ARR {$cur} ".number_format($snap['contacts']['total_arr']).')',
+            "Invoices & Quotations: {$snap['invoices']['total_count']} Invoices (Overdue: {$cur} ".number_format($snap['invoices']['overdue_total'], 2).", Pending: {$cur} ".number_format($snap['invoices']['pending_total'], 2).", Paid: {$cur} ".number_format($snap['invoices']['paid_total'], 2).") | {$snap['quotes']['total_count']} Quotes (Pending/Open: {$cur} ".number_format($snap['quotes']['pending_total'], 2).')',
+            "Marketing & Automations: {$snap['marketing']['email_campaigns']} Email Campaigns, {$snap['marketing']['ad_campaigns']} Ad Campaigns, {$snap['marketing']['sequences']} Sequences, {$snap['marketing']['active_automations']} Active Workflow Rules",
+            "Delivery & Support: {$snap['delivery']['open_tasks']} Open Tasks | {$snap['delivery']['open_tickets']} Open Support Tickets",
+            'Top Priority Items Requiring Action: '.($urgentBulletText ?: 'No overdue or pending blockers detected.'),
         ];
 
         return [
-            'label' => "Workspace: {$org->name}",
+            'label' => "Full Workspace: {$org->name}",
             'facts' => $facts,
             'summary' => implode("\n", $facts),
         ];
@@ -1237,13 +2404,14 @@ class AiService
         Organization $org,
         string $message,
         array $contextSummary,
-        array $history
+        array $history,
+        ?string $contextType = null
     ): array {
         $resolved = $this->resolveWorkspaceAiConfig($org);
 
         if ($resolved['mode'] === 'disabled') {
             return [
-                'content' => $this->localChatIntelligence($message, $contextSummary),
+                'content' => $this->localChatIntelligence($message, $contextSummary, $contextType),
                 'provider' => 'disabled',
                 'model' => 'deterministic-crm-v1',
             ];
@@ -1251,9 +2419,12 @@ class AiService
 
         if ($resolved['api_key'] !== '') {
             $prefix = trim($resolved['system_prompt_prefix']);
+            $scopeInstruction = $contextType !== null
+                ? "STRICT RECORD SCOPE: You are summarizing and assisting EXCLUSIVELY with {$contextSummary['label']}. Only use the facts, timeline history, notes, emails, deals, and billing records listed below for {$contextSummary['label']}. Do NOT mention unrelated contacts, companies, or global workspace items."
+                : "You are the General Workspace AI Copilot for '{$org->name}'. Use the live workspace context below to give concise, accurate, actionable advice across the workspace.";
+
             $systemPrompt = ($prefix !== '' ? "{$prefix}\n\n" : '')
-                ."You are Modrix AI Copilot for '{$org->name}', a B2B SaaS CRM and Project Delivery platform. "
-                ."Use the live workspace context below to give concise, accurate, actionable advice. Reference exact numbers and entity names when available.\n\n"
+                ."{$scopeInstruction}\n\n"
                 ."Context ({$contextSummary['label']}):\n{$contextSummary['summary']}";
 
             $turns = array_merge($history, [['role' => 'user', 'content' => $message]]);
@@ -1274,7 +2445,7 @@ class AiService
         }
 
         return [
-            'content' => $this->localChatIntelligence($message, $contextSummary),
+            'content' => $this->localChatIntelligence($message, $contextSummary, $contextType),
             'provider' => 'modrix-local',
             'model' => 'deterministic-crm-v1',
         ];
@@ -1283,18 +2454,25 @@ class AiService
     /**
      * @param  array{label: string, facts: list<string>, summary: string}  $contextSummary
      */
-    private function localChatIntelligence(string $message, array $contextSummary): string
+    private function localChatIntelligence(string $message, array $contextSummary, ?string $contextType = null): string
     {
         $lower = Str::lower($message);
         $bullets = implode("\n", array_map(fn (string $f) => "- {$f}", $contextSummary['facts']));
 
         if (Str::contains($lower, ['email', 'draft', 'follow up', 'follow-up', 'outreach', 'write'])) {
-            return "**Context Snapshot ({$contextSummary['label']})**\n{$bullets}\n\n"
-                ."**Suggested Follow-Up Draft**\n"
-                ."Subject: Next steps & alignment for {$contextSummary['label']}\n\n"
+            return "**AI Summary Snapshot ({$contextSummary['label']})**\n{$bullets}\n\n"
+                ."**Suggested Follow-Up Draft for {$contextSummary['label']}**\n"
+                ."Subject: Next steps & follow-up — {$contextSummary['label']}\n\n"
                 ."Hi there,\n\n"
-                ."Wanted to share a quick update and confirm our key milestones for this week. Based on our recent conversations, let's lock in a 20-minute review to finalize open items, unblock technical validation, and confirm target delivery dates.\n\n"
-                .'Let me know which slot works best for your team.';
+                ."Following up on our recent timeline activity and notes for {$contextSummary['label']}. Let's schedule a quick checkpoint this week to align on open deliverables and next steps.\n\n"
+                .'Best regards,';
+        }
+
+        if ($contextType !== null) {
+            return "**AI Summary — {$contextSummary['label']}**\n{$bullets}\n\n"
+                ."**Key Takeaways & Next Step**\n"
+                ."- This summary includes only the profile, timeline history, notes, emails, deals, and billing records on **{$contextSummary['label']}**.\n"
+                .'- Ask me to *draft a follow-up email*, *prepare call talking points*, or *recommend the next action* for this record.';
         }
 
         if (Str::contains($lower, ['risk', 'blocker', 'overdue', 'delay', 'concern', 'health'])) {
@@ -1858,6 +3036,484 @@ class AiService
                     ],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * Generate either a full multi-block website page or rewrite a single block's copy.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function generateWebsitePageContent(?Organization $org, array $input): array
+    {
+        $mode = (string) ($input['mode'] ?? 'full_page');
+        $brandName = trim((string) ($input['brand_name'] ?? ($org?->name ?: 'ModrixCRM'))) ?: 'ModrixCRM';
+        $tone = trim((string) ($input['tone'] ?? 'Professional & Persuasive')) ?: 'Professional & Persuasive';
+        $resolved = $org ? $this->resolveWorkspaceAiConfig($org) : ['mode' => 'disabled', 'api_key' => ''];
+
+        if ($mode === 'rewrite_block') {
+            $blockType = (string) ($input['block_type'] ?? 'hero_centered');
+            $currentProps = is_array($input['current_props'] ?? null) ? $input['current_props'] : [];
+            $instruction = trim((string) ($input['instruction'] ?? 'Make this section clearer, punchier, and higher-converting.'));
+
+            if (($resolved['mode'] ?? 'disabled') !== 'disabled' && ! empty($resolved['api_key'])) {
+                $sys = "You are a conversion-focused website copywriter for '{$brandName}'. "
+                    .'Return strictly valid JSON containing updated string/array properties to merge into the website block props. '
+                    .'Preserve the exact structure and array keys of any items/tiers/bullets/links arrays present. Do not wrap in markdown fences.';
+
+                $usr = "Block type: {$blockType}\n"
+                    ."Desired tone: {$tone}\n"
+                    ."Instruction: {$instruction}\n"
+                    .'Current block props JSON: '.json_encode($currentProps, JSON_UNESCAPED_UNICODE);
+
+                $res = $this->callLlm(
+                    $resolved,
+                    $sys,
+                    [['role' => 'user', 'content' => $usr]],
+                    ['timeout' => 22, 'temperature' => 0.65, 'max_tokens' => 1100, 'json_mode' => true]
+                );
+
+                if ($res['ok'] && is_string($res['content']) && $res['content'] !== '') {
+                    $clean = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($res['content'])) ?? $res['content'];
+                    $decoded = json_decode(trim($clean), true);
+                    if (is_array($decoded) && ! empty($decoded)) {
+                        $unwrapped = isset($decoded['props']) && is_array($decoded['props']) ? $decoded['props'] : $decoded;
+
+                        return [
+                            'props' => array_replace($currentProps, $unwrapped),
+                            'source' => 'ai',
+                            'provider' => (string) $res['provider'],
+                            'model' => (string) $res['model'],
+                        ];
+                    }
+                }
+            }
+
+            return $this->localRewriteWebsiteBlock($brandName, $blockType, $currentProps, $instruction, $tone);
+        }
+
+        // Full page generation
+        $industry = strtolower(trim((string) ($input['industry'] ?? 'saas'))) ?: 'saas';
+        $goal = strtolower(trim((string) ($input['goal'] ?? 'leads'))) ?: 'leads';
+        $prompt = trim((string) ($input['prompt'] ?? ''));
+
+        $copyPack = null;
+        $source = 'template';
+        $provider = 'smart-copy-engine';
+        $model = 'conversion-architect-v2';
+
+        if (($resolved['mode'] ?? 'disabled') !== 'disabled' && ! empty($resolved['api_key'])) {
+            $sys = "You are a senior conversion rate optimization architect designing a landing page for '{$brandName}'. "
+                .'Output strictly valid JSON with keys: '
+                .'"page_title" (string), "meta_description" (string), '
+                .'"hero_badge" (string), "hero_headline" (string), "hero_subheadline" (string), "primary_cta" (string), "secondary_cta" (string), "trust_note" (string), '
+                .'"stats" (array of 4 objects with "value" and "label"), '
+                .'"features_headline" (string), "features_subheadline" (string), "features" (array of 3 objects with "icon" in [sparkles,briefcase,layers,shield,zap,globe], "title", "description"), '
+                .'"steps_headline" (string), "steps" (array of 3 objects with "step", "title", "description"), '
+                .'"testimonials" (array of 3 objects with "quote", "author", "role"), '
+                .'"faqs" (array of 3 objects with "question", "answer"), '
+                .'"form_headline" (string), "form_subheadline" (string), "form_cta" (string). '
+                .'No markdown fences.';
+
+            $usr = "Brand: {$brandName}\nIndustry: {$industry}\nPrimary Goal: {$goal}\nTone: {$tone}\n"
+                .'Business / Offer Description: '.($prompt !== '' ? $prompt : "High-converting {$industry} website for {$brandName}.");
+
+            $res = $this->callLlm(
+                $resolved,
+                $sys,
+                [['role' => 'user', 'content' => $usr]],
+                ['timeout' => 28, 'temperature' => 0.65, 'max_tokens' => 1800, 'json_mode' => true]
+            );
+
+            if ($res['ok'] && is_string($res['content']) && $res['content'] !== '') {
+                $clean = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($res['content'])) ?? $res['content'];
+                $decoded = json_decode(trim($clean), true);
+                if (is_array($decoded) && ! empty($decoded['hero_headline'])) {
+                    $copyPack = $decoded;
+                    $source = 'ai';
+                    $provider = (string) $res['provider'];
+                    $model = (string) $res['model'];
+                }
+            }
+        }
+
+        return $this->assembleGeneratedWebsitePage($brandName, $industry, $goal, $tone, $prompt, $copyPack, $source, $provider, $model);
+    }
+
+    /**
+     * @param  array<string, mixed>  $currentProps
+     * @return array<string, mixed>
+     */
+    private function localRewriteWebsiteBlock(
+        string $brandName,
+        string $blockType,
+        array $currentProps,
+        string $instruction,
+        string $tone
+    ): array {
+        $next = $currentProps;
+        $lower = Str::lower($instruction.' '.$tone);
+        $isShort = Str::contains($lower, ['short', 'concise', 'punch', 'minimal', 'brief']);
+        $isUrgent = Str::contains($lower, ['urgent', 'scarcity', 'promo', 'offer', 'fast', 'now']);
+        $isLuxury = Str::contains($lower, ['luxury', 'executive', 'enterprise', 'premium', 'editorial']);
+
+        if (isset($next['headline']) && is_string($next['headline'])) {
+            $base = trim($next['headline']);
+            if ($isShort) {
+                $words = preg_split('/\s+/', $base) ?: [];
+                $next['headline'] = count($words) > 7
+                    ? implode(' ', array_slice($words, 0, 7))
+                    : "Accelerate growth with {$brandName}";
+            } elseif ($isUrgent) {
+                $next['headline'] = "Claim your competitive edge with {$brandName} today";
+            } elseif ($isLuxury) {
+                $next['headline'] = "Precision-engineered excellence for modern leaders — {$brandName}";
+            } else {
+                $next['headline'] = $instruction !== '' && strlen($instruction) > 18 && ! Str::startsWith($lower, ['make', 'rewrite', 'improve'])
+                    ? ucfirst(rtrim($instruction, '.'))." with {$brandName}"
+                    : "Unlock measurable revenue and effortless execution with {$brandName}";
+            }
+        }
+
+        if (isset($next['subheadline']) && is_string($next['subheadline'])) {
+            if ($isShort) {
+                $next['subheadline'] = 'Streamline operations, capture qualified demand, and close deals faster in one unified platform.';
+            } elseif ($isUrgent) {
+                $next['subheadline'] = 'Join fast-moving teams already converting 42% more pipeline. Limited onboarding slots available this month.';
+            } elseif ($isLuxury) {
+                $next['subheadline'] = 'Designed for discerning organizations demanding white-glove reliability, governance, and measurable ROI.';
+            } else {
+                $next['subheadline'] = "Everything {$brandName} customers need to attract high-intent prospects, automate follow-ups, and deliver standout experiences.";
+            }
+        }
+
+        if (isset($next['badge']) && is_string($next['badge'])) {
+            $next['badge'] = $isUrgent
+                ? 'Limited-Time Release • Priority Access Open'
+                : ($isLuxury ? "Signature Edition • {$brandName}" : "Trusted by Industry Leaders • {$brandName}");
+        }
+
+        if (isset($next['eyebrow']) && is_string($next['eyebrow'])) {
+            $next['eyebrow'] = $isUrgent ? 'Act Now' : ($isLuxury ? 'Bespoke Capabilities' : 'Proven Impact');
+        }
+
+        if (isset($next['primaryCtaText']) && is_string($next['primaryCtaText'])) {
+            $next['primaryCtaText'] = $isUrgent ? 'Claim Your Spot Now' : ($isLuxury ? 'Schedule Private Briefing' : 'Get Started Free');
+        }
+
+        if (isset($next['ctaText']) && is_string($next['ctaText'])) {
+            $next['ctaText'] = $isUrgent ? 'Start Today' : ($isLuxury ? 'Request Consultation' : 'Book a Walkthrough');
+        }
+
+        if (isset($next['submitText']) && is_string($next['submitText'])) {
+            $next['submitText'] = $isUrgent ? 'Lock In Priority Access' : 'Request Personalized Demo';
+        }
+
+        return [
+            'props' => $next,
+            'source' => 'template',
+            'provider' => 'smart-copy-engine',
+            'model' => 'conversion-rewriter-v2',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $aiCopy
+     * @return array<string, mixed>
+     */
+    private function assembleGeneratedWebsitePage(
+        string $brandName,
+        string $industry,
+        string $goal,
+        string $tone,
+        string $prompt,
+        ?array $aiCopy,
+        string $source,
+        string $provider,
+        string $model
+    ): array {
+        $palettes = [
+            'saas' => ['primaryColor' => '#102D84', 'accentColor' => '#2563EB', 'fontFamily' => 'inter', 'buttonRadius' => 'rounded-xl'],
+            'agency' => ['primaryColor' => '#0F766E', 'accentColor' => '#14B8A6', 'fontFamily' => 'poppins', 'buttonRadius' => 'rounded-full'],
+            'real_estate' => ['primaryColor' => '#78350F', 'accentColor' => '#D97706', 'fontFamily' => 'serif', 'buttonRadius' => 'rounded-lg'],
+            'ecommerce' => ['primaryColor' => '#BE123C', 'accentColor' => '#F43F5E', 'fontFamily' => 'poppins', 'buttonRadius' => 'rounded-full'],
+            'healthcare' => ['primaryColor' => '#0369A1', 'accentColor' => '#0EA5E9', 'fontFamily' => 'inter', 'buttonRadius' => 'rounded-xl'],
+            'finance' => ['primaryColor' => '#0F172A', 'accentColor' => '#10B981', 'fontFamily' => 'inter', 'buttonRadius' => 'rounded-lg'],
+            'event' => ['primaryColor' => '#5B21B6', 'accentColor' => '#8B5CF6', 'fontFamily' => 'poppins', 'buttonRadius' => 'rounded-full'],
+        ];
+        $theme = array_merge([
+            'backgroundColor' => '#FFFFFF',
+            'textColor' => '#0F172A',
+        ], $palettes[$industry] ?? $palettes['saas']);
+
+        $ctaLabel = match ($goal) {
+            'demo' => 'Book a Live Demo',
+            'booking' => 'Schedule Appointment',
+            'sales' => 'Claim Launch Offer',
+            'newsletter' => 'Join Early Access',
+            default => 'Get Started Today',
+        };
+
+        $topicSummary = $prompt !== ''
+            ? rtrim($prompt, '.')
+            : "Unify customer acquisition, automated workflows, and measurable outcomes with {$brandName}";
+
+        $idSuffix = fn () => Str::lower(Str::random(6));
+
+        $heroHeadline = $aiCopy['hero_headline'] ?? match ($industry) {
+            'real_estate' => "Discover signature properties & seamless advisory with {$brandName}",
+            'agency' => "Scale predictable pipeline and revenue velocity with {$brandName}",
+            'healthcare' => "Modern, patient-first care & effortless scheduling at {$brandName}",
+            'ecommerce' => "Crafted for everyday performance — explore the new {$brandName} collection",
+            'finance' => "Institutional-grade clarity and wealth strategy from {$brandName}",
+            'event' => "Join industry pioneers live at the {$brandName} Executive Summit",
+            default => "Accelerate revenue, automate workflows, and delight clients with {$brandName}",
+        };
+
+        $heroSub = $aiCopy['hero_subheadline'] ?? "{$topicSummary}. Built for teams that value speed, transparency, and measurable ROI.";
+        $primaryCta = $aiCopy['primary_cta'] ?? $ctaLabel;
+        $secondaryCta = $aiCopy['secondary_cta'] ?? 'See How It Works';
+
+        $stats = is_array($aiCopy['stats'] ?? null) && count($aiCopy['stats']) >= 3
+            ? $aiCopy['stats']
+            : [
+                ['value' => '3.6x', 'label' => 'Faster Time to Value'],
+                ['value' => '98.4%', 'label' => 'Client Satisfaction'],
+                ['value' => '42%', 'label' => 'Conversion Lift'],
+                ['value' => '24/7', 'label' => 'Dedicated Support'],
+            ];
+
+        $features = is_array($aiCopy['features'] ?? null) && count($aiCopy['features']) >= 3
+            ? $aiCopy['features']
+            : [
+                [
+                    'icon' => 'sparkles',
+                    'title' => 'Intelligent Automation',
+                    'description' => 'Eliminate repetitive manual handoffs so your team focuses on high-value relationships.',
+                ],
+                [
+                    'icon' => 'briefcase',
+                    'title' => 'End-to-End Visibility',
+                    'description' => 'Track every inquiry, milestone, and revenue opportunity in real time from one hub.',
+                ],
+                [
+                    'icon' => 'shield',
+                    'title' => 'Enterprise-Ready Trust',
+                    'description' => 'Built with granular permissions, auditability, and white-glove onboarding support.',
+                ],
+            ];
+
+        $steps = is_array($aiCopy['steps'] ?? null) && count($aiCopy['steps']) >= 3
+            ? $aiCopy['steps']
+            : [
+                [
+                    'step' => '01',
+                    'title' => 'Share Your Goals',
+                    'description' => 'Tell us about your objectives, timeline, and current workflow bottlenecks.',
+                ],
+                [
+                    'step' => '02',
+                    'title' => 'Tailored Blueprint',
+                    'description' => "Our {$brandName} specialists configure a turnkey setup aligned to your KPIs.",
+                ],
+                [
+                    'step' => '03',
+                    'title' => 'Launch & Scale',
+                    'description' => 'Go live with confidence and track conversions, pipeline, and ROI from day one.',
+                ],
+            ];
+
+        $testimonials = is_array($aiCopy['testimonials'] ?? null) && count($aiCopy['testimonials']) >= 2
+            ? $aiCopy['testimonials']
+            : [
+                [
+                    'quote' => "Partnering with {$brandName} transformed our inbound conversion rate within the first 30 days.",
+                    'author' => 'Sarah Jenkins',
+                    'role' => 'VP of Growth, Northstar Ventures',
+                ],
+                [
+                    'quote' => 'The onboarding was effortless and the measurable impact on our team productivity has been remarkable.',
+                    'author' => 'David Alverez',
+                    'role' => 'Managing Director, Horizon Group',
+                ],
+                [
+                    'quote' => 'Clear pricing, responsive specialists, and results that exceeded every forecast we set.',
+                    'author' => 'Nadia Rahman',
+                    'role' => 'Chief Operating Officer, Kestrel Labs',
+                ],
+            ];
+
+        $faqs = is_array($aiCopy['faqs'] ?? null) && count($aiCopy['faqs']) >= 2
+            ? $aiCopy['faqs']
+            : [
+                [
+                    'question' => "How quickly can we get started with {$brandName}?",
+                    'answer' => 'Most clients complete onboarding and launch live within 48 hours with guided support from our team.',
+                ],
+                [
+                    'question' => 'Can you tailor the solution to our existing workflow?',
+                    'answer' => 'Yes — every engagement is configured around your branding, team roles, and commercial goals.',
+                ],
+                [
+                    'question' => 'What happens after I submit the inquiry form?',
+                    'answer' => 'A dedicated specialist reviews your request immediately and reaches out with tailored next steps.',
+                ],
+            ];
+
+        $blocks = [
+            [
+                'id' => 'navbar_'.$idSuffix(),
+                'type' => 'navbar',
+                'variant' => 'light',
+                'visible' => true,
+                'props' => [
+                    'brand' => $brandName,
+                    'links' => [
+                        ['label' => 'Capabilities', 'href' => '#features'],
+                        ['label' => 'How It Works', 'href' => '#how-it-works'],
+                        ['label' => 'Reviews', 'href' => '#reviews'],
+                        ['label' => 'FAQ', 'href' => '#faq'],
+                    ],
+                    'secondaryText' => 'Contact',
+                    'secondaryHref' => '#lead-capture',
+                    'ctaText' => $primaryCta,
+                    'ctaHref' => '#lead-capture',
+                ],
+            ],
+            [
+                'id' => 'hero_'.$idSuffix(),
+                'type' => $industry === 'real_estate' || $industry === 'agency' ? 'hero_split' : 'hero_centered',
+                'variant' => $industry === 'real_estate' || $industry === 'healthcare' ? 'light' : 'brand_gradient',
+                'visible' => true,
+                'style' => ['animation' => 'fade-up'],
+                'props' => [
+                    'badge' => $aiCopy['hero_badge'] ?? ucfirst(str_replace('_', ' ', $industry))." Excellence • {$brandName}",
+                    'headline' => $heroHeadline,
+                    'subheadline' => $heroSub,
+                    'bullets' => [
+                        'Fast, guided onboarding with zero disruption',
+                        'Built-in analytics & direct CRM lead routing',
+                        'Dedicated support from experienced specialists',
+                    ],
+                    'primaryCtaText' => $primaryCta,
+                    'primaryCtaHref' => '#lead-capture',
+                    'secondaryCtaText' => $secondaryCta,
+                    'secondaryCtaHref' => '#how-it-works',
+                    'trustNote' => $aiCopy['trust_note'] ?? 'No obligation • Fast response • Trusted by growing organizations',
+                    'cardMetricLabel' => 'Client ROI Impact',
+                    'cardMetricValue' => '+148%',
+                    'cardMetricTrend' => 'Verified average growth',
+                ],
+            ],
+            [
+                'id' => 'stats_'.$idSuffix(),
+                'type' => 'stats_bar',
+                'variant' => 'light',
+                'visible' => true,
+                'props' => ['items' => $stats],
+            ],
+            [
+                'id' => 'feat_'.$idSuffix(),
+                'type' => 'features_grid',
+                'variant' => 'light',
+                'visible' => true,
+                'style' => ['hoverEffect' => 'lift'],
+                'props' => [
+                    'anchor' => 'features',
+                    'eyebrow' => 'Core Advantages',
+                    'headline' => $aiCopy['features_headline'] ?? "Why leading organizations choose {$brandName}",
+                    'subheadline' => $aiCopy['features_subheadline'] ?? 'Purpose-built capabilities engineered to convert visitors into lifelong clients.',
+                    'columns' => 3,
+                    'items' => $features,
+                ],
+            ],
+            [
+                'id' => 'steps_'.$idSuffix(),
+                'type' => 'timeline_steps',
+                'variant' => 'muted',
+                'visible' => true,
+                'props' => [
+                    'anchor' => 'how-it-works',
+                    'eyebrow' => 'Simple 3-Step Process',
+                    'headline' => $aiCopy['steps_headline'] ?? 'From first conversation to measurable results',
+                    'subheadline' => 'A streamlined path designed for clarity and rapid execution.',
+                    'items' => $steps,
+                ],
+            ],
+            [
+                'id' => 'testi_'.$idSuffix(),
+                'type' => 'testimonials',
+                'variant' => 'light',
+                'visible' => true,
+                'props' => [
+                    'anchor' => 'reviews',
+                    'eyebrow' => 'Client Stories',
+                    'headline' => "Trusted by teams working with {$brandName}",
+                    'items' => $testimonials,
+                ],
+            ],
+            [
+                'id' => 'form_'.$idSuffix(),
+                'type' => 'lead_form',
+                'variant' => 'muted',
+                'visible' => true,
+                'props' => [
+                    'anchor' => 'lead-capture',
+                    'eyebrow' => 'Get Started',
+                    'headline' => $aiCopy['form_headline'] ?? "Connect with the {$brandName} team",
+                    'subheadline' => $aiCopy['form_subheadline'] ?? 'Complete the brief form below and we will follow up promptly.',
+                    'submitText' => $aiCopy['form_cta'] ?? $primaryCta,
+                    'successMessage' => "Thank you! Your message has been received by {$brandName}.",
+                    'collectPhone' => true,
+                    'collectCompany' => $industry !== 'healthcare' && $industry !== 'ecommerce',
+                    'collectMessage' => true,
+                ],
+            ],
+            [
+                'id' => 'faq_'.$idSuffix(),
+                'type' => 'faq',
+                'variant' => 'light',
+                'visible' => true,
+                'props' => [
+                    'anchor' => 'faq',
+                    'eyebrow' => 'Common Questions',
+                    'headline' => 'Frequently Asked Questions',
+                    'items' => $faqs,
+                ],
+            ],
+            [
+                'id' => 'footer_'.$idSuffix(),
+                'type' => 'footer',
+                'variant' => 'dark',
+                'visible' => true,
+                'props' => [
+                    'brand' => $brandName,
+                    'tagline' => Str::limit($topicSummary, 110),
+                    'copyright' => '© '.date('Y')." {$brandName}. All rights reserved.",
+                    'links' => [
+                        ['label' => 'Capabilities', 'href' => '#features'],
+                        ['label' => 'Process', 'href' => '#how-it-works'],
+                        ['label' => 'FAQ', 'href' => '#faq'],
+                        ['label' => 'Contact', 'href' => '#lead-capture'],
+                    ],
+                ],
+            ],
+        ];
+
+        $pageTitle = $aiCopy['page_title'] ?? "{$brandName} — ".ucfirst(str_replace('_', ' ', $industry));
+
+        return [
+            'title' => $pageTitle,
+            'seo' => [
+                'meta_title' => $pageTitle,
+                'meta_description' => $aiCopy['meta_description'] ?? Str::limit($heroSub, 155),
+            ],
+            'theme' => $theme,
+            'blocks' => $blocks,
+            'source' => $source,
+            'provider' => $provider,
+            'model' => $model,
         ];
     }
 }

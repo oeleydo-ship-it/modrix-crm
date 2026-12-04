@@ -13,6 +13,7 @@ import {
 import AppLayout from '@/Layouts/AppLayout';
 import Modal from '@/Components/Modal';
 import {
+    CompanyAndContactFields,
     formatMoney,
     formatShortDate,
     InvoiceStatusBadge,
@@ -154,7 +155,14 @@ export default function InvoicesIndex({
         setProjectId(nextProjectId);
         const proj = projects.find((p) => String(p.id) === nextProjectId);
         if (proj?.company_id) {
-            setCompanyId(String(proj.company_id));
+            const nextCompId = String(proj.company_id);
+            setCompanyId(nextCompId);
+            const stillValid = contacts.some(
+                (c) => String(c.id) === contactId && String(c.company_id ?? '') === nextCompId,
+            );
+            if (!stillValid) {
+                setContactId('');
+            }
         }
     };
 
@@ -370,9 +378,9 @@ export default function InvoicesIndex({
                                                 </td>
                                                 <td className="px-4 py-2.5">
                                                     <div className="font-medium text-[var(--crm-text)]">
-                                                        {inv.company?.name ?? '—'}
+                                                        {inv.company?.name ?? inv.contact?.name ?? '—'}
                                                     </div>
-                                                    {inv.contact && (
+                                                    {inv.company && inv.contact && (
                                                         <div className="text-[12px] text-[var(--crm-text-muted)]">
                                                             {inv.contact.name}
                                                         </div>
@@ -576,40 +584,14 @@ export default function InvoicesIndex({
                                 ))}
                             </select>
                         </div>
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Company
-                            </label>
-                            <select
-                                value={companyId}
-                                onChange={(e) => setCompanyId(e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="">Select company</option>
-                                {companies.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Contact
-                            </label>
-                            <select
-                                value={contactId}
-                                onChange={(e) => setContactId(e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="">Select contact</option>
-                                {filteredContacts.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                        <CompanyAndContactFields
+                            companies={companies}
+                            contacts={contacts}
+                            companyId={companyId}
+                            contactId={contactId}
+                            onCompanyChange={setCompanyId}
+                            onContactChange={setContactId}
+                        />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

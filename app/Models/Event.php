@@ -12,6 +12,8 @@ class Event extends Model
 
     public const TYPES = ['meeting', 'call', 'reminder', 'deadline'];
 
+    public const MEETING_PROVIDERS = ['zoom', 'google_meet', 'microsoft_teams'];
+
     protected $fillable = [
         'org_id',
         'owner_id',
@@ -22,6 +24,13 @@ class Event extends Model
         'ends_at',
         'all_day',
         'location',
+        'meeting_provider',
+        'meeting_url',
+        'meeting_host_url',
+        'meeting_id',
+        'meeting_passcode',
+        'meeting_status',
+        'meeting_meta',
         'contact_id',
         'deal_id',
         'project_id',
@@ -41,6 +50,7 @@ class Event extends Model
             'ends_at' => 'datetime',
             'all_day' => 'boolean',
             'attendees' => 'array',
+            'meeting_meta' => 'array',
             'reminder_minutes' => 'integer',
             'reminded_at' => 'datetime',
         ];

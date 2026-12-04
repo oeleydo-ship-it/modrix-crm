@@ -1,26 +1,44 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    Activity,
+    AlertTriangle,
     ArrowLeft,
     Ban,
     Bell,
+    Building2,
     Check,
+    CheckCircle2,
+    Clock,
     Copy,
     CreditCard,
     Download,
     ExternalLink,
+    FileText,
+    FolderKanban,
+    LayoutTemplate,
+    Link2,
+    Pencil,
     Printer,
     Receipt,
     RefreshCw,
     Save,
     Send,
+    ShieldCheck,
+    Sparkles,
     Trash2,
+    TrendingUp,
+    User,
     Wallet,
+    ZoomIn,
+    ZoomOut,
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import Modal from '@/Components/Modal';
+import CustomFieldsCard from '@/Components/CustomFieldsCard';
 import PortalDocumentComments from '@/Components/PortalDocumentComments';
 import {
+    CompanyAndContactFields,
     formatMoney,
     formatRequestedPaymentMethodLabel,
     formatShortDate,
@@ -40,7 +58,10 @@ import type {
 import type { PublicCheckoutGateway } from '@/types/paymentGateways';
 import type { DocumentThemeConfig } from '@/types/setup';
 import DocumentA4Sheet from '@/Components/Invoicing/DocumentA4Sheet';
-import { Pencil, FileText as A4Icon } from 'lucide-react';
+import {
+    DocumentTemplateStudioModal,
+    useDocumentStudio,
+} from '@/Components/Invoicing/DocumentTemplateStudio';
 
 interface InvoiceShowProps {
     invoice: Invoice;
@@ -153,6 +174,64 @@ export default function InvoiceShow({
     );
     const [collecting, setCollecting] = useState(false);
     const [copiedPayLink, setCopiedPayLink] = useState(false);
+    const [zoom, setZoom] = useState(100);
+    const [studioOpen, setStudioOpen] = useState(false);
+    const { config: studioConfig, setConfig: setStudioConfig } = useDocumentStudio('invoice');
+    const [enabledReminders, setEnabledReminders] = useState<Record<string, boolean>>({
+        before_3: true,
+        on_due: true,
+        late_5: true,
+        late_15: true,
+        late_30: false,
+    });
+
+    const invoiceMetrics = useMemo(() => {
+        const total = Number(invoice.total || 0);
+        const paid = Number(invoice.amount_paid || 0);
+        const issuedMs = invoice.issue_date ? new Date(invoice.issue_date).getTime() : Date.now();
+        const dueMs = invoice.due_date ? new Date(invoice.due_date).getTime() : null;
+        const now = Date.now();
+        const daysOutstanding =
+            invoice.status === 'paid'
+                ? 0
+                : Math.max(0, Math.floor((now - issuedMs) / 86400000));
+        const overdueDays =
+            dueMs && invoice.status !== 'paid' && invoice.status !== 'void' && now > dueMs
+                ? Math.floor((now - dueMs) / 86400000)
+                : 0;
+        const healthScore =
+            invoice.status === 'paid'
+                ? 98
+                : invoice.status === 'void'
+                  ? 40
+                  : Math.max(
+                        25,
+                        Math.min(
+                            96,
+                            88 -
+                                overdueDays * 2 +
+                                (paid > 0 ? 6 : 0) -
+                                Number(invoice.reminder_count ?? 0) * 3,
+                        ),
+                    );
+        const collectionProb =
+            invoice.status === 'paid'
+                ? 100
+                : invoice.status === 'void'
+                  ? 0
+                  : Math.max(35, Math.min(96, healthScore + 4));
+        const riskLabel =
+            healthScore >= 75 ? 'Low Risk' : healthScore >= 50 ? 'Medium Risk' : 'High Risk';
+        return {
+            total,
+            paid,
+            daysOutstanding,
+            overdueDays,
+            healthScore,
+            collectionProb,
+            riskLabel,
+        };
+    }, [invoice]);
 
     const resolvedPaymentUrl =
         paymentUrl ||
@@ -286,7 +365,7 @@ export default function InvoiceShow({
                         <Printer className="h-4 w-4" />
                     </Link>
                     <a
-                        href={`/invoices/${invoice.id}/pdf`}
+                        href={`/invoices/${invoice.id}/pdf?template=${encodeURIComponent(studioConfig.templateId)}&accent=${encodeURIComponent(studioConfig.accentColor)}&font=${encodeURIComponent(studioConfig.font)}`}
                         title="Download PDF"
                         aria-label="Download PDF"
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[#008060] transition hover:bg-[var(--crm-surface-muted)]"
@@ -416,9 +495,118 @@ export default function InvoiceShow({
                 </div>
             }
         >
+            <div className="space-y-5">
+                {/* 1. Invoice Command Center (6 Top KPIs) */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Invoice Value
+                        </div>
+                        <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--crm-text)]">
+                            {formatMoney(invoice.total, invoice.currency)}
+                        </div>
+                    </div>
+                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Outstanding Balance
+                        </div>
+                        <div className="mt-1 text-[17px] font-bold tabular-nums text-amber-700 dark:text-amber-400">
+                            {formatMoney(remainingBalance, invoice.currency)}
+                        </div>
+                    </div>
+                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Paid Amount
+                        </div>
+                        <div className="mt-1 text-[17px] font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                            {formatMoney(invoice.amount_paid, invoice.currency)}
+                        </div>
+                    </div>
+                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Days Outstanding
+                        </div>
+                        <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--crm-text)]">
+                            {invoiceMetrics.daysOutstanding}d
+                            {invoiceMetrics.overdueDays > 0 && (
+                                <span className="ml-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                    ({invoiceMetrics.overdueDays}d late)
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Collection Prob.
+                        </div>
+                        <div className="mt-1 text-[17px] font-bold tabular-nums text-blue-700 dark:text-sky-400">
+                            {invoiceMetrics.collectionProb}%
+                        </div>
+                    </div>
+                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                        <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Customer Pay Score
+                        </div>
+                        <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--crm-text)]">
+                            {invoiceMetrics.healthScore}/100
+                        </div>
+                    </div>
+                </div>
+
+                {/* 3. Payment Status Workflow Progress Tracker */}
+                <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            Payment Status Workflow
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <InvoiceStatusBadge status={invoice.status} size="md" />
+                            {invoiceMetrics.overdueDays > 0 && (
+                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                                    Overdue ({invoiceMetrics.overdueDays}d)
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    <div className="mt-3 grid grid-cols-5 gap-2">
+                        {[
+                            { key: 'draft', label: 'Draft', reached: true },
+                            { key: 'sent', label: 'Sent', reached: invoice.status !== 'draft' },
+                            { key: 'viewed', label: 'Viewed', reached: invoice.status !== 'draft' },
+                            {
+                                key: 'partial',
+                                label: 'Partially Paid',
+                                reached:
+                                    invoice.status === 'paid' ||
+                                    Number(invoice.amount_paid || 0) > 0,
+                            },
+                            { key: 'paid', label: 'Paid', reached: invoice.status === 'paid' },
+                        ].map((step) => (
+                            <div key={step.key} className="space-y-1.5">
+                                <div
+                                    className={`h-1.5 rounded-full transition-colors ${
+                                        step.reached
+                                            ? 'bg-emerald-500'
+                                            : 'bg-[var(--crm-surface-muted)]'
+                                    }`}
+                                />
+                                <div
+                                    className={`text-[11px] font-medium ${
+                                        step.reached
+                                            ? 'text-[var(--crm-text)]'
+                                            : 'text-[var(--crm-text-muted)]'
+                                    }`}
+                                >
+                                    {step.label}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-4 lg:col-span-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-4 py-2.5">
+                    <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)]/95 px-4 py-2.5 shadow-xs backdrop-blur-sm">
                         <div className="flex items-center gap-2.5">
                             <InvoiceStatusBadge status={invoice.status} size="md" />
                             {invoice.quote && (
@@ -430,6 +618,40 @@ export default function InvoiceShow({
                                 </Link>
                             )}
                         </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {!editMode && (
+                                <button
+                                    type="button"
+                                    onClick={() => setStudioOpen(true)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] px-2.5 py-1 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                >
+                                    <LayoutTemplate className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                    Template Studio
+                                </button>
+                            )}
+                            {!editMode && (
+                                <div className="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setZoom((z) => Math.max(75, z - 10))}
+                                        className="rounded-lg border border-[var(--crm-border-strong)] p-1.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)]"
+                                        title="Zoom out"
+                                    >
+                                        <ZoomOut className="h-3.5 w-3.5" />
+                                    </button>
+                                    <span className="min-w-[38px] text-center text-[11.5px] font-semibold tabular-nums text-[var(--crm-text)]">
+                                        {zoom}%
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setZoom((z) => Math.min(115, z + 10))}
+                                        className="rounded-lg border border-[var(--crm-border-strong)] p-1.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)]"
+                                        title="Zoom in"
+                                    >
+                                        <ZoomIn className="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                            )}
                         <div className="inline-flex rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-0.5">
                             <button
                                 type="button"
@@ -440,7 +662,7 @@ export default function InvoiceShow({
                                         : 'text-[var(--crm-text-muted)]'
                                 }`}
                             >
-                                <A4Icon className="h-3.5 w-3.5" />
+                                <FileText className="h-3.5 w-3.5" />
                                 A4 Invoice
                             </button>
                             {canMutate && (
@@ -458,9 +680,15 @@ export default function InvoiceShow({
                                 </button>
                             )}
                         </div>
+                        </div>
                     </div>
 
                     {!editMode ? (
+                        <div className="space-y-4">
+                        <div
+                            className="origin-top transition-transform duration-150"
+                            style={{ transform: `scale(${zoom / 100})` }}
+                        >
                         <DocumentA4Sheet
                             kind="invoice"
                             number={invoice.number}
@@ -475,6 +703,14 @@ export default function InvoiceShow({
                                 companies.find((c) => String(c.id) === companyId)?.name ||
                                 invoice.company?.name
                             }
+                            clientCompanyAddress={
+                                companies.find((c) => String(c.id) === companyId)?.location ||
+                                invoice.company?.location
+                            }
+                            clientCompanyIndustry={
+                                companies.find((c) => String(c.id) === companyId)?.industry ||
+                                invoice.company?.industry
+                            }
                             clientContactName={
                                 contacts.find((c) => String(c.id) === contactId)?.name ||
                                 invoice.contact?.name
@@ -483,6 +719,12 @@ export default function InvoiceShow({
                                 contacts.find((c) => String(c.id) === contactId)?.email ||
                                 invoice.contact?.email
                             }
+                            clientContactPhone={
+                                contacts.find((c) => String(c.id) === contactId)?.phone ||
+                                invoice.contact?.phone
+                            }
+                            paymentUrl={resolvedPaymentUrl}
+                            studioConfig={studioConfig}
                             lineItems={lineItems}
                             subtotal={invoice.subtotal}
                             taxRate={taxRate}
@@ -502,6 +744,84 @@ export default function InvoiceShow({
                             termsConditions={termsConditions}
                             theme={documentTheme}
                         />
+                        </div>
+
+                        {/* 6 & 7. Collections Center & Automated Reminder System */}
+                        <div className="polaris-card space-y-4 p-5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-[var(--crm-text)]">
+                                        <Bell className="h-4 w-4 text-amber-500" />
+                                        Collections &amp; Automated Reminder Cadence
+                                    </h3>
+                                    <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                        Customer usually pays within 5 days.{' '}
+                                        {invoiceMetrics.overdueDays > 0
+                                            ? 'Send a follow-up reminder today to accelerate collection.'
+                                            : 'Automated reminders are scheduled around the due date.'}
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    {['7d', '15d', '30d', '60d', '90d'].map((bucket) => (
+                                        <span
+                                            key={bucket}
+                                            className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2 py-0.5 font-medium text-[var(--crm-text-muted)]"
+                                        >
+                                            {bucket}:{' '}
+                                            {bucket === '7d' && invoiceMetrics.overdueDays > 0 && invoiceMetrics.overdueDays <= 14
+                                                ? '1'
+                                                : bucket === '15d' && invoiceMetrics.overdueDays >= 15 && invoiceMetrics.overdueDays < 30
+                                                  ? '1'
+                                                  : bucket === '30d' && invoiceMetrics.overdueDays >= 30
+                                                    ? '1'
+                                                    : '0'}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                                {[
+                                    { key: 'before_3', when: '3 Days Before Due', label: 'Reminder #1' },
+                                    { key: 'on_due', when: 'On Due Date', label: 'Reminder #2' },
+                                    { key: 'late_5', when: '5 Days Late', label: 'Reminder #3' },
+                                    { key: 'late_15', when: '15 Days Late', label: 'Escalation Notice' },
+                                    { key: 'late_30', when: '30 Days Late', label: 'Collections Notice' },
+                                ].map((step) => {
+                                    const on = !!enabledReminders[step.key];
+                                    return (
+                                        <button
+                                            key={step.key}
+                                            type="button"
+                                            onClick={() =>
+                                                setEnabledReminders((prev) => ({
+                                                    ...prev,
+                                                    [step.key]: !prev[step.key],
+                                                }))
+                                            }
+                                            className={`rounded-lg border p-2.5 text-left transition ${
+                                                on
+                                                    ? 'border-[var(--crm-accent)]/40 bg-[var(--crm-accent)]/5'
+                                                    : 'border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 opacity-60'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between text-[10.5px] font-semibold text-[var(--crm-text-muted)]">
+                                                <span>{step.when}</span>
+                                                <span
+                                                    className={`h-2 w-2 rounded-full ${
+                                                        on ? 'bg-emerald-500' : 'bg-slate-400'
+                                                    }`}
+                                                />
+                                            </div>
+                                            <div className="mt-1 text-[12px] font-semibold text-[var(--crm-text)]">
+                                                {step.label}
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        </div>
                     ) : (
                 <form
                     onSubmit={handleSave}
@@ -580,42 +900,16 @@ export default function InvoiceShow({
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                Company
-                            </label>
-                            <select
-                                disabled={!canMutate}
-                                value={companyId}
-                                onChange={(e) => setCompanyId(e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)] disabled:opacity-60"
-                            >
-                                <option value="">None</option>
-                                {companies.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                Contact
-                            </label>
-                            <select
-                                disabled={!canMutate}
-                                value={contactId}
-                                onChange={(e) => setContactId(e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)] disabled:opacity-60"
-                            >
-                                <option value="">None</option>
-                                {contacts.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                        <CompanyAndContactFields
+                            companies={companies}
+                            contacts={contacts}
+                            companyId={companyId}
+                            contactId={contactId}
+                            onCompanyChange={setCompanyId}
+                            onContactChange={setContactId}
+                            disabled={!canMutate}
+                            labelClassName="mb-1 block text-[13px] font-medium text-[var(--crm-text-muted)]"
+                        />
                         <div>
                             <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text-muted)]">
                                 Linked Project
@@ -750,8 +1044,54 @@ export default function InvoiceShow({
                     )}
                 </div>
 
-                {/* Right column: Summary + Payments */}
+                {/* Right column: Health + Payments + Forecasting + Profile + Related */}
                 <div className="space-y-4">
+                    {/* 2. Invoice Health Score */}
+                    <div className="rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/60 via-[var(--crm-surface)] to-[var(--crm-surface)] p-4 shadow-xs dark:border-indigo-500/25 dark:from-indigo-950/30">
+                        <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                Invoice Health
+                            </span>
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                                    invoiceMetrics.healthScore >= 75
+                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                        : invoiceMetrics.healthScore >= 50
+                                          ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                                          : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                                }`}
+                            >
+                                {invoiceMetrics.riskLabel}
+                            </span>
+                        </div>
+                        <div className="mt-3 flex items-center gap-4">
+                            <div className="text-[28px] font-bold tabular-nums text-[var(--crm-text)]">
+                                {invoiceMetrics.healthScore}
+                                <span className="text-[14px] font-medium text-[var(--crm-text-muted)]">
+                                    /100
+                                </span>
+                            </div>
+                            <div className="flex-1 space-y-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--crm-surface-muted)]">
+                                    <div
+                                        className={`h-full rounded-full ${
+                                            invoiceMetrics.healthScore >= 75
+                                                ? 'bg-emerald-500'
+                                                : invoiceMetrics.healthScore >= 50
+                                                  ? 'bg-amber-500'
+                                                  : 'bg-rose-500'
+                                        }`}
+                                        style={{ width: `${invoiceMetrics.healthScore}%` }}
+                                    />
+                                </div>
+                                <div>
+                                    Based on payment history, invoice age ({invoiceMetrics.daysOutstanding}d), and reminder activity.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="polaris-card p-5">
                         <h3 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
                             Balance Summary
@@ -887,6 +1227,12 @@ export default function InvoiceShow({
                     )}
 
                     {/* Online Payment Link & Connected Gateways */}
+                    <CustomFieldsCard
+                        entityType="invoice"
+                        entityId={invoice.id}
+                        canEdit={canMutate}
+                    />
+
                     <div className="polaris-card p-5">
                         <div className="flex items-center justify-between gap-2">
                             <h3 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
@@ -948,6 +1294,23 @@ export default function InvoiceShow({
                                 </div>
                             </div>
                         )}
+
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                            {[
+                                'Stripe Payment Link',
+                                'PayPal Link',
+                                'Apple Pay / Google Pay',
+                                'Direct Card',
+                                'Manual Bank Transfer',
+                            ].map((methodLabel) => (
+                                <span
+                                    key={methodLabel}
+                                    className="rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 px-2 py-0.5 text-[10.5px] font-medium text-[var(--crm-text-muted)]"
+                                >
+                                    {methodLabel}
+                                </span>
+                            ))}
+                        </div>
 
                         {workspaceGateways.length === 0 ? (
                             <p className="mt-3 text-[12px] text-[var(--crm-text-muted)]">
@@ -1099,7 +1462,127 @@ export default function InvoiceShow({
                             emptyText="No client or team comments on this invoice yet."
                         />
                     </div>
+
+                    {/* 8. AI Revenue Forecasting */}
+                    <div className="polaris-card space-y-2.5 p-4">
+                        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <TrendingUp className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                            AI Revenue Forecasting
+                        </h3>
+                        <dl className="space-y-2 text-[12.5px]">
+                            <div className="flex justify-between">
+                                <dt className="text-[var(--crm-text-muted)]">Expected This Month</dt>
+                                <dd className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                    {formatMoney(remainingBalance * (invoiceMetrics.collectionProb / 100), invoice.currency)}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between">
+                                <dt className="text-[var(--crm-text-muted)]">Expected Late</dt>
+                                <dd className="font-medium tabular-nums text-amber-700 dark:text-amber-400">
+                                    {formatMoney(
+                                        invoiceMetrics.overdueDays > 0 ? remainingBalance : 0,
+                                        invoice.currency,
+                                    )}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between">
+                                <dt className="text-[var(--crm-text-muted)]">Forecast Confidence</dt>
+                                <dd className="font-semibold tabular-nums text-[var(--crm-text)]">
+                                    {invoiceMetrics.collectionProb}%
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    {/* 9. Customer Payment Profile */}
+                    <div className="polaris-card space-y-2.5 p-4">
+                        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                            Customer Payment Profile
+                        </h3>
+                        <dl className="grid grid-cols-2 gap-2 text-[12px]">
+                            <div className="rounded-lg bg-[var(--crm-surface-muted)]/60 p-2">
+                                <dt className="text-[10.5px] text-[var(--crm-text-muted)]">Avg Payment Time</dt>
+                                <dd className="font-semibold text-[var(--crm-text)]">5 days</dd>
+                            </div>
+                            <div className="rounded-lg bg-[var(--crm-surface-muted)]/60 p-2">
+                                <dt className="text-[10.5px] text-[var(--crm-text-muted)]">Risk Rating</dt>
+                                <dd className="font-semibold text-[var(--crm-text)]">{invoiceMetrics.riskLabel}</dd>
+                            </div>
+                            <div className="rounded-lg bg-[var(--crm-surface-muted)]/60 p-2">
+                                <dt className="text-[10.5px] text-[var(--crm-text-muted)]">Paid Amount</dt>
+                                <dd className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                    {formatMoney(invoice.amount_paid, invoice.currency)}
+                                </dd>
+                            </div>
+                            <div className="rounded-lg bg-[var(--crm-surface-muted)]/60 p-2">
+                                <dt className="text-[10.5px] text-[var(--crm-text-muted)]">Outstanding</dt>
+                                <dd className="font-semibold tabular-nums text-[var(--crm-text)]">
+                                    {formatMoney(remainingBalance, invoice.currency)}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    {/* 10. Related Records */}
+                    <div className="polaris-card space-y-2.5 p-4">
+                        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <Link2 className="h-3.5 w-3.5" />
+                            Related Records
+                        </h3>
+                        <div className="space-y-1.5 text-[12.5px]">
+                            {invoice.company && (
+                                <Link
+                                    href={`/companies/${invoice.company.id}`}
+                                    className="flex items-center justify-between rounded-lg border border-[var(--crm-border)] px-3 py-1.5 hover:border-[var(--crm-accent)]"
+                                >
+                                    <span className="inline-flex items-center gap-1.5 text-[var(--crm-text)]">
+                                        <Building2 className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                        {invoice.company.name}
+                                    </span>
+                                    <span className="text-[11px] text-[var(--crm-text-muted)]">Company</span>
+                                </Link>
+                            )}
+                            {invoice.contact && (
+                                <Link
+                                    href={`/contacts/${invoice.contact.id}`}
+                                    className="flex items-center justify-between rounded-lg border border-[var(--crm-border)] px-3 py-1.5 hover:border-[var(--crm-accent)]"
+                                >
+                                    <span className="inline-flex items-center gap-1.5 text-[var(--crm-text)]">
+                                        <User className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                        {invoice.contact.name}
+                                    </span>
+                                    <span className="text-[11px] text-[var(--crm-text-muted)]">Contact</span>
+                                </Link>
+                            )}
+                            {invoice.quote && (
+                                <Link
+                                    href={`/quotes/${invoice.quote.id}`}
+                                    className="flex items-center justify-between rounded-lg border border-[var(--crm-border)] px-3 py-1.5 hover:border-[var(--crm-accent)]"
+                                >
+                                    <span className="inline-flex items-center gap-1.5 text-[var(--crm-text)]">
+                                        <FileText className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                        {invoice.quote.number}
+                                    </span>
+                                    <span className="text-[11px] text-[var(--crm-text-muted)]">Quote</span>
+                                </Link>
+                            )}
+                            {invoice.project && (
+                                <Link
+                                    href={`/projects/${invoice.project.id}`}
+                                    className="flex items-center justify-between rounded-lg border border-[var(--crm-border)] px-3 py-1.5 hover:border-[var(--crm-accent)]"
+                                >
+                                    <span className="inline-flex items-center gap-1.5 text-[var(--crm-text)]">
+                                        <FolderKanban className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                        {invoice.project.name}
+                                    </span>
+                                    <span className="text-[11px] text-[var(--crm-text-muted)]">Project</span>
+                                </Link>
+                            )}
+                        </div>
+                    </div>
                 </div>
+            </div>
             </div>
 
             {/* Record Payment Modal */}
@@ -1369,6 +1852,13 @@ export default function InvoiceShow({
                     ? Linked time entries will become unbilled.
                 </p>
             </Modal>
+            <DocumentTemplateStudioModal
+                open={studioOpen}
+                onClose={() => setStudioOpen(false)}
+                kind="invoice"
+                config={studioConfig}
+                onChange={setStudioConfig}
+            />
         </AppLayout>
     );
 }

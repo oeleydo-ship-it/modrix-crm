@@ -6,12 +6,23 @@ use App\Models\ClientPortal;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\ContactList;
+use App\Models\Contract;
 use App\Models\EmailTemplate;
+use App\Models\FileAttachment;
+use App\Models\Invoice;
+use App\Models\Project;
+use App\Models\Property;
+use App\Models\PropertyAgreement;
+use App\Models\PropertyMaintenance;
+use App\Models\PropertyPayment;
+use App\Models\Quote;
+use App\Models\Ticket;
 use App\Services\AuditService;
 use App\Services\WebhookService;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -82,16 +93,30 @@ class ContactController extends Controller
 
     public function show(Contact $contact): Response
     {
-        $contact->load([
+        $org = TenantContext::organization();
+        $propertiesModuleEnabled = (bool) ($org?->resolvedModuleSetup()['modules']['properties'] ?? true);
+
+        $relations = [
             'company',
             'owner:id,name,email,avatar_color,title',
             'contactLists:id,name,color,audience_type',
             'deals' => fn ($q) => $q->with(['company:id,name', 'owner:id,name,avatar_color'])->latest('id'),
             'activities' => fn ($q) => $q->with(['actor:id,name,avatar_color', 'deal:id,title', 'project:id,name'])->latest('id'),
-        ]);
+        ];
+
+        if ($propertiesModuleEnabled) {
+            $relations['ownedProperties'] = fn ($q) => $q->select([
+                'id', 'code', 'name', 'status', 'property_type', 'city', 'unit_number', 'monthly_rent', 'asking_price', 'currency', 'owner_contact_id',
+            ]);
+            $relations['rentedProperties'] = fn ($q) => $q->select([
+                'id', 'code', 'name', 'status', 'property_type', 'city', 'unit_number', 'monthly_rent', 'lease_end_date', 'currency', 'tenant_contact_id',
+            ]);
+        }
+
+        $contact->load($relations);
 
         $companies = Company::query()->orderBy('name')->get(['id', 'name']);
-        $members = TenantContext::organization()
+        $members = $org
             ->users()
             ->orderBy('users.name')
             ->get(['users.id', 'users.name', 'users.email', 'users.avatar_color', 'users.title']);
@@ -113,6 +138,194 @@ class ContactController extends Controller
             ->get(['id', 'name', 'color', 'audience_type']);
         $emailTemplates = EmailTemplate::query()->orderBy('name')->get(['id', 'name', 'subject', 'body', 'category']);
 
+        $quotes = Quote::query()
+            ->where(function ($q) use ($contact) {
+                $q->where('contact_id', $contact->id);
+                if ($contact->company_id) {
+                    $q->orWhere('company_id', $contact->company_id);
+                }
+            })
+            ->latest('id')
+            ->get(['id', 'number', 'title', 'status', 'currency', 'total', 'valid_until', 'created_at']);
+
+        $invoices = Invoice::query()
+            ->where(function ($q) use ($contact) {
+                $q->where('contact_id', $contact->id);
+                if ($contact->company_id) {
+                    $q->orWhere('company_id', $contact->company_id);
+                }
+            })
+            ->latest('id')
+            ->get(['id', 'number', 'title', 'status', 'currency', 'total', 'amount_paid', 'due_date', 'created_at']);
+
+        $tickets = Ticket::query()
+            ->where(function ($q) use ($contact) {
+                $q->where('contact_id', $contact->id);
+                if ($contact->company_id) {
+                    $q->orWhere('company_id', $contact->company_id);
+                }
+            })
+            ->latest('id')
+            ->get(['id', 'number', 'subject', 'status', 'priority', 'created_at']);
+
+        $contracts = Contract::query()
+            ->where(function ($q) use ($contact) {
+                $q->where('contact_id', $contact->id);
+                if ($contact->company_id) {
+                    $q->orWhere('company_id', $contact->company_id);
+                }
+            })
+            ->latest('id')
+            ->get(['id', 'number', 'title', 'status', 'currency', 'value', 'created_at']);
+
+        $projects = $contact->company_id
+            ? Project::query()
+                ->where('company_id', $contact->company_id)
+                ->latest('id')
+                ->get(['id', 'name', 'status', 'deadline', 'budget', 'progress'])
+            : collect();
+
+        $files = FileAttachment::query()
+            ->where(function ($q) use ($contact) {
+                $q->where(function ($sub) use ($contact) {
+                    $sub->where('attachable_type', 'contact')
+                        ->where('attachable_id', $contact->id);
+                });
+                if ($contact->company_id) {
+                    $q->orWhere(function ($sub) use ($contact) {
+                        $sub->where('attachable_type', 'company')
+                            ->where('attachable_id', $contact->company_id);
+                    });
+                }
+            })
+            ->with('uploader:id,name,email,avatar_color')
+            ->latest('id')
+            ->get();
+
+        $rentedProperties = [];
+        $ownedProperties = [];
+        $propertyAgreements = [];
+        $propertyPayments = [];
+        $propertyMaintenances = [];
+
+        if ($propertiesModuleEnabled) {
+            $today = Carbon::today();
+
+            $rentedCollection = Property::query()
+                ->where(function ($q) use ($contact) {
+                    $q->where('tenant_contact_id', $contact->id)
+                        ->orWhereHas('agreements', function ($aq) use ($contact) {
+                            $aq->whereIn('status', PropertyAgreement::ACTIVE_STATUSES)
+                                ->where(function ($sq) use ($contact) {
+                                    $sq->where('tenant_contact_id', $contact->id);
+                                    if ($contact->company_id) {
+                                        $sq->orWhere(function ($cq) use ($contact) {
+                                            $cq->where('tenant_company_id', $contact->company_id)
+                                                ->whereNull('tenant_contact_id');
+                                        });
+                                    }
+                                });
+                        });
+                })
+                ->with([
+                    'currentAgreement',
+                    'ownerCompany:id,name',
+                    'ownerContact:id,name,email,phone',
+                ])
+                ->latest('id')
+                ->get()
+                ->each(function (Property $prop) use ($today) {
+                    $endDate = $prop->currentAgreement?->end_date ?? $prop->lease_end_date;
+                    $prop->setAttribute(
+                        'days_until_expiry',
+                        $endDate ? (int) $today->diffInDays(Carbon::parse($endDate)->startOfDay(), false) : null
+                    );
+                });
+
+            $ownedCollection = Property::query()
+                ->where(function ($q) use ($contact) {
+                    $q->where('owner_contact_id', $contact->id)
+                        ->orWhereHas('owners', fn ($oq) => $oq->where('contact_id', $contact->id));
+                })
+                ->with([
+                    'currentAgreement',
+                    'tenantContact:id,name,email,phone',
+                    'owners' => fn ($oq) => $oq->where('contact_id', $contact->id),
+                ])
+                ->latest('id')
+                ->get();
+
+            $agreementsCollection = PropertyAgreement::query()
+                ->where(function ($q) use ($contact) {
+                    $q->where('tenant_contact_id', $contact->id)
+                        ->orWhere('landlord_contact_id', $contact->id);
+                    if ($contact->company_id) {
+                        $q->orWhere(function ($cq) use ($contact) {
+                            $cq->where('tenant_company_id', $contact->company_id)
+                                ->whereNull('tenant_contact_id');
+                        })->orWhere(function ($cq) use ($contact) {
+                            $cq->where('landlord_company_id', $contact->company_id)
+                                ->whereNull('landlord_contact_id');
+                        });
+                    }
+                })
+                ->with([
+                    'property:id,code,name,address,city,unit_number,building_name,property_type,status,currency',
+                    'landlordCompany:id,name',
+                    'landlordContact:id,name',
+                    'tenantCompany:id,name',
+                    'tenantContact:id,name',
+                ])
+                ->orderByDesc('start_date')
+                ->orderByDesc('version')
+                ->orderByDesc('id')
+                ->get();
+
+            $agreementIds = $agreementsCollection->pluck('id')->all();
+
+            $paymentsCollection = PropertyPayment::query()
+                ->where(function ($q) use ($contact, $agreementIds) {
+                    $q->where('tenant_contact_id', $contact->id);
+                    if (! empty($agreementIds)) {
+                        $q->orWhereIn('agreement_id', $agreementIds);
+                    }
+                })
+                ->with([
+                    'property:id,code,name,unit_number,currency',
+                    'agreement:id,agreement_number,rental_type,version',
+                    'invoice:id,number,status,total',
+                ])
+                ->orderByDesc('due_date')
+                ->orderByDesc('id')
+                ->get();
+
+            $relatedPropertyIds = $rentedCollection->pluck('id')
+                ->merge($ownedCollection->pluck('id'))
+                ->merge($agreementsCollection->pluck('property_id'))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $maintenancesCollection = ! empty($relatedPropertyIds)
+                ? PropertyMaintenance::query()
+                    ->whereIn('property_id', $relatedPropertyIds)
+                    ->with([
+                        'property:id,code,name,unit_number,city',
+                        'assignedUser:id,name',
+                    ])
+                    ->orderByDesc('reported_date')
+                    ->orderByDesc('id')
+                    ->get()
+                : collect();
+
+            $rentedProperties = $rentedCollection;
+            $ownedProperties = $ownedCollection;
+            $propertyAgreements = $agreementsCollection;
+            $propertyPayments = $paymentsCollection;
+            $propertyMaintenances = $maintenancesCollection;
+        }
+
         return Inertia::render('Contacts/Show', [
             'contact' => $contact,
             'companies' => $companies,
@@ -120,18 +333,42 @@ class ContactController extends Controller
             'clientPortal' => $clientPortal,
             'contactLists' => $contactLists,
             'emailTemplates' => $emailTemplates,
+            'quotes' => $quotes,
+            'invoices' => $invoices,
+            'tickets' => $tickets,
+            'contracts' => $contracts,
+            'projects' => $projects,
+            'files' => $files,
+            'propertiesModuleEnabled' => $propertiesModuleEnabled,
+            'rentedProperties' => $rentedProperties,
+            'ownedProperties' => $ownedProperties,
+            'propertyAgreements' => $propertyAgreements,
+            'propertyPayments' => $propertyPayments,
+            'propertyMaintenances' => $propertyMaintenances,
         ]);
     }
 
     public function store(Request $request, AuditService $audit, WebhookService $webhooks): RedirectResponse
     {
         $orgId = TenantContext::id();
+        $org = TenantContext::organization();
+
+        if ($org && ! $org->hasPlanFeature('contacts')) {
+            return redirect()->back()->with('error', 'Contacts module is not enabled on your current plan. Upgrade your workspace plan in Settings.');
+        }
+
+        if ($org && ! $org->withinQuota('contacts_limit', $org->contacts()->count())) {
+            $limit = $org->planQuotaLimit('contacts_limit');
+
+            return redirect()->back()->with('error', "Contact quota reached ({$limit} contacts on your current plan). Upgrade your workspace plan to add more contacts.");
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_title' => ['nullable', 'string', 'max:255'],
+            'property_role' => ['nullable', 'string', 'max:40'],
             'company_id' => [
                 'nullable',
                 'integer',
@@ -198,6 +435,7 @@ class ContactController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_title' => ['nullable', 'string', 'max:255'],
+            'property_role' => ['nullable', 'string', 'max:40'],
             'company_id' => [
                 'nullable',
                 'integer',

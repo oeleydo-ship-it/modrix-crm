@@ -22,8 +22,10 @@ class ThemeController extends Controller
             'cardBg' => $hexRule,
             'primaryColor' => $hexRule,
             'accentColor' => $hexRule,
-            'radius' => ['required', 'in:6,10,12,14'],
+            'radius' => ['required', 'in:6,8,10,12,14'],
             'density' => ['required', 'in:compact,comfortable'],
+            'fontFamily' => ['nullable', 'in:inter,plus_jakarta,dm_sans,system,ibm_plex,jetbrains_mono'],
+            'fontSize' => ['nullable', 'in:13,14,15,16'],
         ]);
 
         $org = TenantContext::organization();
@@ -39,6 +41,8 @@ class ThemeController extends Controller
             'accentColor' => strtoupper($validated['accentColor']),
             'radius' => (string) $validated['radius'],
             'density' => $validated['density'],
+            'fontFamily' => $validated['fontFamily'] ?? 'inter',
+            'fontSize' => (string) ($validated['fontSize'] ?? '14'),
         ];
 
         $org->theme = $theme;

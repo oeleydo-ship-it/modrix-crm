@@ -7,9 +7,16 @@ import {
     Bell,
     CheckCircle2,
     CheckSquare,
+    ChevronDown,
+    ChevronRight,
     Clock,
+    Copy,
+    Download,
     Edit2,
     History,
+    Link2,
+    Mail,
+    MoreHorizontal,
     Play,
     Plus,
     Search,
@@ -68,6 +75,12 @@ const TRIGGER_OPTIONS: Array<{
         badge: 'violet',
     },
     {
+        value: 'lead_form.submitted',
+        label: 'Lead Form Submitted',
+        description: 'Fires when a visitor submits a lead capture form',
+        badge: 'sky',
+    },
+    {
         value: 'task.completed',
         label: 'Task Completed',
         description: 'Fires when a project task is marked done',
@@ -104,6 +117,12 @@ const ACTION_OPTIONS: Array<{
         label: 'Send Notification',
         icon: Bell,
         variant: 'amber',
+    },
+    {
+        value: 'send_email',
+        label: 'Send Email',
+        icon: Mail,
+        variant: 'emerald',
     },
     {
         value: 'update_lead_score',
@@ -151,6 +170,14 @@ function defaultAction(type: AutomationActionType = 'create_task'): AutomationAc
                 title: 'Workflow triggered: {{title}}',
                 body: '',
                 user_id: '',
+            };
+        case 'send_email':
+            return {
+                type: 'send_email',
+                to: '{{email}}',
+                subject: 'Your Demo Link — {{form_name}}',
+                demo_url: '',
+                body: "Hi {{name}},\n\nThank you for requesting a demo! You can access your demo link here:\n{{demo_url}}",
             };
         case 'update_lead_score':
             return {
@@ -246,18 +273,26 @@ export default function AutomationsIndex({
     runs,
     projects,
     members,
+    leadForms = [],
     recipes,
 }: AutomationsPageProps) {
     const { currentRole } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
 
-    const [activeTab, setActiveTab] = useState<'workflows' | 'history'>(
+    const [activeTab, setActiveTab] = useState<'workflows' | 'recipes' | 'history'>(
         'workflows',
     );
     const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
     const [triggerFilter, setTriggerFilter] = useState<string>('');
+    const [sortBy, setSortBy] = useState<'recent' | 'name' | 'runs' | 'status'>('recent');
+    const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
+    const [openMenuId, setOpenMenuId] = useState<number | null>(null);
     const [testingId, setTestingId] = useState<number | null>(null);
     const [installingRecipeId, setInstallingRecipeId] = useState<string | null>(
+        null,
+    );
+    const [installedRecipeName, setInstalledRecipeName] = useState<string | null>(
         null,
     );
     const [historyDrawerAutomation, setHistoryDrawerAutomation] =
@@ -287,7 +322,9 @@ export default function AutomationsIndex({
 
     const filteredAutomations = useMemo(() => {
         const q = search.trim().toLowerCase();
-        return automations.filter((item) => {
+        const filtered = automations.filter((item) => {
+            if (statusFilter === 'active' && !item.active) return false;
+            if (statusFilter === 'paused' && item.active) return false;
             if (triggerFilter && item.trigger_event !== triggerFilter) {
                 return false;
             }
@@ -298,7 +335,22 @@ export default function AutomationsIndex({
                 item.trigger_event.toLowerCase().includes(q)
             );
         });
-    }, [automations, search, triggerFilter]);
+
+        return [...filtered].sort((a, b) => {
+            if (sortBy === 'name') {
+                return a.name.localeCompare(b.name);
+            }
+            if (sortBy === 'runs') {
+                return (b.runs_count || 0) - (a.runs_count || 0);
+            }
+            if (sortBy === 'status') {
+                return Number(b.active) - Number(a.active);
+            }
+            const timeA = a.last_run_at ? new Date(a.last_run_at).getTime() : 0;
+            const timeB = b.last_run_at ? new Date(b.last_run_at).getTime() : 0;
+            return timeB - timeA;
+        });
+    }, [automations, search, statusFilter, triggerFilter, sortBy]);
 
     const stats = useMemo(() => {
         const activeCount = automations.filter((a) => a.active).length;
@@ -314,12 +366,20 @@ export default function AutomationsIndex({
             executedRuns.length > 0
                 ? Math.round((successCount / executedRuns.length) * 100)
                 : 100;
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const runsToday = runs.filter((r) => {
+            if (!r.executed_at) return false;
+            const d = new Date(r.executed_at);
+            return !Number.isNaN(d.getTime()) && d >= todayStart;
+        }).length;
 
         return {
             activeCount,
             totalCount: automations.length,
             totalRuns,
             successRate,
+            runsToday,
         };
     }, [automations, runs]);
 
@@ -393,6 +453,7 @@ export default function AutomationsIndex({
             },
             {
                 preserveScroll: true,
+                onSuccess: () => setInstalledRecipeName(recipe.name),
                 onFinish: () => setInstallingRecipeId(null),
             },
         );
@@ -410,6 +471,7 @@ export default function AutomationsIndex({
         if (conditions.stage) cleanConditions.stage = conditions.stage;
         if (conditions.lead_status) cleanConditions.lead_status = conditions.lead_status;
         if (conditions.priority) cleanConditions.priority = conditions.priority;
+        if (conditions.form_id) cleanConditions.form_id = Number(conditions.form_id);
 
         const cleanActions = actions.map((action) => {
             const cleaned: Record<string, string | number> = {
@@ -419,6 +481,8 @@ export default function AutomationsIndex({
             if (action.description) cleaned.description = action.description;
             if (action.body) cleaned.body = action.body;
             if (action.subject) cleaned.subject = action.subject;
+            if (action.to) cleaned.to = action.to;
+            if (action.demo_url) cleaned.demo_url = action.demo_url;
             if (action.activity_type) cleaned.activity_type = action.activity_type;
             if (action.project_id) cleaned.project_id = Number(action.project_id);
             if (action.assignee_id) cleaned.assignee_id = Number(action.assignee_id);
@@ -504,6 +568,32 @@ export default function AutomationsIndex({
         });
     };
 
+    const handleDuplicate = (automation: Automation) => {
+        if (!canMutate) return;
+        setEditingAutomation(null);
+        setFormErrors({});
+        setName(`${automation.name} (Copy)`);
+        setDescription(automation.description ?? '');
+        setTriggerEvent(automation.trigger_event);
+        setActive(false);
+        setConditions({
+            min_value: automation.conditions?.min_value ?? '',
+            stage: automation.conditions?.stage ?? '',
+            lead_status: automation.conditions?.lead_status ?? '',
+            priority: automation.conditions?.priority ?? '',
+        });
+        setActions(
+            automation.actions && automation.actions.length > 0
+                ? automation.actions.map((a) => ({ ...a }))
+                : [defaultAction('create_task')],
+        );
+        setBuilderOpen(true);
+    };
+
+    const toggleExpanded = (id: number) => {
+        setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    };
+
     const updateActionAt = (
         index: number,
         patch: Partial<AutomationAction>,
@@ -538,143 +628,187 @@ export default function AutomationsIndex({
 
     return (
         <AppLayout
-            title="Workflow Automations"
-            subtitle="Build event-driven CRM rules, automated follow-ups, and lead scoring pipelines."
+            title="Workflow Engine & Sync"
+            subtitle="Design event-driven CRM rules, automated task routing, and connected channel triggers."
             headerIcon={
-                <Zap className="h-5 w-5 text-[var(--crm-text-muted)]" />
+                <Zap className="h-4 w-4 text-white" />
             }
             headerActions={
-                canMutate ? (
-                    <button
-                        type="button"
-                        onClick={openCreateModal}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
-                    >
-                        <Plus className="h-4 w-4" />
-                        New Automation
-                    </button>
-                ) : null
+                <button
+                    type="button"
+                    onClick={() => router.visit('/setup?section=integrations')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                >
+                    <Link2 className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                    Sync Channels
+                </button>
             }
         >
-            <div className="space-y-5">
-                {/* Compact Metric Summary Strip */}
-                <div className="grid grid-cols-1 divide-y divide-[var(--crm-border)] rounded-[var(--crm-radius)] border border-[var(--crm-border)] bg-[var(--crm-surface)] shadow-[0_1px_0_rgba(0,0,0,0.04)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-                    <div className="p-4">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                Active Workflows
-                            </span>
-                            <Zap className="h-4 w-4 text-[var(--crm-accent)]" />
-                        </div>
-                        <div className="mt-1.5 flex items-baseline gap-2">
-                            <span className="text-[18px] font-bold tabular-nums text-[var(--crm-text)]">
-                                {stats.activeCount}
-                            </span>
-                            <span className="text-xs text-[var(--crm-text-muted)]">
-                                / {stats.totalCount} total
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="p-4">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                Total Executions
-                            </span>
-                            <Play className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                        </div>
-                        <div className="mt-1.5 flex items-baseline gap-2">
-                            <span className="text-[18px] font-bold tabular-nums text-[var(--crm-text)]">
-                                {stats.totalRuns}
-                            </span>
-                            <span className="text-xs text-[var(--crm-text-muted)]">
-                                automated runs
+            <div
+                className="space-y-5"
+                onClick={() => {
+                    if (openMenuId !== null) setOpenMenuId(null);
+                }}
+            >
+                {/* Compact Operational Header (<= 130px) */}
+                <div className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] lg:flex-row lg:items-center">
+                    <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <h2 className="text-[18px] font-semibold tracking-tight text-[var(--crm-text)]">
+                                Workflow Engine &amp; Sync
+                            </h2>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                Engine Live
                             </span>
                         </div>
-                    </div>
-
-                    <div className="p-4">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                Execution Success
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--crm-text-muted)]">
+                            <span className="font-medium tabular-nums text-[var(--crm-text)]">
+                                {stats.activeCount} Active Workflows
                             </span>
-                            <CheckCircle2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                        </div>
-                        <div className="mt-1.5 flex items-baseline gap-2">
-                            <span className="text-[18px] font-bold tabular-nums text-[var(--crm-text)]">
-                                {stats.successRate}%
+                            <span aria-hidden="true" className="text-[var(--crm-border-strong)]">
+                                |
                             </span>
-                            <span className="text-xs text-[var(--crm-text-muted)]">
-                                recent 30 runs
+                            <span className="tabular-nums">
+                                <strong className="font-semibold text-[var(--crm-text)]">
+                                    {stats.successRate}%
+                                </strong>{' '}
+                                Success Rate
+                            </span>
+                            <span aria-hidden="true" className="text-[var(--crm-border-strong)]">
+                                |
+                            </span>
+                            <span className="tabular-nums">
+                                <strong className="font-semibold text-[var(--crm-text)]">
+                                    {stats.runsToday}
+                                </strong>{' '}
+                                Runs Today
+                            </span>
+                            <span className="hidden text-xs text-[var(--crm-text-muted)] sm:inline">
+                                ({stats.totalRuns} total executions)
                             </span>
                         </div>
                     </div>
 
-                    <div className="p-4">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                SaaS Recipes
-                            </span>
-                            <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                        </div>
-                        <div className="mt-1.5 flex items-baseline gap-2">
-                            <span className="text-[18px] font-bold tabular-nums text-[var(--crm-text)]">
-                                {recipes.length}
-                            </span>
-                            <span className="text-xs text-[var(--crm-text-muted)]">
-                                1-click templates
-                            </span>
-                        </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('recipes')}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                        >
+                            <Download className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                            Import Recipe
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => router.visit('/setup?section=integrations')}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                        >
+                            <Link2 className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                            Sync Channels
+                        </button>
+                        {canMutate && (
+                            <button
+                                type="button"
+                                onClick={openCreateModal}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] shadow-2xs transition hover:opacity-90"
+                            >
+                                <Plus className="h-3.5 w-3.5" />
+                                New Workflow
+                            </button>
+                        )}
                     </div>
                 </div>
 
-                {/* Tabs & Filters */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="inline-flex rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] p-1">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('workflows')}
-                            className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-semibold transition ${
-                                activeTab === 'workflows'
-                                    ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)] shadow-xs'
-                                    : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
-                            }`}
-                        >
-                            <Zap className="h-3.5 w-3.5" />
-                            Workflows ({automations.length})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('history')}
-                            className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-semibold transition ${
-                                activeTab === 'history'
-                                    ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)] shadow-xs'
-                                    : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
-                            }`}
-                        >
-                            <History className="h-3.5 w-3.5" />
-                            Run History ({runs.length})
-                        </button>
+                {/* Single Consolidated Management Toolbar */}
+                <div className="flex flex-col gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="inline-flex rounded-lg bg-[var(--crm-surface-muted)] p-1">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('workflows')}
+                                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition ${
+                                    activeTab === 'workflows'
+                                        ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-2xs'
+                                        : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
+                                }`}
+                            >
+                                <Zap className="h-3.5 w-3.5" />
+                                Workflows
+                                <span className="ml-0.5 rounded-full bg-[var(--crm-surface-muted)] px-1.5 py-0.2 text-[11px] tabular-nums text-[var(--crm-text-muted)]">
+                                    {automations.length}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('recipes')}
+                                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition ${
+                                    activeTab === 'recipes'
+                                        ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-2xs'
+                                        : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
+                                }`}
+                            >
+                                <Sparkles className="h-3.5 w-3.5" />
+                                Recipes
+                                <span className="ml-0.5 rounded-full bg-[var(--crm-surface-muted)] px-1.5 py-0.2 text-[11px] tabular-nums text-[var(--crm-text-muted)]">
+                                    {recipes.length}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('history')}
+                                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition ${
+                                    activeTab === 'history'
+                                        ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-2xs'
+                                        : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
+                                }`}
+                            >
+                                <History className="h-3.5 w-3.5" />
+                                Run History
+                                <span className="ml-0.5 rounded-full bg-[var(--crm-surface-muted)] px-1.5 py-0.2 text-[11px] tabular-nums text-[var(--crm-text-muted)]">
+                                    {runs.length}
+                                </span>
+                            </button>
+                        </div>
+
+                        {activeTab === 'workflows' && (
+                            <span className="hidden text-xs tabular-nums text-[var(--crm-text-muted)] sm:inline">
+                                {stats.activeCount} active · {stats.successRate}% success
+                            </span>
+                        )}
                     </div>
 
                     {activeTab === 'workflows' && (
                         <div className="flex flex-wrap items-center gap-2">
-                            <div className="relative">
-                                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
+                            <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+                                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
                                 <input
                                     type="text"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder="Search workflows..."
-                                    className="w-56 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-1.5 pl-8 pr-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-1.5 pl-8 pr-3 text-[13px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none sm:w-48"
                                 />
                             </div>
                             <select
-                                value={triggerFilter}
+                                value={statusFilter}
                                 onChange={(e) =>
-                                    setTriggerFilter(e.target.value)
+                                    setStatusFilter(
+                                        e.target.value as 'all' | 'active' | 'paused',
+                                    )
                                 }
-                                className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                aria-label="Filter by status"
+                                className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                            >
+                                <option value="all">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="paused">Paused</option>
+                            </select>
+                            <select
+                                value={triggerFilter}
+                                onChange={(e) => setTriggerFilter(e.target.value)}
+                                aria-label="Filter by trigger"
+                                className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
                             >
                                 <option value="">All Triggers</option>
                                 {TRIGGER_OPTIONS.map((t) => (
@@ -683,36 +817,63 @@ export default function AutomationsIndex({
                                     </option>
                                 ))}
                             </select>
+                            <select
+                                value={sortBy}
+                                onChange={(e) =>
+                                    setSortBy(
+                                        e.target.value as
+                                            | 'recent'
+                                            | 'name'
+                                            | 'runs'
+                                            | 'status',
+                                    )
+                                }
+                                aria-label="Sort workflows"
+                                className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                            >
+                                <option value="recent">Sort: Last Run</option>
+                                <option value="name">Sort: Name (A–Z)</option>
+                                <option value="runs">Sort: Most Runs</option>
+                                <option value="status">Sort: Status</option>
+                            </select>
                         </div>
                     )}
                 </div>
 
                 {activeTab === 'workflows' ? (
-                    <div className="space-y-6">
-                        {/* Rules List */}
+                    <div className="space-y-3">
                         {filteredAutomations.length === 0 ? (
-                            <div className="polaris-card border-dashed p-10 text-center">
-                                <Zap className="mx-auto h-9 w-9 text-[var(--crm-text-muted)]" />
+                            <div className="rounded-xl border border-dashed border-[var(--crm-border-strong)] bg-[var(--crm-surface)] p-12 text-center">
+                                <Zap className="mx-auto h-8 w-8 text-[var(--crm-text-muted)]" />
                                 <h3 className="mt-3 text-sm font-semibold text-[var(--crm-text)]">
-                                    No automation rules found
+                                    No automation rules match your filters
                                 </h3>
                                 <p className="mt-1 text-xs text-[var(--crm-text-muted)]">
-                                    Create a custom rule or install one of the
-                                    1-click SaaS recipes below.
+                                    Adjust your search or filters, create a custom workflow, or browse pre-built recipes.
                                 </p>
-                                {canMutate && (
+                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                                    {canMutate && (
+                                        <button
+                                            type="button"
+                                            onClick={openCreateModal}
+                                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
+                                        >
+                                            <Plus className="h-3.5 w-3.5" />
+                                            New Workflow
+                                        </button>
+                                    )}
                                     <button
                                         type="button"
-                                        onClick={openCreateModal}
-                                        className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
+                                        onClick={() => setActiveTab('recipes')}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                     >
-                                        <Plus className="h-4 w-4" />
-                                        Create First Rule
+                                        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                                        Browse Recipes ({recipes.length})
                                     </button>
-                                )}
+                                </div>
                             </div>
                         ) : (
-                            <div className="space-y-3">
+                            <div className="divide-y divide-[var(--crm-border)] overflow-visible rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                                 {filteredAutomations.map((automation) => {
                                     const trigger = getTriggerMeta(
                                         automation.trigger_event,
@@ -721,22 +882,39 @@ export default function AutomationsIndex({
                                         automation.conditions,
                                     );
                                     const latestRun = automation.runs?.[0];
+                                    const actionList = automation.actions ?? [];
+                                    const isExpanded = !!expandedIds[automation.id];
+                                    const isMenuOpen = openMenuId === automation.id;
 
                                     return (
                                         <div
                                             key={automation.id}
-                                            className={`polaris-card p-5 transition ${
-                                                automation.active
-                                                    ? 'hover:border-[var(--crm-border-strong)]'
-                                                    : 'opacity-75'
+                                            className={`px-5 py-4 transition hover:bg-[var(--crm-surface-muted)]/35 ${
+                                                automation.active ? '' : 'opacity-75'
                                             }`}
                                         >
-                                            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                                                <div className="min-w-0 flex-1 space-y-2.5">
+                                            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                                                {/* Primary Scannable Summary */}
+                                                <div className="min-w-0 flex-1 space-y-1.5">
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
-                                                            {automation.name}
-                                                        </h3>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                toggleExpanded(
+                                                                    automation.id,
+                                                                )
+                                                            }
+                                                            className="inline-flex items-center gap-1.5 text-left text-[15px] font-semibold text-[var(--crm-text)] hover:text-[var(--crm-accent)]"
+                                                            aria-expanded={isExpanded}
+                                                        >
+                                                            {isExpanded ? (
+                                                                <ChevronDown className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
+                                                            ) : (
+                                                                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
+                                                            )}
+                                                            <span>{automation.name}</span>
+                                                        </button>
+
                                                         <Badge
                                                             variant={
                                                                 automation.active
@@ -749,104 +927,78 @@ export default function AutomationsIndex({
                                                                 ? 'Active'
                                                                 : 'Paused'}
                                                         </Badge>
+
                                                         {latestRun && (
                                                             <Badge
                                                                 variant={
                                                                     RUN_STATUS_CONFIG[
-                                                                        latestRun
-                                                                            .status
+                                                                        latestRun.status
                                                                     ]?.variant ??
                                                                     'neutral'
                                                                 }
                                                             >
-                                                                Last:{' '}
-                                                                {
-                                                                    latestRun.status
-                                                                }
+                                                                Last: {latestRun.status}
                                                             </Badge>
                                                         )}
                                                     </div>
 
-                                                    {automation.description && (
-                                                        <p className="text-[14px] text-[var(--crm-text-muted)]">
-                                                            {
-                                                                automation.description
-                                                            }
-                                                        </p>
-                                                    )}
+                                                    {/* Compact Trigger + Action Summary Line */}
+                                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-5.5 text-[13px] text-[var(--crm-text-muted)]">
+                                                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--crm-text)]">
+                                                            <Zap className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                                            When {trigger.label}
+                                                        </span>
 
-                                                    {/* Visual Trigger -> Conditions -> Actions flow */}
-                                                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                                        <Badge
-                                                            variant={
-                                                                trigger.badge
-                                                            }
-                                                            size="md"
-                                                        >
-                                                            <Zap className="h-3 w-3" />
-                                                            When:{' '}
-                                                            {trigger.label}
-                                                        </Badge>
-
-                                                        {conditionPills.map(
-                                                            (pill) => (
-                                                                <Badge
-                                                                    key={pill}
-                                                                    variant="neutral"
-                                                                    size="md"
-                                                                >
-                                                                    If: {pill}
-                                                                </Badge>
-                                                            ),
+                                                        {conditionPills.length > 0 && (
+                                                            <span className="rounded-md bg-[var(--crm-surface-muted)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--crm-text-muted)]">
+                                                                {conditionPills.length}{' '}
+                                                                {conditionPills.length === 1
+                                                                    ? 'condition'
+                                                                    : 'conditions'}
+                                                            </span>
                                                         )}
 
-                                                        <ArrowRight className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                                        <ArrowRight className="h-3 w-3 text-[var(--crm-text-muted)]" />
 
-                                                        {(
-                                                            automation.actions ??
-                                                            []
-                                                        ).map((action, idx) => {
-                                                            const meta =
-                                                                getActionMeta(
-                                                                    action.type,
-                                                                );
-                                                            const Icon =
-                                                                meta.icon;
-                                                            return (
-                                                                <Badge
-                                                                    key={`${action.type}-${idx}`}
-                                                                    variant={
-                                                                        meta.variant
-                                                                    }
-                                                                    size="md"
-                                                                >
-                                                                    <Icon className="h-3 w-3" />
-                                                                    {meta.label}
-                                                                </Badge>
-                                                            );
-                                                        })}
-                                                    </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                toggleExpanded(
+                                                                    automation.id,
+                                                                )
+                                                            }
+                                                            className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 px-2 py-0.5 text-[12px] font-medium text-[var(--crm-text)] transition hover:border-[var(--crm-border-strong)]"
+                                                        >
+                                                            +{actionList.length}{' '}
+                                                            {actionList.length === 1
+                                                                ? 'automated action'
+                                                                : 'automated actions'}
+                                                        </button>
 
-                                                    <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--crm-text-muted)]">
-                                                        <span className="inline-flex items-center gap-1">
-                                                            <Play className="h-3 w-3" />
-                                                            {
-                                                                automation.runs_count
-                                                            }{' '}
-                                                            executions
+                                                        <span className="hidden text-[var(--crm-border-strong)] sm:inline">
+                                                            ·
                                                         </span>
-                                                        <span className="inline-flex items-center gap-1">
+
+                                                        <span className="inline-flex items-center gap-1 text-xs tabular-nums">
                                                             <Clock className="h-3 w-3" />
                                                             Last run:{' '}
                                                             {formatDateTime(
                                                                 automation.last_run_at,
                                                             )}
                                                         </span>
+
+                                                        <span className="inline-flex items-center gap-1 text-xs tabular-nums">
+                                                            <Play className="h-3 w-3" />
+                                                            {automation.runs_count} runs
+                                                        </span>
                                                     </div>
                                                 </div>
 
-                                                {/* Action Controls */}
-                                                <div className="flex flex-wrap items-center gap-2">
+                                                {/* Minimal Action Controls: Toggle, Edit, More (...) */}
+                                                <div
+                                                    className="flex items-center gap-2 self-end pl-5.5 lg:self-center lg:pl-0"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                >
                                                     {canMutate && (
                                                         <button
                                                             type="button"
@@ -860,16 +1012,16 @@ export default function AutomationsIndex({
                                                                 automation.active
                                                             }
                                                             aria-label={`Toggle ${automation.name}`}
-                                                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                                                            className={`relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
                                                                 automation.active
                                                                     ? 'bg-[var(--crm-accent)]'
                                                                     : 'bg-[var(--crm-border-strong)]'
                                                             }`}
                                                         >
                                                             <span
-                                                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                                                                className={`pointer-events-none inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition ${
                                                                     automation.active
-                                                                        ? 'translate-x-5'
+                                                                        ? 'translate-x-4.5'
                                                                         : 'translate-x-0'
                                                                 }`}
                                                             />
@@ -880,161 +1032,292 @@ export default function AutomationsIndex({
                                                         <button
                                                             type="button"
                                                             onClick={() =>
-                                                                handleTestRun(
+                                                                openEditModal(
                                                                     automation,
                                                                 )
                                                             }
-                                                            disabled={
-                                                                testingId ===
-                                                                automation.id
-                                                            }
-                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-xs font-medium text-[var(--crm-accent)] transition hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
+                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                                         >
-                                                            <Play className="h-3.5 w-3.5" />
-                                                            {testingId ===
-                                                            automation.id
-                                                                ? 'Running...'
-                                                                : 'Test Run'}
+                                                            <Edit2 className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                                            Edit
                                                         </button>
                                                     )}
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setHistoryDrawerAutomation(
-                                                                automation,
-                                                            )
-                                                        }
-                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-xs font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                                                    >
-                                                        <History className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                                                        Runs
-                                                    </button>
+                                                    <div className="relative">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setOpenMenuId(
+                                                                    isMenuOpen
+                                                                        ? null
+                                                                        : automation.id,
+                                                                )
+                                                            }
+                                                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                                                            aria-label="More workflow actions"
+                                                            aria-expanded={isMenuOpen}
+                                                        >
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </button>
 
-                                                    {canMutate && (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    openEditModal(
-                                                                        automation,
-                                                                    )
-                                                                }
-                                                                className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                                                aria-label="Edit automation"
-                                                            >
-                                                                <Edit2 className="h-3.5 w-3.5" />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    handleDelete(
-                                                                        automation,
-                                                                    )
-                                                                }
-                                                                className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] p-1.5 text-[var(--crm-text-muted)] transition hover:border-rose-400 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
-                                                                aria-label="Delete automation"
-                                                            >
-                                                                <Trash2 className="h-3.5 w-3.5" />
-                                                            </button>
-                                                        </>
-                                                    )}
+                                                        {isMenuOpen && (
+                                                            <div className="absolute right-0 z-30 mt-1.5 w-44 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] py-1 shadow-lg">
+                                                                {canMutate && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setOpenMenuId(
+                                                                                null,
+                                                                            );
+                                                                            handleTestRun(
+                                                                                automation,
+                                                                            );
+                                                                        }}
+                                                                        disabled={
+                                                                            testingId ===
+                                                                            automation.id
+                                                                        }
+                                                                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
+                                                                    >
+                                                                        <Play className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                                                        {testingId ===
+                                                                        automation.id
+                                                                            ? 'Running...'
+                                                                            : 'Run Now / Test'}
+                                                                    </button>
+                                                                )}
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setOpenMenuId(
+                                                                            null,
+                                                                        );
+                                                                        setHistoryDrawerAutomation(
+                                                                            automation,
+                                                                        );
+                                                                    }}
+                                                                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                                >
+                                                                    <History className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                                                    View Logs
+                                                                </button>
+                                                                {canMutate && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setOpenMenuId(
+                                                                                null,
+                                                                            );
+                                                                            handleDuplicate(
+                                                                                automation,
+                                                                            );
+                                                                        }}
+                                                                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                                    >
+                                                                        <Copy className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                                                                        Duplicate
+                                                                    </button>
+                                                                )}
+                                                                {canMutate && (
+                                                                    <>
+                                                                        <div className="my-1 border-t border-[var(--crm-border)]" />
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                setOpenMenuId(
+                                                                                    null,
+                                                                                );
+                                                                                handleDelete(
+                                                                                    automation,
+                                                                                );
+                                                                            }}
+                                                                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+                                                                        >
+                                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                                            Delete
+                                                                        </button>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
+
+                                            {/* Progressive Disclosure: Expanded Details */}
+                                            {isExpanded && (
+                                                <div className="mt-3.5 ml-5.5 space-y-2.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/45 p-3.5">
+                                                    {automation.description && (
+                                                        <p className="text-[13px] text-[var(--crm-text-muted)]">
+                                                            {automation.description}
+                                                        </p>
+                                                    )}
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <Badge
+                                                            variant={trigger.badge}
+                                                            size="md"
+                                                        >
+                                                            <Zap className="h-3 w-3" />
+                                                            When: {trigger.label}
+                                                        </Badge>
+
+                                                        {conditionPills.map((pill) => (
+                                                            <Badge
+                                                                key={pill}
+                                                                variant="neutral"
+                                                                size="md"
+                                                            >
+                                                                If: {pill}
+                                                            </Badge>
+                                                        ))}
+
+                                                        <ArrowRight className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+
+                                                        {actionList.map(
+                                                            (action, idx) => {
+                                                                const meta =
+                                                                    getActionMeta(
+                                                                        action.type,
+                                                                    );
+                                                                const Icon = meta.icon;
+                                                                return (
+                                                                    <Badge
+                                                                        key={`${action.type}-${idx}`}
+                                                                        variant={
+                                                                            meta.variant
+                                                                        }
+                                                                        size="md"
+                                                                    >
+                                                                        <Icon className="h-3 w-3" />
+                                                                        {meta.label}
+                                                                    </Badge>
+                                                                );
+                                                            },
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     );
                                 })}
                             </div>
                         )}
+                    </div>
+                ) : activeTab === 'recipes' ? (
+                    /* Dedicated Recipes Tab */
+                    <div className="space-y-4">
+                        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--crm-text)]">
+                                    <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                                    1-Click SaaS Recipe Templates
+                                </h2>
+                                <p className="text-xs text-[var(--crm-text-muted)]">
+                                    Install battle-tested CRM workflows in one click or customize them before activating.
+                                </p>
+                            </div>
+                        </div>
 
-                        {/* 1-Click SaaS Recipe Templates */}
-                        <div className="space-y-3 pt-2">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--crm-text)]">
-                                        <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                                        1-Click SaaS Recipe Templates
-                                    </h2>
-                                    <p className="text-xs text-[var(--crm-text-muted)]">
-                                        Install battle-tested CRM workflows in
-                                        one click or customize them first.
-                                    </p>
+                        {installedRecipeName && (
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-900 dark:text-emerald-200">
+                                <div className="flex items-center gap-2">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                    <span>
+                                        Workflow <strong>"{installedRecipeName}"</strong> has been created. Go to{' '}
+                                        <strong>Workflow Automation</strong> to view or edit it.
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setInstalledRecipeName(null);
+                                            setActiveTab('workflows');
+                                        }}
+                                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                                    >
+                                        Go to Workflow Automation
+                                        <ArrowRight className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setInstalledRecipeName(null)}
+                                        aria-label="Dismiss"
+                                        className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </button>
                                 </div>
                             </div>
+                        )}
 
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                                {recipes.map((recipe) => {
-                                    const trigger = getTriggerMeta(
-                                        recipe.trigger_event,
-                                    );
-                                    return (
-                                        <div
-                                            key={recipe.id}
-                                            className="polaris-card flex flex-col justify-between p-4 transition hover:border-[var(--crm-border-strong)]"
-                                        >
-                                            <div className="space-y-2.5">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <Badge variant="indigo">
-                                                        {recipe.category}
-                                                    </Badge>
-                                                    <Badge
-                                                        variant={trigger.badge}
-                                                    >
-                                                        {trigger.label}
-                                                    </Badge>
-                                                </div>
-                                                <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
-                                                    {recipe.name}
-                                                </h3>
-                                                <p className="text-[13px] leading-relaxed text-[var(--crm-text-muted)]">
-                                                    {recipe.description}
-                                                </p>
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            {recipes.map((recipe) => {
+                                const trigger = getTriggerMeta(
+                                    recipe.trigger_event,
+                                );
+                                return (
+                                    <div
+                                        key={recipe.id}
+                                        className="polaris-card flex flex-col justify-between p-4 transition hover:border-[var(--crm-border-strong)]"
+                                    >
+                                        <div className="space-y-2.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Badge variant="indigo">
+                                                    {recipe.category}
+                                                </Badge>
+                                                <Badge variant={trigger.badge}>
+                                                    {trigger.label}
+                                                </Badge>
                                             </div>
-
-                                            <div className="mt-4 flex items-center gap-2 border-t border-[var(--crm-border)] pt-3">
-                                                {canMutate ? (
-                                                    <>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                installRecipeDirectly(
-                                                                    recipe,
-                                                                )
-                                                            }
-                                                            disabled={
-                                                                installingRecipeId ===
-                                                                recipe.id
-                                                            }
-                                                            className="flex-1 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
-                                                        >
-                                                            {installingRecipeId ===
-                                                            recipe.id
-                                                                ? 'Installing...'
-                                                                : 'Use Recipe'}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                openFromRecipe(
-                                                                    recipe,
-                                                                )
-                                                            }
-                                                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                                                        >
-                                                            Customize
-                                                        </button>
-                                                    </>
-                                                ) : (
-                                                    <span className="text-xs text-[var(--crm-text-muted)]">
-                                                        Member role required to
-                                                        install
-                                                    </span>
-                                                )}
-                                            </div>
+                                            <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                                {recipe.name}
+                                            </h3>
+                                            <p className="text-[13px] leading-relaxed text-[var(--crm-text-muted)]">
+                                                {recipe.description}
+                                            </p>
                                         </div>
-                                    );
-                                })}
-                            </div>
+
+                                        <div className="mt-4 flex items-center gap-2 border-t border-[var(--crm-border)] pt-3">
+                                            {canMutate ? (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            installRecipeDirectly(
+                                                                recipe,
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            installingRecipeId ===
+                                                            recipe.id
+                                                        }
+                                                        className="flex-1 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
+                                                    >
+                                                        {installingRecipeId ===
+                                                        recipe.id
+                                                            ? 'Installing...'
+                                                            : 'Use Recipe'}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            openFromRecipe(recipe)
+                                                        }
+                                                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                                                    >
+                                                        Customize
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <span className="text-xs text-[var(--crm-text-muted)]">
+                                                    Member role required to install
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
                 ) : (
@@ -1045,7 +1328,7 @@ export default function AutomationsIndex({
                                 <History className="mx-auto h-9 w-9 text-[var(--crm-text-muted)]" />
                                 <p className="mt-2 text-sm text-[var(--crm-text-muted)]">
                                     No automation runs recorded yet. Trigger a
-                                    CRM event or click Test Run on any rule.
+                                    CRM event or run a test from any workflow menu.
                                 </p>
                             </div>
                         ) : (
@@ -1353,6 +1636,31 @@ export default function AutomationsIndex({
                                     <option value="urgent">Urgent</option>
                                 </select>
                             </div>
+
+                            {triggerEvent === 'lead_form.submitted' && (
+                                <div className="sm:col-span-2">
+                                    <label className="mb-1 block text-xs text-[var(--crm-text-muted)]">
+                                        Lead Capture Form
+                                    </label>
+                                    <select
+                                        value={conditions.form_id ?? ''}
+                                        onChange={(e) =>
+                                            setConditions((c) => ({
+                                                ...c,
+                                                form_id: e.target.value,
+                                            }))
+                                        }
+                                        className={inputCls}
+                                    >
+                                        <option value="">Any lead capture form</option>
+                                        {leadForms.map((lf) => (
+                                            <option key={lf.id} value={lf.id}>
+                                                {lf.name} (/f/{lf.slug})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -1725,6 +2033,75 @@ export default function AutomationsIndex({
                                                         Churned
                                                     </option>
                                                 </select>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {action.type === 'send_email' && (
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div>
+                                                <label className="mb-1 block text-xs text-[var(--crm-text-muted)]">
+                                                    Recipient Email
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={action.to ?? '{{email}}'}
+                                                    onChange={(e) =>
+                                                        updateActionAt(index, {
+                                                            to: e.target.value,
+                                                        })
+                                                    }
+                                                    placeholder="{{email}}"
+                                                    className={inputCls}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="mb-1 block text-xs text-[var(--crm-text-muted)]">
+                                                    Email Subject
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={action.subject ?? ''}
+                                                    onChange={(e) =>
+                                                        updateActionAt(index, {
+                                                            subject: e.target.value,
+                                                        })
+                                                    }
+                                                    placeholder="Your Demo Link — {{form_name}}"
+                                                    className={inputCls}
+                                                />
+                                            </div>
+                                            <div className="sm:col-span-2">
+                                                <label className="mb-1 block text-xs text-[var(--crm-text-muted)]">
+                                                    Demo URL
+                                                </label>
+                                                <input
+                                                    type="url"
+                                                    value={action.demo_url ?? ''}
+                                                    onChange={(e) =>
+                                                        updateActionAt(index, {
+                                                            demo_url: e.target.value,
+                                                        })
+                                                    }
+                                                    placeholder="https://cal.com/your-team/demo"
+                                                    className={inputCls}
+                                                />
+                                            </div>
+                                            <div className="sm:col-span-2">
+                                                <label className="mb-1 block text-xs text-[var(--crm-text-muted)]">
+                                                    Email Body (supports {'{{name}}'}, {'{{email}}'}, {'{{demo_url}}'}, {'{{form_name}}'})
+                                                </label>
+                                                <textarea
+                                                    rows={3}
+                                                    value={action.body ?? ''}
+                                                    onChange={(e) =>
+                                                        updateActionAt(index, {
+                                                            body: e.target.value,
+                                                        })
+                                                    }
+                                                    placeholder="Hi {{name}}, here is your demo link: {{demo_url}}"
+                                                    className={inputCls}
+                                                />
                                             </div>
                                         </div>
                                     )}

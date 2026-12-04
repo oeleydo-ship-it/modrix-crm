@@ -18,6 +18,8 @@ export interface PaymentProviderCatalogItem {
     label: string;
     description: string;
     supports_live_checkout: boolean;
+    supports_all_currencies?: boolean;
+    supported_currencies?: string[];
     public_fields: ProviderFieldSpec[];
     secret_field: ProviderFieldSpec | null;
     webhook_secret_field: ProviderFieldSpec | null;

@@ -21,6 +21,9 @@ Route::middleware(['auth', 'org', 'org.role:admin'])->group(function () {
     Route::post('/settings/domains/{workspaceDomain}/verify', [WorkspaceDomainController::class, 'verifyCustomDomain'])
         ->whereNumber('workspaceDomain')
         ->name('settings.domains.custom.verify');
+    Route::post('/settings/domains/{workspaceDomain}/primary', [WorkspaceDomainController::class, 'setPrimaryDomain'])
+        ->whereNumber('workspaceDomain')
+        ->name('settings.domains.custom.primary');
     Route::delete('/settings/domains/{workspaceDomain}', [WorkspaceDomainController::class, 'destroyCustomDomain'])
         ->whereNumber('workspaceDomain')
         ->name('settings.domains.custom.destroy');

@@ -3,21 +3,30 @@ import { Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import {
     ArrowLeft,
+    Check,
     CheckCircle2,
     CheckSquare,
     Clock,
+    Copy,
     LifeBuoy,
     Lock,
     MessageSquare,
     Save,
     Send,
     Sparkles,
+    Star,
     Trash2,
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, PriorityBadge, type BadgeVariant } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
+import CustomFieldsCard from '@/Components/CustomFieldsCard';
 import { TICKET_CATEGORY_META, TICKET_STATUS_META } from '@/Pages/Tickets/Index';
+import {
+    TicketAiIntelligenceCard,
+    TicketEnterpriseBottomPanels,
+    TicketSmartHeader,
+} from '@/Components/Tickets/TicketEnterprisePanels';
 import type {
     AiQuota,
     Company,
@@ -35,6 +44,7 @@ interface TicketShowProps {
     contacts: Array<Pick<Contact, 'id' | 'company_id' | 'name' | 'email'>>;
     projects: Array<Pick<Project, 'id' | 'company_id' | 'name' | 'status'>>;
     members: User[];
+    csatSurveyUrl?: string | null;
 }
 
 const STATUS_OPTIONS: TicketStatus[] = [
@@ -112,7 +122,9 @@ export default function TicketShow({
     contacts = [],
     projects = [],
     members = [],
+    csatSurveyUrl = null,
 }: TicketShowProps) {
+    const [copiedCsat, setCopiedCsat] = useState(false);
     const { currentRole, moduleSetup } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
     const predefinedReplies = moduleSetup?.support?.predefined_replies ?? [];
@@ -362,6 +374,26 @@ export default function TicketShow({
                         </Badge>
                     )}
 
+                    {csatSurveyUrl && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                navigator.clipboard?.writeText(csatSurveyUrl);
+                                setCopiedCsat(true);
+                                setTimeout(() => setCopiedCsat(false), 1800);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                            title="Copy public CSAT survey link for customer"
+                        >
+                            {copiedCsat ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            ) : (
+                                <Star className="h-3.5 w-3.5 text-amber-500" />
+                            )}
+                            {copiedCsat ? 'Copied CSAT Link' : 'CSAT Survey Link'}
+                        </button>
+                    )}
+
                     {canMutate && (
                         <button
                             type="button"
@@ -386,9 +418,18 @@ export default function TicketShow({
                 </div>
             }
         >
+            <div className="mb-6">
+                <TicketSmartHeader ticket={ticket} />
+            </div>
+
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {/* Main Thread & Composer */}
                 <div className="space-y-5 lg:col-span-2">
+                    <TicketAiIntelligenceCard
+                        ticket={ticket}
+                        onInsertReply={(text) => setReplyBody(text)}
+                    />
+
                     {/* Ticket Summary Card */}
                     <div className="polaris-card p-5">
                         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--crm-border)] pb-3.5">
@@ -867,7 +908,19 @@ export default function TicketShow({
                             </div>
                         </div>
                     </form>
+
+                    <div className="mt-4">
+                        <CustomFieldsCard
+                            entityType="ticket"
+                            entityId={ticket.id}
+                            canEdit={canMutate}
+                        />
+                    </div>
                 </aside>
+            </div>
+
+            <div className="mt-6">
+                <TicketEnterpriseBottomPanels ticket={ticket} members={members} />
             </div>
 
             {/* Enter Resolution Modal (required before resolving) */}

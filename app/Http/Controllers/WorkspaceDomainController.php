@@ -199,6 +199,11 @@ class WorkspaceDomainController extends Controller
         CloudflareService $cloudflare,
         AuditService $audit,
     ): RedirectResponse {
+        $org = TenantContext::organization();
+
+        if (! $org->hasPlanFeature('custom_domains')) {
+            return redirect()->back()->with('error', 'Custom domains are not enabled on your current plan. Upgrade your workspace plan in Settings.');
+        }
         $rawDomain = strtolower(trim((string) $request->input('domain', '')));
         $rawDomain = preg_replace('#^https?://#', '', $rawDomain) ?? $rawDomain;
         $rawDomain = rtrim(explode('/', $rawDomain)[0], '.');
@@ -302,6 +307,31 @@ class WorkspaceDomainController extends Controller
         }
 
         return redirect()->back()->with('error', $result['message']);
+    }
+
+    public function setPrimaryDomain(
+        WorkspaceDomain $workspaceDomain,
+        AuditService $audit,
+    ): RedirectResponse {
+        $org = TenantContext::organization();
+
+        if ((int) $workspaceDomain->org_id !== (int) $org->id || ! $workspaceDomain->isCustomDomain()) {
+            abort(404);
+        }
+
+        if (! $workspaceDomain->isActive()) {
+            return redirect()->back()->with('error', 'Only verified active custom domains can be set as primary.');
+        }
+
+        $org->domains()->customDomains()->update(['is_primary' => false]);
+        $workspaceDomain->update(['is_primary' => true]);
+        $org->update(['custom_domain' => $workspaceDomain->domain]);
+
+        $audit->record('domain.custom_primary_set', 'workspace_domain', $workspaceDomain->id, [
+            'domain' => $workspaceDomain->domain,
+        ]);
+
+        return redirect()->back()->with('success', "{$workspaceDomain->domain} is now your primary custom domain.");
     }
 
     public function destroyCustomDomain(

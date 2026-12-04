@@ -14,6 +14,8 @@ class PlatformSetting extends Model
 
     public const GROUP_SMTP = 'smtp';
 
+    public const GROUP_SMS = 'sms';
+
     public const GROUP_PAYMENT = 'payment';
 
     public const GROUP_CLOUDFLARE = 'cloudflare';
@@ -26,6 +28,12 @@ class PlatformSetting extends Model
 
     public const GROUP_ADS = 'ads';
 
+    public const GROUP_WHATSAPP = 'whatsapp';
+
+    public const GROUP_BROADCAST = 'broadcast';
+
+    public const GROUP_MODULES = 'modules';
+
     public const AI_PROVIDERS = [
         'claude',
         'openai',
@@ -36,6 +44,8 @@ class PlatformSetting extends Model
 
     public const ENCRYPTED_KEYS = [
         'smtp.password',
+        'sms.auth_token',
+        'sms.custom_api_key',
         'payment.stripe_secret_key',
         'payment.stripe_webhook_secret',
         'payment.paypal_client_secret',
@@ -48,17 +58,23 @@ class PlatformSetting extends Model
         'ai.gemini_api_key',
         'oauth.google_client_secret',
         'oauth.outlook_client_secret',
+        'oauth.zoom_client_secret',
         'ads.meta_app_secret',
         'ads.meta_system_user_token',
         'ads.meta_webhook_verify_token',
         'ads.google_developer_token',
         'ads.google_client_secret',
         'ads.google_refresh_token',
+        'whatsapp.app_secret',
+        'whatsapp.system_access_token',
+        'whatsapp.webhook_verify_token',
+        'broadcast.app_secret',
     ];
 
     public const BOOLEAN_KEYS = [
         'general.allow_registration',
         'general.maintenance_mode',
+        'landing.enabled',
         'payment.stripe_enabled',
         'payment.paypal_enabled',
         'payment.razorpay_enabled',
@@ -78,10 +94,14 @@ class PlatformSetting extends Model
         'oauth.outlook_enabled',
         'oauth.outlook_login_enabled',
         'oauth.outlook_sync_enabled',
+        'oauth.zoom_enabled',
         'ads.enabled',
         'ads.allow_workspace_custom_credentials',
         'ads.meta_enabled',
         'ads.google_enabled',
+        'whatsapp.enabled',
+        'broadcast.enabled',
+        'broadcast.force_tls',
     ];
 
     public const JSON_KEYS = [
@@ -117,6 +137,7 @@ class PlatformSetting extends Model
                 'support_email' => 'support@modrixcrm.io',
                 'default_plan' => 'free',
                 'allow_registration' => true,
+                'require_email_verification' => true,
                 'maintenance_mode' => false,
                 'maintenance_message' => 'We are performing scheduled maintenance. Please check back shortly.',
                 'default_currency' => 'USD',
@@ -136,6 +157,15 @@ class PlatformSetting extends Model
                 'password' => '',
                 'from_address' => 'noreply@modrixcrm.io',
                 'from_name' => 'ModrixCRM',
+            ],
+            self::GROUP_SMS => [
+                'enabled' => false,
+                'driver' => 'log',
+                'from_number' => '',
+                'account_sid' => '',
+                'auth_token' => '',
+                'custom_endpoint' => '',
+                'custom_api_key' => '',
             ],
             self::GROUP_PAYMENT => [
                 'default_gateway' => 'stripe',
@@ -164,9 +194,40 @@ class PlatformSetting extends Model
                     'price_yearly' => 0,
                     'seats_limit' => 5,
                     'ai_credits_limit' => 500,
+                    'contacts_limit' => 500,
+                    'companies_limit' => 250,
+                    'deals_limit' => 250,
+                    'quotes_limit' => 100,
+                    'projects_limit' => 25,
+                    'tasks_limit' => 500,
+                    'properties_limit' => 25,
                     'badge' => '',
                     'highlighted' => false,
                     'is_active' => true,
+                    'gates' => [
+                        'contacts' => true,
+                        'companies' => true,
+                        'deals' => true,
+                        'quotes' => true,
+                        'projects' => true,
+                        'tasks' => true,
+                        'properties' => true,
+                        'invoices' => true,
+                        'contracts' => false,
+                        'subscriptions' => false,
+                        'automations' => false,
+                        'landing_pages' => true,
+                        'page_builder' => true,
+                        'client_portal' => true,
+                        'custom_fields' => false,
+                        'custom_domains' => false,
+                        'api_keys' => false,
+                        'webhooks' => false,
+                        'payment_gateways' => false,
+                        'whatsapp' => false,
+                        'sms_marketing' => false,
+                        'ads_management' => false,
+                    ],
                     'features' => [
                         'Contacts, leads, companies & deal pipeline',
                         'Client portal for quotes & invoices',
@@ -180,9 +241,40 @@ class PlatformSetting extends Model
                     'price_yearly' => 490,
                     'seats_limit' => 25,
                     'ai_credits_limit' => 5000,
+                    'contacts_limit' => 10000,
+                    'companies_limit' => 5000,
+                    'deals_limit' => 5000,
+                    'quotes_limit' => 2500,
+                    'projects_limit' => 500,
+                    'tasks_limit' => 10000,
+                    'properties_limit' => 500,
                     'badge' => 'Most Popular',
                     'highlighted' => true,
                     'is_active' => true,
+                    'gates' => [
+                        'contacts' => true,
+                        'companies' => true,
+                        'deals' => true,
+                        'quotes' => true,
+                        'projects' => true,
+                        'tasks' => true,
+                        'properties' => true,
+                        'invoices' => true,
+                        'contracts' => true,
+                        'subscriptions' => true,
+                        'automations' => true,
+                        'landing_pages' => true,
+                        'page_builder' => true,
+                        'client_portal' => true,
+                        'custom_fields' => true,
+                        'custom_domains' => true,
+                        'api_keys' => true,
+                        'webhooks' => true,
+                        'payment_gateways' => true,
+                        'whatsapp' => true,
+                        'sms_marketing' => true,
+                        'ads_management' => true,
+                    ],
                     'features' => [
                         'Everything in Free plus AI insights & summaries',
                         'Email sequences & workflow automations',
@@ -196,9 +288,40 @@ class PlatformSetting extends Model
                     'price_yearly' => 1990,
                     'seats_limit' => 100,
                     'ai_credits_limit' => 25000,
+                    'contacts_limit' => 0,
+                    'companies_limit' => 0,
+                    'deals_limit' => 0,
+                    'quotes_limit' => 0,
+                    'projects_limit' => 0,
+                    'tasks_limit' => 0,
+                    'properties_limit' => 0,
                     'badge' => 'Best Value',
                     'highlighted' => false,
                     'is_active' => true,
+                    'gates' => [
+                        'contacts' => true,
+                        'companies' => true,
+                        'deals' => true,
+                        'quotes' => true,
+                        'projects' => true,
+                        'tasks' => true,
+                        'properties' => true,
+                        'invoices' => true,
+                        'contracts' => true,
+                        'subscriptions' => true,
+                        'automations' => true,
+                        'landing_pages' => true,
+                        'page_builder' => true,
+                        'client_portal' => true,
+                        'custom_fields' => true,
+                        'custom_domains' => true,
+                        'api_keys' => true,
+                        'webhooks' => true,
+                        'payment_gateways' => true,
+                        'whatsapp' => true,
+                        'sms_marketing' => true,
+                        'ads_management' => true,
+                    ],
                     'features' => [
                         'Everything in Pro plus custom domains & SSL',
                         'Priority AI quota, audit logs & RBAC governance',
@@ -433,6 +556,10 @@ class PlatformSetting extends Model
         $outlookLoginEnabled = (bool) ($oauth['outlook_login_enabled'] ?? false);
         $outlookSyncEnabled = (bool) ($oauth['outlook_sync_enabled'] ?? true);
 
+        $zoomEnabled = (bool) ($oauth['zoom_enabled'] ?? false);
+        $zoomClientId = trim((string) ($oauth['zoom_client_id'] ?? ''));
+        $zoomClientSecret = trim((string) ($oauth['zoom_client_secret'] ?? ''));
+
         $result = [
             'google_enabled' => $googleEnabled,
             'google_client_id' => $googleClientId,
@@ -449,11 +576,17 @@ class PlatformSetting extends Model
             'outlook_login_enabled' => $outlookLoginEnabled,
             'outlook_sync_enabled' => $outlookSyncEnabled,
             'outlook_configured' => $outlookEnabled && $outlookClientId !== '' && $outlookClientSecret !== '',
+            'zoom_enabled' => $zoomEnabled,
+            'zoom_client_id' => $zoomClientId,
+            'zoom_has_secret' => $zoomClientSecret !== '',
+            'zoom_client_secret_preview' => self::maskSecret($zoomClientSecret) ?? '',
+            'zoom_configured' => $zoomEnabled && $zoomClientId !== '' && $zoomClientSecret !== '',
         ];
 
         if (! $masked) {
             $result['google_client_secret'] = $googleClientSecret;
             $result['outlook_client_secret'] = $outlookClientSecret;
+            $result['zoom_client_secret'] = $zoomClientSecret;
         }
 
         return $result;
@@ -744,6 +877,11 @@ class PlatformSetting extends Model
         return '••••••••'.substr($value, -4);
     }
 
+    public static function requireEmailVerification(): bool
+    {
+        return (bool) self::getValue('general.require_email_verification', true);
+    }
+
     public static function applyRuntimeConfig(): void
     {
         try {
@@ -800,6 +938,40 @@ class PlatformSetting extends Model
             if (! empty($ai['openai_api_key']) && empty(config('services.openai.key'))) {
                 config(['services.openai.key' => (string) $ai['openai_api_key']]);
             }
+
+            $broadcast = self::getGroup(self::GROUP_BROADCAST);
+            if (! empty($broadcast['enabled']) && ! empty($broadcast['app_key'])) {
+                $driver = in_array($broadcast['driver'] ?? '', ['pusher', 'reverb'], true)
+                    ? (string) $broadcast['driver']
+                    : 'reverb';
+                $scheme = ! empty($broadcast['force_tls']) ? 'https' : 'http';
+                $host = (string) ($broadcast['host'] ?? ($driver === 'reverb' ? '127.0.0.1' : ''));
+                $port = (int) ($broadcast['port'] ?? ($driver === 'reverb' ? 8080 : 443));
+
+                config(['broadcasting.default' => $driver]);
+                if ($driver === 'pusher') {
+                    config([
+                        'broadcasting.connections.pusher.key' => (string) $broadcast['app_key'],
+                        'broadcasting.connections.pusher.secret' => (string) ($broadcast['app_secret'] ?? ''),
+                        'broadcasting.connections.pusher.app_id' => (string) ($broadcast['app_id'] ?? ''),
+                        'broadcasting.connections.pusher.options.cluster' => (string) ($broadcast['cluster'] ?? 'mt1'),
+                        'broadcasting.connections.pusher.options.useTLS' => (bool) ($broadcast['force_tls'] ?? true),
+                    ]);
+                } else {
+                    config([
+                        'broadcasting.connections.reverb.key' => (string) $broadcast['app_key'],
+                        'broadcasting.connections.reverb.secret' => (string) ($broadcast['app_secret'] ?? ''),
+                        'broadcasting.connections.reverb.app_id' => (string) ($broadcast['app_id'] ?? ''),
+                        'broadcasting.connections.reverb.options.host' => $host,
+                        'broadcasting.connections.reverb.options.port' => $port,
+                        'broadcasting.connections.reverb.options.scheme' => $scheme,
+                        'broadcasting.connections.reverb.options.useTLS' => $scheme === 'https',
+                        'reverb.apps.apps.0.key' => (string) $broadcast['app_key'],
+                        'reverb.apps.apps.0.secret' => (string) ($broadcast['app_secret'] ?? ''),
+                        'reverb.apps.apps.0.app_id' => (string) ($broadcast['app_id'] ?? ''),
+                    ]);
+                }
+            }
             if (! empty($ai['gemini_api_key']) && empty(config('services.gemini.key'))) {
                 config(['services.gemini.key' => (string) $ai['gemini_api_key']]);
             }
@@ -846,6 +1018,15 @@ class PlatformSetting extends Model
                 is_array($rawFeatures) ? $rawFeatures : []
             ), static fn (string $line): bool => $line !== ''));
 
+            $defaultGates = is_array($default['gates'] ?? null) ? $default['gates'] : [];
+            $rawGates = is_array($raw['gates'] ?? null) ? $raw['gates'] : [];
+            $gates = [];
+            foreach ($defaultGates as $gateKey => $gateDefault) {
+                $gates[$gateKey] = array_key_exists($gateKey, $rawGates)
+                    ? filter_var($rawGates[$gateKey], FILTER_VALIDATE_BOOLEAN)
+                    : (bool) $gateDefault;
+            }
+
             $plans[$tier] = [
                 'key' => $tier,
                 'id' => $tier,
@@ -855,6 +1036,13 @@ class PlatformSetting extends Model
                 'price_yearly' => (float) ($raw['price_yearly'] ?? $default['price_yearly']),
                 'seats_limit' => max(1, (int) ($raw['seats_limit'] ?? $default['seats_limit'])),
                 'ai_credits_limit' => max(0, (int) ($raw['ai_credits_limit'] ?? $default['ai_credits_limit'])),
+                'contacts_limit' => max(0, (int) ($raw['contacts_limit'] ?? $default['contacts_limit'] ?? 0)),
+                'companies_limit' => max(0, (int) ($raw['companies_limit'] ?? $default['companies_limit'] ?? 0)),
+                'deals_limit' => max(0, (int) ($raw['deals_limit'] ?? $default['deals_limit'] ?? 0)),
+                'quotes_limit' => max(0, (int) ($raw['quotes_limit'] ?? $default['quotes_limit'] ?? 0)),
+                'projects_limit' => max(0, (int) ($raw['projects_limit'] ?? $default['projects_limit'] ?? 0)),
+                'tasks_limit' => max(0, (int) ($raw['tasks_limit'] ?? $default['tasks_limit'] ?? 0)),
+                'properties_limit' => max(0, (int) ($raw['properties_limit'] ?? $default['properties_limit'] ?? 0)),
                 'badge' => trim((string) ($raw['badge'] ?? $default['badge'] ?? '')),
                 'highlighted' => array_key_exists('highlighted', $raw)
                     ? filter_var($raw['highlighted'], FILTER_VALIDATE_BOOLEAN)
@@ -862,6 +1050,7 @@ class PlatformSetting extends Model
                 'is_active' => array_key_exists('is_active', $raw)
                     ? filter_var($raw['is_active'], FILTER_VALIDATE_BOOLEAN)
                     : (bool) ($default['is_active'] ?? true),
+                'gates' => $gates,
                 'features' => $features,
             ];
         }
@@ -898,6 +1087,15 @@ class PlatformSetting extends Model
                 }
             }
 
+            $baseGates = is_array($base['gates'] ?? null) ? $base['gates'] : [];
+            $incomingGates = is_array($incoming['gates'] ?? null) ? $incoming['gates'] : [];
+            $gates = [];
+            foreach ($baseGates as $gateKey => $gateDefault) {
+                $gates[$gateKey] = array_key_exists($gateKey, $incomingGates)
+                    ? filter_var($incomingGates[$gateKey], FILTER_VALIDATE_BOOLEAN)
+                    : (bool) $gateDefault;
+            }
+
             $updated[$tier] = [
                 'name' => array_key_exists('name', $incoming)
                     ? (trim((string) $incoming['name']) ?: $base['name'])
@@ -909,6 +1107,13 @@ class PlatformSetting extends Model
                 'price_yearly' => (float) ($incoming['price_yearly'] ?? $base['price_yearly']),
                 'seats_limit' => max(1, (int) ($incoming['seats_limit'] ?? $base['seats_limit'])),
                 'ai_credits_limit' => max(0, (int) ($incoming['ai_credits_limit'] ?? $base['ai_credits_limit'])),
+                'contacts_limit' => max(0, (int) ($incoming['contacts_limit'] ?? $base['contacts_limit'] ?? 0)),
+                'companies_limit' => max(0, (int) ($incoming['companies_limit'] ?? $base['companies_limit'] ?? 0)),
+                'deals_limit' => max(0, (int) ($incoming['deals_limit'] ?? $base['deals_limit'] ?? 0)),
+                'quotes_limit' => max(0, (int) ($incoming['quotes_limit'] ?? $base['quotes_limit'] ?? 0)),
+                'projects_limit' => max(0, (int) ($incoming['projects_limit'] ?? $base['projects_limit'] ?? 0)),
+                'tasks_limit' => max(0, (int) ($incoming['tasks_limit'] ?? $base['tasks_limit'] ?? 0)),
+                'properties_limit' => max(0, (int) ($incoming['properties_limit'] ?? $base['properties_limit'] ?? 0)),
                 'badge' => array_key_exists('badge', $incoming)
                     ? trim((string) $incoming['badge'])
                     : $base['badge'],
@@ -918,6 +1123,7 @@ class PlatformSetting extends Model
                 'is_active' => array_key_exists('is_active', $incoming)
                     ? filter_var($incoming['is_active'], FILTER_VALIDATE_BOOLEAN)
                     : $base['is_active'],
+                'gates' => $gates,
                 'features' => $features,
             ];
         }
@@ -943,6 +1149,169 @@ class PlatformSetting extends Model
             'plan' => $tier,
             'seats_limit' => (int) $selected['seats_limit'],
             'ai_credits_limit' => (int) $selected['ai_credits_limit'],
+        ];
+    }
+
+    /**
+     * Platform-wide hidden modules/features toggled by SuperAdmin for maintenance or staged rollout.
+     *
+     * @return list<string>
+     */
+    public static function hiddenModules(): array
+    {
+        $raw = self::getValue('modules.hidden', null);
+        if ($raw === null || $raw === '') {
+            return ['client_chat_whatsapp'];
+        }
+
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map(
+            static fn (mixed $v): string => trim((string) $v),
+            $raw
+        ), static fn (string $v): bool => $v !== '')));
+    }
+
+    /**
+     * @param  array<int, mixed>  $hidden
+     * @return list<string>
+     */
+    public static function setHiddenModules(array $hidden): array
+    {
+        $normalized = array_values(array_unique(array_filter(array_map(
+            static fn (mixed $v): string => trim((string) $v),
+            $hidden
+        ), static fn (string $v): bool => $v !== '')));
+
+        self::setValue('modules.hidden', json_encode($normalized) ?: '[]', self::GROUP_MODULES);
+
+        return $normalized;
+    }
+
+    /**
+     * WhatsApp Cloud API platform configuration.
+     *
+     * @return array<string, mixed>
+     */
+    public static function whatsappConfig(bool $masked = true): array
+    {
+        $g = self::getGroup(self::GROUP_WHATSAPP);
+        $secret = (string) ($g['app_secret'] ?? '');
+        $token = (string) ($g['system_access_token'] ?? '');
+        $verify = (string) ($g['webhook_verify_token'] ?? 'modrix-wa-verify');
+
+        $base = [
+            'enabled' => (bool) ($g['enabled'] ?? false),
+            'api_version' => (string) ($g['api_version'] ?? 'v21.0'),
+            'graph_base_url' => (string) ($g['graph_base_url'] ?? 'https://graph.facebook.com'),
+            'app_id' => (string) ($g['app_id'] ?? ''),
+            'has_app_secret' => $secret !== '',
+            'app_secret_preview' => self::maskSecret($secret) ?? '',
+            'has_system_access_token' => $token !== '',
+            'system_access_token_preview' => self::maskSecret($token) ?? '',
+            'webhook_verify_token' => $masked ? (self::maskSecret($verify) ?? '') : $verify,
+            'has_webhook_verify_token' => $verify !== '',
+        ];
+
+        if (! $masked) {
+            $base['app_secret'] = $secret;
+            $base['system_access_token'] = $token;
+        }
+
+        return $base;
+    }
+
+    /**
+     * SMS Gateway platform configuration.
+     *
+     * @return array<string, mixed>
+     */
+    public static function smsConfig(bool $masked = true): array
+    {
+        $g = self::getGroup(self::GROUP_SMS);
+        $authToken = (string) ($g['auth_token'] ?? '');
+        $customApiKey = (string) ($g['custom_api_key'] ?? '');
+
+        return [
+            'enabled' => (bool) ($g['enabled'] ?? false),
+            'driver' => (string) ($g['driver'] ?? 'log'),
+            'from_number' => (string) ($g['from_number'] ?? ''),
+            'account_sid' => (string) ($g['account_sid'] ?? ''),
+            'auth_token' => $masked ? '' : $authToken,
+            'has_auth_token' => $authToken !== '',
+            'auth_token_preview' => self::maskSecret($authToken) ?? '',
+            'custom_endpoint' => (string) ($g['custom_endpoint'] ?? ''),
+            'custom_api_key' => $masked ? '' : $customApiKey,
+            'has_custom_api_key' => $customApiKey !== '',
+            'custom_api_key_preview' => self::maskSecret($customApiKey) ?? '',
+        ];
+    }
+
+    /**
+     * Real-time Broadcast / Laravel Echo configuration.
+     *
+     * @return array<string, mixed>
+     */
+    public static function broadcastConfig(bool $masked = true): array
+    {
+        $g = self::getGroup(self::GROUP_BROADCAST);
+        $envReverbKey = (string) config('broadcasting.connections.reverb.key', '');
+        $envReverbEnabled = config('broadcasting.default') === 'reverb' && $envReverbKey !== '';
+
+        $hasSavedEnabled = array_key_exists('enabled', $g);
+        $secret = (string) ($g['app_secret'] ?? config('broadcasting.connections.reverb.secret', ''));
+        $appKey = (string) ($g['app_key'] ?? $envReverbKey);
+        $appId = (string) ($g['app_id'] ?? config('broadcasting.connections.reverb.app_id', ''));
+        $host = (string) ($g['host'] ?? config('broadcasting.connections.reverb.options.host', '127.0.0.1'));
+        $port = (int) ($g['port'] ?? config('broadcasting.connections.reverb.options.port', 8080));
+        $forceTls = array_key_exists('force_tls', $g)
+            ? (bool) $g['force_tls']
+            : ((string) config('broadcasting.connections.reverb.options.scheme', 'http') === 'https');
+
+        $base = [
+            'enabled' => $hasSavedEnabled ? (bool) $g['enabled'] : $envReverbEnabled,
+            'driver' => (string) ($g['driver'] ?? (config('broadcasting.default') === 'pusher' ? 'pusher' : 'reverb')),
+            'app_id' => $appId,
+            'app_key' => $appKey,
+            'has_app_secret' => $secret !== '',
+            'app_secret_preview' => self::maskSecret($secret) ?? '',
+            'host' => $host,
+            'port' => $port,
+            'cluster' => (string) ($g['cluster'] ?? 'mt1'),
+            'force_tls' => $forceTls,
+        ];
+
+        if (! $masked) {
+            $base['app_secret'] = $secret;
+        }
+
+        return $base;
+    }
+
+    /**
+     * Public Echo client config safe to send to authenticated frontend users.
+     *
+     * @return array<string, mixed>
+     */
+    public static function echoClientConfig(): array
+    {
+        $cfg = self::broadcastConfig(true);
+
+        return [
+            'enabled' => (bool) $cfg['enabled'] && $cfg['app_key'] !== '',
+            'driver' => $cfg['driver'],
+            'key' => $cfg['app_key'],
+            'host' => $cfg['host'],
+            'port' => (int) $cfg['port'],
+            'cluster' => $cfg['cluster'],
+            'forceTLS' => (bool) $cfg['force_tls'],
         ];
     }
 

@@ -102,6 +102,8 @@ class WorkspacePaymentGateway extends Model
         );
         $webhookSecret = (string) ($creds['webhook_secret'] ?? '');
 
+        $fallbackCurrency = strtoupper((string) ($this->organization?->resolvedSettings()['default_currency'] ?? $this->organization?->currency ?? 'USD'));
+
         return [
             'id' => $this->id,
             'org_id' => $this->org_id,
@@ -111,7 +113,7 @@ class WorkspacePaymentGateway extends Model
             'mode' => $this->mode === 'live' ? 'live' : 'sandbox',
             'is_enabled' => (bool) $this->is_enabled,
             'is_default' => (bool) $this->is_default,
-            'supported_currencies' => $this->supported_currencies ?? ['USD'],
+            'supported_currencies' => ! empty($this->supported_currencies) ? $this->supported_currencies : [$fallbackCurrency],
             'public_fields' => $publicFields,
             'has_secret' => $secretValue !== '',
             'secret_preview' => PlatformSetting::maskSecret($secretValue) ?? '',
@@ -133,6 +135,7 @@ class WorkspacePaymentGateway extends Model
     public function toPublicCheckoutArray(): array
     {
         $creds = is_array($this->credentials) ? $this->credentials : [];
+        $fallbackCurrency = strtoupper((string) ($this->organization?->resolvedSettings()['default_currency'] ?? $this->organization?->currency ?? 'USD'));
 
         return [
             'id' => $this->id,
@@ -141,7 +144,7 @@ class WorkspacePaymentGateway extends Model
             'display_name' => $this->display_name,
             'mode' => $this->mode === 'live' ? 'live' : 'sandbox',
             'is_default' => (bool) $this->is_default,
-            'supported_currencies' => $this->supported_currencies ?? ['USD'],
+            'supported_currencies' => ! empty($this->supported_currencies) ? $this->supported_currencies : [$fallbackCurrency],
             'instructions' => $this->provider === 'manual' ? (string) ($creds['instructions'] ?? '') : null,
         ];
     }

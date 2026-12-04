@@ -1,0 +1,46 @@
+---
+# ==============================================================================
+# ModrixCRM - cPanel Git Version Control Deployment (.cpanel.yml)
+# ==============================================================================
+# How to use in cPanel:
+#   1. Open cPanel -> Git Version Control -> Create (clone your repository).
+#   2. Click Manage -> Pull or Deploy -> Deploy HEAD Commit.
+#
+# DocumentRoot recommendation:
+#   - Point your domain DocumentRoot to: $DEPLOYPATH/public
+#   - If your host forces DocumentRoot to `public_html`, set DEPLOYPATH below
+#     to `$HOME/public_html` and copy `deploy/cpanel/.htaccess` to
+#     `$HOME/public_html/.htaccess` (once).
+# ==============================================================================
+deployment:
+  tasks:
+    - export DEPLOYPATH=${DEPLOYPATH:-$HOME/public_html}
+    - mkdir -p "$DEPLOYPATH"
+    - |
+      /bin/rsync -a --delete \
+        --exclude='.git' \
+        --exclude='.github' \
+        --exclude='.env' \
+        --exclude='storage/' \
+        --exclude='bootstrap/cache/' \
+        --exclude='node_modules/' \
+        --exclude='public/storage' \
+        ./ "$DEPLOYPATH/"
+    - mkdir -p "$DEPLOYPATH/storage/app/public" "$DEPLOYPATH/storage/framework/cache/data" "$DEPLOYPATH/storage/framework/sessions" "$DEPLOYPATH/storage/framework/views" "$DEPLOYPATH/storage/logs" "$DEPLOYPATH/bootstrap/cache"
+    - chmod -R 775 "$DEPLOYPATH/storage" "$DEPLOYPATH/bootstrap/cache" 2>/dev/null || true
+    - |
+      PHP_BIN="php"
+      for candidate in /usr/local/bin/ea-php84 /usr/local/bin/ea-php83 /opt/cpanel/ea-php84/root/usr/bin/php /opt/cpanel/ea-php83/root/usr/bin/php; do
+        if [ -x "$candidate" ]; then
+          PHP_BIN="$candidate"
+          break
+        fi
+      done
+      cd "$DEPLOYPATH"
+      if command -v composer >/dev/null 2>&1; then
+        COMPOSER_ALLOW_SUPERUSER=1 composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+      fi
+      if [ -f ".env" ]; then
+        "$PHP_BIN" artisan modrix:deploy
+        "$PHP_BIN" artisan queue:restart || true
+      fi

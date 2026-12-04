@@ -1,0 +1,76 @@
+name: Zero-Downtime Git Deployment
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to deploy"
+        required: true
+        default: "main"
+      rollback:
+        description: "Roll back to the previous release instead of deploying"
+        required: false
+        type: boolean
+        default: false
+      skip_npm:
+        description: "Skip npm build on target server"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  deploy:
+    name: Zero-Downtime Release Deploy
+    runs-on: ubuntu-latest
+    # Auto-run on push only when repository variable AUTO_DEPLOY_ENABLED is set to 'true',
+    # or always allow manual trigger via workflow_dispatch.
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY_ENABLED == 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.DEPLOY_HOST }}" ] || [ -z "${{ secrets.DEPLOY_USER }}" ] || [ -z "${{ secrets.DEPLOY_SSH_KEY }}" ] || [ -z "${{ secrets.DEPLOY_PATH }}" ]; then
+            echo "Missing required secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PATH"
+            exit 1
+          fi
+
+      - name: Setup SSH key
+        shell: bash
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Upload zero-downtime-deploy.sh to server
+        shell: bash
+        run: |
+          scp -i ~/.ssh/deploy_key -P "${{ secrets.DEPLOY_PORT || '22' }}" \
+            -o StrictHostKeyChecking=accept-new \
+            deploy/zero-downtime-deploy.sh \
+            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/tmp/modrix-zero-downtime-deploy.sh"
+
+      - name: Execute atomic zero-downtime deployment
+        shell: bash
+        run: |
+          BRANCH_TO_DEPLOY="${{ github.event.inputs.branch || github.ref_name || 'main' }}"
+          REPO_HTTPS="https://github.com/${{ github.repository }}.git"
+          EXTRA_FLAGS=""
+
+          if [ "${{ github.event.inputs.rollback }}" = "true" ]; then
+            EXTRA_FLAGS="--rollback"
+          fi
+          if [ "${{ github.event.inputs.skip_npm }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --skip-npm"
+          fi
+
+          ssh -i ~/.ssh/deploy_key -p "${{ secrets.DEPLOY_PORT || '22' }}" \
+            -o StrictHostKeyChecking=accept-new \
+            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "PHP_BIN='${{ secrets.DEPLOY_PHP_BIN }}' PHP_FPM_SERVICE='${{ secrets.DEPLOY_PHP_FPM_SERVICE }}' bash /tmp/modrix-zero-downtime-deploy.sh --repo='${REPO_HTTPS}' --branch='${BRANCH_TO_DEPLOY}' --path='${{ secrets.DEPLOY_PATH }}' ${EXTRA_FLAGS} && rm -f /tmp/modrix-zero-downtime-deploy.sh"

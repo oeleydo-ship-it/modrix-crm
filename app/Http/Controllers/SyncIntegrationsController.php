@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\CalendarConnection;
 use App\Models\EmailConnection;
 use App\Models\Event;
+use App\Models\MeetingIntegration;
 use App\Models\PlatformSetting;
 use App\Models\SyncedEmail;
 use App\Services\AuditService;
 use App\Services\CalendarSyncService;
 use App\Services\EmailSyncService;
+use App\Services\OnlineMeetingService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,8 +25,158 @@ class SyncIntegrationsController extends Controller
     public function __construct(
         private readonly CalendarSyncService $calendarSync,
         private readonly EmailSyncService $emailSync,
+        private readonly OnlineMeetingService $onlineMeetings,
         private readonly AuditService $audit,
     ) {}
+
+    public function storeMeetingIntegration(Request $request): JsonResponse
+    {
+        $orgId = TenantContext::id();
+        abort_if(! $orgId, 403, 'No active organization.');
+
+        $validated = $request->validate([
+            'provider' => ['required', Rule::in(MeetingIntegration::PROVIDERS)],
+            'name' => ['required', 'string', 'max:120'],
+            'account_email' => ['nullable', 'email', 'max:190'],
+            'auth_mode' => ['nullable', Rule::in(MeetingIntegration::AUTH_MODES)],
+            'default_join_url' => ['nullable', 'url', 'max:500'],
+            'account_id' => ['nullable', 'string', 'max:255'],
+            'client_id' => ['nullable', 'string', 'max:500'],
+            'client_secret' => ['nullable', 'string', 'max:500'],
+            'tenant_id' => ['nullable', 'string', 'max:120'],
+            'access_token' => ['nullable', 'string', 'max:4000'],
+            'refresh_token' => ['nullable', 'string', 'max:4000'],
+            'default_duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
+            'waiting_room' => ['sometimes', 'boolean'],
+            'passcode_enabled' => ['sometimes', 'boolean'],
+            'auto_record' => ['sometimes', 'boolean'],
+            'is_default' => ['sometimes', 'boolean'],
+        ]);
+
+        if (! empty($validated['is_default'])) {
+            MeetingIntegration::query()->update(['is_default' => false]);
+        }
+
+        $creds = array_filter([
+            'account_id' => $validated['account_id'] ?? null,
+            'client_id' => $validated['client_id'] ?? null,
+            'client_secret' => $validated['client_secret'] ?? null,
+            'tenant_id' => $validated['tenant_id'] ?? 'common',
+            'access_token' => $validated['access_token'] ?? null,
+            'refresh_token' => $validated['refresh_token'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        $integration = MeetingIntegration::query()->updateOrCreate(
+            ['org_id' => $orgId, 'provider' => $validated['provider']],
+            [
+                'user_id' => $request->user()?->id,
+                'name' => $validated['name'],
+                'account_email' => $validated['account_email'] ?? null,
+                'auth_mode' => $validated['auth_mode'] ?? 'oauth',
+                'default_join_url' => $validated['default_join_url'] ?? null,
+                'credentials' => $creds ?: null,
+                'settings' => [
+                    'default_duration_minutes' => (int) ($validated['default_duration_minutes'] ?? 30),
+                    'waiting_room' => (bool) ($validated['waiting_room'] ?? true),
+                    'passcode_enabled' => (bool) ($validated['passcode_enabled'] ?? true),
+                    'auto_record' => (bool) ($validated['auto_record'] ?? false),
+                ],
+                'status' => ! empty($creds) ? 'connected' : 'ready',
+                'is_active' => true,
+                'is_default' => (bool) ($validated['is_default'] ?? false),
+            ]
+        );
+
+        return response()->json([
+            'integration' => $integration->fresh()->toSafeArray(),
+            'message' => "{$integration->name} saved.",
+        ], 201);
+    }
+
+    public function updateMeetingIntegration(Request $request, MeetingIntegration $integration): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'account_email' => ['nullable', 'email', 'max:190'],
+            'auth_mode' => ['nullable', Rule::in(MeetingIntegration::AUTH_MODES)],
+            'default_join_url' => ['nullable', 'url', 'max:500'],
+            'account_id' => ['nullable', 'string', 'max:255'],
+            'client_id' => ['nullable', 'string', 'max:500'],
+            'client_secret' => ['nullable', 'string', 'max:500'],
+            'tenant_id' => ['nullable', 'string', 'max:120'],
+            'access_token' => ['nullable', 'string', 'max:4000'],
+            'refresh_token' => ['nullable', 'string', 'max:4000'],
+            'default_duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
+            'waiting_room' => ['sometimes', 'boolean'],
+            'passcode_enabled' => ['sometimes', 'boolean'],
+            'auto_record' => ['sometimes', 'boolean'],
+            'is_default' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        if (! empty($validated['is_default'])) {
+            MeetingIntegration::query()->where('id', '!=', $integration->id)->update(['is_default' => false]);
+        }
+
+        $creds = $integration->credentials ?? [];
+        foreach (['account_id', 'client_id', 'client_secret', 'tenant_id', 'access_token', 'refresh_token'] as $k) {
+            if (array_key_exists($k, $validated) && filled($validated[$k])) {
+                $creds[$k] = $validated[$k];
+            }
+            unset($validated[$k]);
+        }
+
+        $settings = $integration->settings ?? [];
+        foreach (['default_duration_minutes', 'waiting_room', 'passcode_enabled', 'auto_record'] as $sk) {
+            if (array_key_exists($sk, $validated)) {
+                $settings[$sk] = $validated[$sk];
+                unset($validated[$sk]);
+            }
+        }
+
+        $integration->update([
+            ...$validated,
+            'credentials' => $creds ?: null,
+            'settings' => $settings,
+        ]);
+
+        return response()->json([
+            'integration' => $integration->fresh()->toSafeArray(),
+            'message' => "{$integration->name} updated.",
+        ]);
+    }
+
+    public function toggleMeetingIntegration(MeetingIntegration $integration): JsonResponse
+    {
+        $next = ! $integration->is_active;
+        $integration->update([
+            'is_active' => $next,
+            'status' => $next ? 'ready' : 'disabled',
+        ]);
+
+        return response()->json([
+            'integration' => $integration->fresh()->toSafeArray(),
+            'message' => $next ? "{$integration->name} enabled." : "{$integration->name} disabled.",
+        ]);
+    }
+
+    public function testMeetingIntegration(MeetingIntegration $integration): JsonResponse
+    {
+        $result = $this->onlineMeetings->testIntegration($integration);
+
+        return response()->json([
+            ...$result,
+            'integration' => $integration->fresh()->toSafeArray(),
+        ], $result['ok'] ? 200 : 422);
+    }
+
+    public function destroyMeetingIntegration(MeetingIntegration $integration): JsonResponse
+    {
+        $name = $integration->name;
+        $integration->delete();
+
+        return response()->json(['message' => "{$name} removed."]);
+    }
 
     public function storeCalendar(Request $request): JsonResponse
     {
@@ -370,25 +522,32 @@ class SyncIntegrationsController extends Controller
     }
 
     /**
-     * Initiate OAuth2 redirect for Google (Gmail / Google Calendar) or Microsoft (Outlook).
+     * Initiate OAuth2 redirect for Google (Gmail / Calendar / Meet), Microsoft (Outlook / Teams), or Zoom.
      */
     public function oauthRedirect(Request $request, string $provider): RedirectResponse
     {
-        abort_unless(in_array($provider, ['google', 'outlook'], true), 404);
+        abort_unless(in_array($provider, ['google', 'outlook', 'zoom'], true), 404);
 
-        $kind = $request->string('kind')->toString() === 'email' ? 'email' : 'calendar';
+        $kindParam = $request->string('kind')->toString();
+        $kind = match ($kindParam) {
+            'email' => 'email',
+            'meeting' => 'meeting',
+            default => 'calendar',
+        };
         $connectionId = $request->integer('connection_id');
 
-        $connection = $kind === 'email'
-            ? EmailConnection::query()->findOrFail($connectionId)
-            : CalendarConnection::query()->findOrFail($connectionId);
+        $connection = match ($kind) {
+            'email' => EmailConnection::query()->findOrFail($connectionId),
+            'meeting' => MeetingIntegration::query()->findOrFail($connectionId),
+            default => CalendarConnection::query()->findOrFail($connectionId),
+        };
 
         $creds = $connection->credentials ?? [];
         [$clientId, , $tenantId] = $this->resolveOAuthCredentials($provider, $creds);
 
         if (! $clientId) {
             return redirect('/setup?section=integrations')
-                ->with('error', 'Missing OAuth Client ID. Add your OAuth Client ID & Secret in Setup Configuration or Platform OAuth settings first.');
+                ->with('error', 'Missing OAuth Client ID. Add your OAuth Client ID & Secret in SuperAdmin Settings → OAuth first.');
         }
 
         $state = Str::random(32);
@@ -402,9 +561,11 @@ class SyncIntegrationsController extends Controller
         $redirectUri = url("/integrations/oauth/{$provider}/callback");
 
         if ($provider === 'google') {
-            $scope = $kind === 'email'
-                ? 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email'
-                : 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/userinfo.email';
+            $scope = match ($kind) {
+                'email' => 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email',
+                'meeting' => 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email',
+                default => 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/userinfo.email',
+            };
 
             $url = 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
                 'client_id' => $clientId,
@@ -419,9 +580,22 @@ class SyncIntegrationsController extends Controller
             return redirect()->away($url);
         }
 
-        $scope = $kind === 'email'
-            ? 'offline_access Mail.Read User.Read'
-            : 'offline_access Calendars.ReadWrite User.Read';
+        if ($provider === 'zoom') {
+            $url = 'https://zoom.us/oauth/authorize?'.http_build_query([
+                'response_type' => 'code',
+                'client_id' => $clientId,
+                'redirect_uri' => $redirectUri,
+                'state' => $state,
+            ]);
+
+            return redirect()->away($url);
+        }
+
+        $scope = match ($kind) {
+            'email' => 'offline_access Mail.Read User.Read',
+            'meeting' => 'offline_access OnlineMeetings.ReadWrite Calendars.ReadWrite User.Read',
+            default => 'offline_access Calendars.ReadWrite User.Read',
+        };
 
         $url = "https://login.microsoftonline.com/{$tenantId}/oauth2/v2.0/authorize?".http_build_query([
             'client_id' => $clientId,
@@ -436,11 +610,11 @@ class SyncIntegrationsController extends Controller
     }
 
     /**
-     * Handle OAuth2 callback from Google or Microsoft and store encrypted tokens.
+     * Handle OAuth2 callback from Google, Microsoft, or Zoom and store encrypted tokens.
      */
     public function oauthCallback(Request $request, string $provider): RedirectResponse
     {
-        abort_unless(in_array($provider, ['google', 'outlook'], true), 404);
+        abort_unless(in_array($provider, ['google', 'outlook', 'zoom'], true), 404);
 
         $sessionState = $request->session()->pull('sync_oauth_state');
         if (! is_array($sessionState) || $request->string('state')->toString() !== ($sessionState['state'] ?? '')) {
@@ -452,48 +626,101 @@ class SyncIntegrationsController extends Controller
         }
 
         $kind = $sessionState['kind'] ?? 'calendar';
-        $connection = $kind === 'email'
-            ? EmailConnection::query()->findOrFail((int) $sessionState['connection_id'])
-            : CalendarConnection::query()->findOrFail((int) $sessionState['connection_id']);
+        $connection = match ($kind) {
+            'email' => EmailConnection::query()->findOrFail((int) $sessionState['connection_id']),
+            'meeting' => MeetingIntegration::query()->findOrFail((int) $sessionState['connection_id']),
+            default => CalendarConnection::query()->findOrFail((int) $sessionState['connection_id']),
+        };
 
         $creds = $connection->credentials ?? [];
         [$clientId, $clientSecret, $tenantId] = $this->resolveOAuthCredentials($provider, $creds);
         $redirectUri = url("/integrations/oauth/{$provider}/callback");
 
-        $tokenEndpoint = $provider === 'google'
-            ? 'https://oauth2.googleapis.com/token'
-            : "https://login.microsoftonline.com/{$tenantId}/oauth2/v2.0/token";
+        if ($provider === 'zoom') {
+            $res = Http::asForm()
+                ->withBasicAuth($clientId, $clientSecret)
+                ->timeout(15)
+                ->post('https://zoom.us/oauth/token', [
+                    'grant_type' => 'authorization_code',
+                    'code' => $request->string('code')->toString(),
+                    'redirect_uri' => $redirectUri,
+                ]);
+        } else {
+            $tokenEndpoint = $provider === 'google'
+                ? 'https://oauth2.googleapis.com/token'
+                : "https://login.microsoftonline.com/{$tenantId}/oauth2/v2.0/token";
 
-        $res = Http::asForm()->timeout(15)->post($tokenEndpoint, [
-            'client_id' => $clientId,
-            'client_secret' => $clientSecret,
-            'code' => $request->string('code')->toString(),
-            'redirect_uri' => $redirectUri,
-            'grant_type' => 'authorization_code',
-        ]);
+            $res = Http::asForm()->timeout(15)->post($tokenEndpoint, [
+                'client_id' => $clientId,
+                'client_secret' => $clientSecret,
+                'code' => $request->string('code')->toString(),
+                'redirect_uri' => $redirectUri,
+                'grant_type' => 'authorization_code',
+            ]);
+        }
 
         if (! $res->successful() || ! $res->json('access_token')) {
             $connection->update([
                 'status' => 'error',
-                'last_error' => 'OAuth token exchange failed: '.($res->json('error_description') ?? $res->status()),
+                'last_error' => 'OAuth token exchange failed: '.($res->json('error_description') ?? $res->json('reason') ?? $res->status()),
             ]);
 
             return redirect('/setup?section=integrations')->with('error', 'OAuth token exchange failed.');
         }
 
-        $creds['access_token'] = $res->json('access_token');
+        $accessToken = (string) $res->json('access_token');
+        $creds['access_token'] = $accessToken;
         if ($res->json('refresh_token')) {
             $creds['refresh_token'] = $res->json('refresh_token');
         }
         $creds['token_expires_at'] = now()->addSeconds((int) $res->json('expires_in', 3600) - 60)->toIso8601String();
 
-        $connection->update([
+        $updatePayload = [
             'credentials' => $creds,
             'status' => 'connected',
             'last_error' => null,
-        ]);
+        ];
+
+        if ($kind === 'meeting') {
+            $updatePayload['auth_mode'] = 'oauth';
+            $updatePayload['is_active'] = true;
+            $updatePayload['last_tested_at'] = now();
+
+            $accountEmail = $this->fetchConnectedAccountEmail($provider, $accessToken);
+            if ($accountEmail) {
+                $updatePayload['account_email'] = $accountEmail;
+            }
+        }
+
+        $connection->update($updatePayload);
 
         return redirect('/setup?section=integrations')->with('success', "Connected {$connection->name} via {$provider} OAuth!");
+    }
+
+    private function fetchConnectedAccountEmail(string $provider, string $accessToken): ?string
+    {
+        try {
+            if ($provider === 'google') {
+                $res = Http::withToken($accessToken)->timeout(8)->get('https://www.googleapis.com/oauth2/v2/userinfo');
+
+                return $res->successful() ? ($res->json('email') ?: null) : null;
+            }
+
+            if ($provider === 'zoom') {
+                $res = Http::withToken($accessToken)->timeout(8)->get('https://api.zoom.us/v2/users/me');
+
+                return $res->successful() ? ($res->json('email') ?: null) : null;
+            }
+
+            $res = Http::withToken($accessToken)->timeout(8)->get('https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName');
+            if ($res->successful()) {
+                return $res->json('mail') ?: $res->json('userPrincipalName') ?: null;
+            }
+        } catch (\Throwable) {
+            // Non-fatal
+        }
+
+        return null;
     }
 
     /**
@@ -503,6 +730,27 @@ class SyncIntegrationsController extends Controller
     private function resolveOAuthCredentials(string $provider, array $creds): array
     {
         $platform = PlatformSetting::oauthConfig(false);
+
+        if ($provider === 'zoom') {
+            $platformActive = (bool) ($platform['zoom_enabled'] ?? false);
+            $clientId = trim((string) ($creds['client_id'] ?? ''));
+            if ($clientId === '' && $platformActive) {
+                $clientId = (string) ($platform['zoom_client_id'] ?? '');
+            }
+            if ($clientId === '') {
+                $clientId = (string) config('services.zoom.client_id', '');
+            }
+
+            $clientSecret = trim((string) ($creds['client_secret'] ?? ''));
+            if ($clientSecret === '' && $platformActive) {
+                $clientSecret = (string) ($platform['zoom_client_secret'] ?? '');
+            }
+            if ($clientSecret === '') {
+                $clientSecret = (string) config('services.zoom.client_secret', '');
+            }
+
+            return [$clientId, $clientSecret, 'common'];
+        }
 
         if ($provider === 'google') {
             $platformActive = (bool) (($platform['google_enabled'] ?? false) && ($platform['google_sync_enabled'] ?? true));

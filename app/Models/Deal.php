@@ -15,8 +15,10 @@ class Deal extends Model
         'org_id',
         'company_id',
         'contact_id',
+        'property_id',
         'owner_id',
         'title',
+        'deal_type',
         'value',
         'stage',
         'probability',
@@ -45,6 +47,11 @@ class Deal extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
     }
 
     public function owner(): BelongsTo

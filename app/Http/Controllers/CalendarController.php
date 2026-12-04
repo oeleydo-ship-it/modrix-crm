@@ -6,10 +6,12 @@ use App\Models\CalendarConnection;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Event;
+use App\Models\MeetingIntegration;
 use App\Models\Project;
 use App\Models\Task;
 use App\Services\AuditService;
 use App\Services\NotificationService;
+use App\Services\OnlineMeetingService;
 use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -26,12 +28,18 @@ class CalendarController extends Controller
     public function __construct(
         private readonly AuditService $audit,
         private readonly NotificationService $notifications,
+        private readonly OnlineMeetingService $onlineMeetings,
     ) {}
 
     public function index(Request $request): Response
     {
         $org = TenantContext::organization();
         abort_if(! $org, 403, 'No active organization.');
+
+        $meetingIntegrations = $this->onlineMeetings
+            ->ensureWorkspaceIntegrations($org->id, $request->user()?->id)
+            ->map->toSafeArray()
+            ->values();
 
         [$start, $end] = $this->resolveRange($request);
 
@@ -59,6 +67,7 @@ class CalendarController extends Controller
             'deals' => Deal::query()->orderBy('title')->get(['id', 'title']),
             'projects' => Project::query()->orderBy('name')->get(['id', 'name']),
             'calendarConnectionsCount' => CalendarConnection::query()->where('is_active', true)->count(),
+            'meetingIntegrations' => $meetingIntegrations,
         ]);
     }
 
@@ -68,6 +77,7 @@ class CalendarController extends Controller
         abort_if(! $orgId, 403, 'No active organization.');
 
         $validated = $this->validateEvent($request, $orgId);
+        $validated = $this->attachOnlineMeetingFields($orgId, $validated);
 
         $event = Event::create([
             ...$validated,
@@ -88,6 +98,7 @@ class CalendarController extends Controller
         abort_if(! $orgId, 403, 'No active organization.');
 
         $validated = $this->validateEvent($request, $orgId, partial: true);
+        $validated = $this->attachOnlineMeetingFields($orgId, $validated, $event);
 
         $previousAttendees = collect($event->attendees ?? [])->map(fn ($id) => (int) $id);
 
@@ -103,6 +114,64 @@ class CalendarController extends Controller
         $this->notifyAttendees($event, $request->user()?->id, 'event.invited', 'You were added to', $newAttendees);
 
         return redirect()->back()->with('success', "Event '{$event->title}' updated.");
+    }
+
+    /**
+     * Create or schedule an online meeting (Zoom, Google Meet, or Microsoft Teams) directly.
+     */
+    public function scheduleOnlineMeeting(Request $request): RedirectResponse|JsonResponse
+    {
+        $orgId = TenantContext::id();
+        abort_if(! $orgId, 403, 'No active organization.');
+
+        $validated = $request->validate([
+            'provider' => ['required', Rule::in(MeetingIntegration::PROVIDERS)],
+            'mode' => ['nullable', 'in:instant,schedule'],
+            'instant' => ['nullable', 'boolean'],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date'],
+            'duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
+            'contact_id' => ['nullable', 'integer', Rule::exists('contacts', 'id')->where('org_id', $orgId)],
+            'deal_id' => ['nullable', 'integer', Rule::exists('deals', 'id')->where('org_id', $orgId)],
+            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('org_id', $orgId)],
+            'conversation_id' => ['nullable', 'integer', Rule::exists('chat_conversations', 'id')->where('org_id', $orgId)],
+            'attendees' => ['nullable', 'array'],
+            'attendees.*' => ['integer', Rule::exists('organization_user', 'user_id')->where('org_id', $orgId)],
+            'reminder_minutes' => ['nullable', 'integer', 'min:0', 'max:10080'],
+            'send_to_chat' => ['sometimes', 'boolean'],
+        ]);
+
+        if (empty($validated['mode'])) {
+            $validated['mode'] = ! empty($validated['instant']) ? 'instant' : 'schedule';
+        }
+
+        $result = $this->onlineMeetings->createOrScheduleEvent($orgId, $request->user(), $validated);
+        $event = $result['event'];
+        $room = $result['room'];
+
+        $this->audit('online_meeting.scheduled', $event);
+
+        $msg = ($validated['mode'] === 'instant' ? 'Started instant ' : 'Scheduled ')
+            ."{$room['provider_label']} \"{$event->title}\" ({$room['meeting_url']}).";
+
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
+            return response()->json([
+                'ok' => true,
+                'message' => $msg,
+                'event_id' => $event->id,
+                'item' => $this->eventItem($event),
+                'event' => $this->eventItem($event)['event'],
+                'room' => $room,
+                'meeting' => array_merge($room, [
+                    'join_url' => $room['meeting_url'],
+                    'passcode' => $room['meeting_passcode'] ?? null,
+                ]),
+            ]);
+        }
+
+        return redirect()->back()->with('success', $msg);
     }
 
     public function move(Request $request, Event $event): RedirectResponse|JsonResponse
@@ -261,6 +330,12 @@ class CalendarController extends Controller
             'url' => null,
             'meta' => [
                 'location' => $e->location,
+                'meeting_provider' => $e->meeting_provider,
+                'meeting_provider_label' => $e->meeting_provider ? MeetingIntegration::providerLabel($e->meeting_provider) : null,
+                'meeting_url' => $e->meeting_url,
+                'meeting_id' => $e->meeting_id,
+                'meeting_passcode' => $e->meeting_passcode,
+                'meeting_status' => $e->meeting_status,
                 'contact' => $e->contact?->name,
                 'deal' => $e->deal?->title,
                 'project' => $e->project?->name,
@@ -276,6 +351,12 @@ class CalendarController extends Controller
                 'ends_at' => $e->ends_at?->toIso8601String(),
                 'all_day' => (bool) $e->all_day,
                 'location' => $e->location,
+                'meeting_provider' => $e->meeting_provider,
+                'meeting_url' => $e->meeting_url,
+                'meeting_host_url' => $e->meeting_host_url,
+                'meeting_id' => $e->meeting_id,
+                'meeting_passcode' => $e->meeting_passcode,
+                'meeting_status' => $e->meeting_status,
                 'contact_id' => $e->contact_id,
                 'deal_id' => $e->deal_id,
                 'project_id' => $e->project_id,
@@ -284,6 +365,52 @@ class CalendarController extends Controller
                 'owner_id' => $e->owner_id,
             ],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function attachOnlineMeetingFields(int $orgId, array $validated, ?Event $existing = null): array
+    {
+        if (! array_key_exists('meeting_provider', $validated)) {
+            return $validated;
+        }
+
+        $provider = $validated['meeting_provider'] ?: null;
+        if (! $provider) {
+            $validated['meeting_provider'] = null;
+            $validated['meeting_url'] = null;
+            $validated['meeting_host_url'] = null;
+            $validated['meeting_id'] = null;
+            $validated['meeting_passcode'] = null;
+            $validated['meeting_status'] = null;
+
+            return $validated;
+        }
+
+        $providerChanged = $existing && $existing->meeting_provider !== $provider;
+        $existingUrl = $validated['meeting_url'] ?? ($providerChanged ? null : $existing?->meeting_url);
+
+        if (empty($existingUrl)) {
+            $room = $this->onlineMeetings->provisionMeetingRoom($orgId, $provider, [
+                'title' => $validated['title'] ?? $existing?->title ?? 'Online Meeting',
+                'description' => $validated['description'] ?? $existing?->description ?? '',
+                'starts_at' => $validated['starts_at'] ?? $existing?->starts_at?->toIso8601String(),
+                'ends_at' => $validated['ends_at'] ?? $existing?->ends_at?->toIso8601String(),
+                'mode' => 'schedule',
+            ]);
+            $validated['meeting_url'] = $room['meeting_url'];
+            $validated['meeting_host_url'] = $room['meeting_host_url'];
+            $validated['meeting_id'] = $room['meeting_id'];
+            $validated['meeting_passcode'] = $room['meeting_passcode'];
+            $validated['meeting_status'] = 'scheduled';
+            if (empty($validated['location'])) {
+                $validated['location'] = $room['meeting_url'];
+            }
+        }
+
+        return $validated;
     }
 
     private function validateEvent(Request $request, int $orgId, bool $partial = false): array
@@ -297,7 +424,11 @@ class CalendarController extends Controller
             'starts_at' => [...$req, 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'all_day' => ['sometimes', 'boolean'],
-            'location' => ['nullable', 'string', 'max:255'],
+            'location' => ['nullable', 'string', 'max:500'],
+            'meeting_provider' => ['nullable', Rule::in(MeetingIntegration::PROVIDERS)],
+            'meeting_url' => ['nullable', 'string', 'max:500'],
+            'meeting_id' => ['nullable', 'string', 'max:120'],
+            'meeting_passcode' => ['nullable', 'string', 'max:64'],
             'contact_id' => ['nullable', 'integer', Rule::exists('contacts', 'id')->where('org_id', $orgId)],
             'deal_id' => ['nullable', 'integer', Rule::exists('deals', 'id')->where('org_id', $orgId)],
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('org_id', $orgId)],

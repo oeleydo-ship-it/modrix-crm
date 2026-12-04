@@ -3,6 +3,12 @@ import type { Contract } from './extras';
 import type { Invoice, Quote } from './invoicing';
 import type { FileAttachmentRecord } from './perfex';
 import type { PublicCheckoutGateway } from './paymentGateways';
+import type {
+    Property,
+    PropertyAgreement,
+    PropertyMaintenanceRecord,
+    PropertyPaymentRecord,
+} from './properties';
 import type { Ticket } from './tickets';
 
 export interface ClientPortal {
@@ -47,12 +53,56 @@ export interface PublicPortalSummary {
     require_password?: boolean;
     views_count: number;
     last_accessed_at: string | null;
-    contact?: Pick<Contact, 'id' | 'name' | 'email' | 'role_title'> | null;
+    contact?: (Pick<Contact, 'id' | 'name' | 'email' | 'role_title'> & {
+        phone?: string | null;
+    }) | null;
 }
+
+export type PortalAgreementWithProperty = PropertyAgreement & {
+    is_expiring_soon?: boolean;
+    property?: Pick<
+        Property,
+        | 'id'
+        | 'code'
+        | 'name'
+        | 'property_type'
+        | 'status'
+        | 'unit_number'
+        | 'building_name'
+        | 'address'
+        | 'city'
+        | 'country'
+        | 'currency'
+    > | null;
+};
+
+export type PortalPaymentWithProperty = PropertyPaymentRecord & {
+    property?: Pick<
+        Property,
+        'id' | 'code' | 'name' | 'unit_number' | 'city' | 'currency'
+    > | null;
+    invoice?: {
+        id: number;
+        number: string;
+        status?: string;
+        total?: number | string;
+        amount_paid?: number | string;
+        payment_token?: string | null;
+    } | null;
+};
+
+export type PortalMaintenanceWithProperty = PropertyMaintenanceRecord & {
+    property?: Pick<
+        Property,
+        'id' | 'code' | 'name' | 'unit_number' | 'city'
+    > | null;
+};
 
 export interface PublicPortalProps {
     portal: PublicPortalSummary;
-    authenticatedContact?: Pick<Contact, 'id' | 'name' | 'email' | 'role_title'> | null;
+    authenticatedContact?: (Pick<Contact, 'id' | 'name' | 'email' | 'role_title'> & {
+        phone?: string | null;
+    }) | null;
     orgName: string;
     orgLogoUrl?: string | null;
     company: Company;
@@ -64,4 +114,10 @@ export interface PublicPortalProps {
     contracts: Contract[];
     tickets: Array<Ticket & { assignee?: User | null }>;
     files?: FileAttachmentRecord[];
+    propertiesModuleEnabled?: boolean;
+    rentedProperties?: Property[];
+    ownedProperties?: Property[];
+    leaseAgreements?: PortalAgreementWithProperty[];
+    rentPayments?: PortalPaymentWithProperty[];
+    propertyMaintenances?: PortalMaintenanceWithProperty[];
 }

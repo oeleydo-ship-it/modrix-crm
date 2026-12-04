@@ -30,15 +30,27 @@ class TimeEntryController extends Controller
                 Rule::exists('tasks', 'id')->where('org_id', $orgId)->where('project_id', $project->id),
             ],
             'hours' => ['required', 'numeric', 'min:0.01', 'max:500'],
+            'is_billable' => ['sometimes', 'boolean'],
+            'hourly_rate' => ['nullable', 'numeric', 'min:0'],
             'note' => ['nullable', 'string', 'max:1000'],
             'logged_at' => ['nullable', 'date'],
         ]);
+
+        $linkedTask = ! empty($validated['task_id'])
+            ? Task::query()->find((int) $validated['task_id'])
+            : null;
+
+        $isBillable = array_key_exists('is_billable', $validated)
+            ? (bool) $validated['is_billable']
+            : ($linkedTask ? (bool) $linkedTask->is_billable : true);
 
         $entry = $project->timeEntries()->create([
             'org_id' => $orgId,
             'task_id' => $validated['task_id'] ?? null,
             'user_id' => $request->user()?->id,
             'hours' => $validated['hours'],
+            'is_billable' => $isBillable,
+            'hourly_rate' => $validated['hourly_rate'] ?? $linkedTask?->hourly_rate,
             'note' => $validated['note'] ?? null,
             'logged_at' => isset($validated['logged_at'])
                 ? Carbon::parse($validated['logged_at'])

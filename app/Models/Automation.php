@@ -15,6 +15,7 @@ class Automation extends Model
         'deal.stage_changed',
         'deal.created',
         'contact.created',
+        'lead_form.submitted',
         'task.completed',
         'invoice.paid',
         'ticket.created',
@@ -23,6 +24,7 @@ class Automation extends Model
     public const ACTION_TYPES = [
         'create_task',
         'send_notification',
+        'send_email',
         'update_lead_score',
         'create_activity',
     ];

@@ -4,6 +4,8 @@ export type CalendarItemType = CalendarEventType | 'task' | 'deal';
 
 export type CalendarViewMode = 'month' | 'week' | 'agenda';
 
+export type MeetingProviderType = 'zoom' | 'google_meet' | 'microsoft_teams';
+
 export interface CalendarEventData {
     id: number;
     title: string;
@@ -13,6 +15,12 @@ export interface CalendarEventData {
     ends_at: string | null;
     all_day: boolean;
     location: string | null;
+    meeting_provider?: MeetingProviderType | null;
+    meeting_url?: string | null;
+    meeting_host_url?: string | null;
+    meeting_id?: string | null;
+    meeting_passcode?: string | null;
+    meeting_status?: 'instant' | 'scheduled' | 'completed' | 'cancelled' | null;
     contact_id: number | null;
     deal_id: number | null;
     project_id: number | null;
@@ -23,6 +31,12 @@ export interface CalendarEventData {
 
 export interface CalendarItemMeta {
     location?: string | null;
+    meeting_provider?: MeetingProviderType | null;
+    meeting_provider_label?: string | null;
+    meeting_url?: string | null;
+    meeting_id?: string | null;
+    meeting_passcode?: string | null;
+    meeting_status?: string | null;
     contact?: string | null;
     deal?: string | null;
     project?: string | null;

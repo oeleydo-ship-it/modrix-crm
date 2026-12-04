@@ -8,12 +8,14 @@ use App\Models\AutomationRun;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Organization;
+use App\Models\PlatformSetting;
 use App\Models\Project;
 use App\Models\Task;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 class AutomationEngine
@@ -284,6 +286,17 @@ class AutomationEngine
             }
         }
 
+        if (! empty($conditions['form_id'])) {
+            $expectedFormId = (int) $conditions['form_id'];
+            $actualFormId = isset($data['form_id']) ? (int) $data['form_id'] : 0;
+            if ($actualFormId !== $expectedFormId) {
+                return [
+                    'matched' => false,
+                    'reason' => "Skipped: form_id ({$actualFormId}) != {$expectedFormId}",
+                ];
+            }
+        }
+
         return ['matched' => true, 'reason' => null];
     }
 
@@ -299,10 +312,52 @@ class AutomationEngine
         return match ($action['type']) {
             'create_task' => $this->actionCreateTask($action, $automation, $data, $entityType, $entityId, $orgId),
             'send_notification' => $this->actionSendNotification($action, $automation, $event, $data, $entityType, $entityId, $orgId),
+            'send_email' => $this->actionSendEmail($action, $automation, $data, $orgId),
             'update_lead_score' => $this->actionUpdateLeadScore($action, $data, $entityType, $entityId, $orgId),
             'create_activity' => $this->actionCreateActivity($action, $automation, $data, $entityType, $entityId, $orgId),
             default => "Ignored unknown action '{$action['type']}'",
         };
+    }
+
+    private function actionSendEmail(
+        array $action,
+        Automation $automation,
+        array $data,
+        int $orgId
+    ): string {
+        $demoUrl = trim($this->interpolate((string) ($action['demo_url'] ?? ''), $data));
+        $mergedData = $demoUrl !== '' ? [...$data, 'demo_url' => $demoUrl] : $data;
+
+        $recipientRaw = trim($this->interpolate((string) ($action['to'] ?? '{{email}}'), $mergedData));
+        $recipientEmail = filter_var($recipientRaw, FILTER_VALIDATE_EMAIL)
+            ? $recipientRaw
+            : (filter_var((string) ($data['email'] ?? ''), FILTER_VALIDATE_EMAIL) ? (string) $data['email'] : '');
+
+        if ($recipientEmail === '') {
+            return 'Skipped send_email: no valid recipient email address';
+        }
+
+        $subject = trim($this->interpolate((string) ($action['subject'] ?? 'Your Demo Link'), $mergedData));
+        if ($subject === '') {
+            $subject = 'Your Demo Link';
+        }
+
+        $body = trim($this->interpolate((string) ($action['body'] ?? "Hi {{name}},\n\nHere is your demo link:\n{{demo_url}}"), $mergedData));
+        if ($demoUrl !== '' && ! str_contains($body, $demoUrl)) {
+            $body .= "\n\nAccess your demo here: {$demoUrl}";
+        }
+
+        $orgName = Organization::find($orgId)?->name ?? 'ModrixCRM';
+        $recipientName = is_string($data['name'] ?? null) ? $data['name'] : null;
+
+        PlatformSetting::applyRuntimeConfig();
+
+        Mail::raw($body, function ($message) use ($recipientEmail, $recipientName, $subject, $orgName): void {
+            $message->to($recipientEmail, $recipientName ?: null)
+                ->subject("{$subject} — {$orgName}");
+        });
+
+        return "Sent email \"{$subject}\" to {$recipientEmail}";
     }
 
     private function actionCreateTask(
@@ -659,6 +714,20 @@ class AutomationEngine
                 'lead_status' => $conditions['lead_status'] ?? 'qualified',
                 'lead_score' => $contact?->lead_score ?? 65,
                 'priority' => $conditions['priority'] ?? 'high',
+                'owner_id' => $contact?->owner_id ?? $ownerId,
+            ],
+            'lead_form.submitted' => [
+                'id' => $contact?->id ?? 1,
+                'org_id' => $orgId,
+                'contact_id' => $contact?->id ?? 1,
+                'form_id' => ! empty($conditions['form_id']) ? (int) $conditions['form_id'] : 1,
+                'form_name' => 'Enterprise Demo Request',
+                'form_slug' => 'enterprise-demo',
+                'name' => $contact?->name ?? 'Jordan Vance',
+                'title' => 'Enterprise Demo Request: '.($contact?->name ?? 'Jordan Vance'),
+                'email' => $contact?->email ?? 'jordan@example.com',
+                'lead_status' => $conditions['lead_status'] ?? 'new',
+                'lead_score' => $contact?->lead_score ?? 65,
                 'owner_id' => $contact?->owner_id ?? $ownerId,
             ],
             'task.completed' => [

@@ -3,6 +3,9 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import {
     Building2,
     Edit2,
+    KeyRound,
+    LogIn,
+    MailCheck,
     PauseCircle,
     PlayCircle,
     Plus,
@@ -189,6 +192,41 @@ export default function SuperAdminUsers({
         setBusyId(user.id);
         router.post(
             `/superadmin/users/${user.id}/toggle-status`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setBusyId(null),
+            },
+        );
+    };
+
+    const handleImpersonate = (user: SuperAdminUser) => {
+        setBusyId(user.id);
+        router.post(
+            `/superadmin/users/${user.id}/impersonate`,
+            {},
+            {
+                onFinish: () => setBusyId(null),
+            },
+        );
+    };
+
+    const handleVerifyEmail = (user: SuperAdminUser) => {
+        setBusyId(user.id);
+        router.post(
+            `/superadmin/users/${user.id}/verify-email`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setBusyId(null),
+            },
+        );
+    };
+
+    const handleSendPasswordReset = (user: SuperAdminUser) => {
+        setBusyId(user.id);
+        router.post(
+            `/superadmin/users/${user.id}/send-reset-link`,
             {},
             {
                 preserveScroll: true,
@@ -390,20 +428,62 @@ export default function SuperAdminUsers({
                                             </td>
 
                                             <td className="px-4 py-3.5">
-                                                <Badge
-                                                    variant={
-                                                        u.status === 'active'
-                                                            ? 'emerald'
-                                                            : 'rose'
-                                                    }
-                                                    dot
-                                                >
-                                                    {u.status}
-                                                </Badge>
+                                                <div className="flex flex-col items-start gap-1">
+                                                    <Badge
+                                                        variant={
+                                                            u.status === 'active'
+                                                                ? 'emerald'
+                                                                : 'rose'
+                                                        }
+                                                        dot
+                                                    >
+                                                        {u.status}
+                                                    </Badge>
+                                                    {!u.email_verified_at && (
+                                                        <span className="text-[10.5px] font-medium text-amber-600 dark:text-amber-400">
+                                                            Unverified email
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
 
                                             <td className="px-4 py-3.5">
                                                 <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                                    {!isSelf && u.status === 'active' && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={isBusy}
+                                                            onClick={() => handleImpersonate(u)}
+                                                            title={`Login as ${u.name}`}
+                                                            className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-1 text-[11px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
+                                                        >
+                                                            <LogIn className="h-3 w-3" />
+                                                            Impersonate
+                                                        </button>
+                                                    )}
+
+                                                    {!u.email_verified_at && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={isBusy}
+                                                            onClick={() => handleVerifyEmail(u)}
+                                                            title="Mark Email Verified"
+                                                            className="rounded-md border border-emerald-500/40 p-1.5 text-emerald-600 transition hover:bg-emerald-500/10 disabled:opacity-50 dark:text-emerald-400"
+                                                        >
+                                                            <MailCheck className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    )}
+
+                                                    <button
+                                                        type="button"
+                                                        disabled={isBusy}
+                                                        onClick={() => handleSendPasswordReset(u)}
+                                                        title="Send Password Reset Email"
+                                                        className="rounded-md border border-[var(--crm-border)] p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)] disabled:opacity-50"
+                                                    >
+                                                        <KeyRound className="h-3.5 w-3.5" />
+                                                    </button>
+
                                                     <button
                                                         type="button"
                                                         disabled={isBusy}

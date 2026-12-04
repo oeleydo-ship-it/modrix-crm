@@ -138,6 +138,7 @@ class DashboardController extends Controller
                 'features' => $currentPlan['features'],
                 'is_owner' => TenantContext::role() === 'owner',
             ],
+            'twoFactorEnabled' => $request->user()?->two_factor_confirmed_at !== null,
         ]);
     }
 

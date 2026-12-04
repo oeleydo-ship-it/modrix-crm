@@ -8,6 +8,7 @@ use App\Services\AdsManagementService;
 use App\Services\AiService;
 use App\Services\CloudflareService;
 use App\Services\PaymentGatewayService;
+use App\Services\SmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class SettingsController extends Controller
                 'support_email' => (string) ($general['support_email'] ?? ''),
                 'default_plan' => (string) ($general['default_plan'] ?? 'free'),
                 'allow_registration' => (bool) ($general['allow_registration'] ?? true),
+                'require_email_verification' => (bool) ($general['require_email_verification'] ?? true),
                 'maintenance_mode' => (bool) ($general['maintenance_mode'] ?? false),
                 'maintenance_message' => (string) ($general['maintenance_message'] ?? ''),
                 'default_currency' => (string) ($general['default_currency'] ?? 'USD'),
@@ -81,7 +83,13 @@ class SettingsController extends Controller
                 'google_sync' => url('/integrations/oauth/google/callback'),
                 'outlook_login' => url('/auth/oauth/outlook/callback'),
                 'outlook_sync' => url('/integrations/oauth/outlook/callback'),
+                'zoom_sync' => url('/integrations/oauth/zoom/callback'),
             ],
+            'whatsapp' => PlatformSetting::whatsappConfig(true),
+            'whatsappWebhookBase' => url('/webhooks/whatsapp'),
+            'sms' => PlatformSetting::smsConfig(true),
+            'broadcast' => PlatformSetting::broadcastConfig(true),
+            'hiddenModules' => PlatformSetting::hiddenModules(),
         ]);
     }
 
@@ -94,6 +102,7 @@ class SettingsController extends Controller
             'support_email' => ['nullable', 'email', 'max:255'],
             'default_plan' => ['required', 'in:free,pro,enterprise'],
             'allow_registration' => ['required', 'boolean'],
+            'require_email_verification' => ['sometimes', 'boolean'],
             'maintenance_mode' => ['required', 'boolean'],
             'maintenance_message' => ['nullable', 'string', 'max:1000'],
             'default_currency' => ['required', 'string', 'min:3', 'max:10'],
@@ -107,6 +116,7 @@ class SettingsController extends Controller
             'support_email' => trim((string) ($validated['support_email'] ?? '')),
             'default_plan' => $validated['default_plan'],
             'allow_registration' => (bool) $validated['allow_registration'],
+            'require_email_verification' => (bool) ($validated['require_email_verification'] ?? true),
             'maintenance_mode' => (bool) $validated['maintenance_mode'],
             'maintenance_message' => trim((string) ($validated['maintenance_message'] ?? '')),
             'default_currency' => strtoupper(trim($validated['default_currency'])),
@@ -412,6 +422,9 @@ class SettingsController extends Controller
             'outlook_tenant_id' => ['nullable', 'string', 'max:120'],
             'outlook_login_enabled' => ['required', 'boolean'],
             'outlook_sync_enabled' => ['required', 'boolean'],
+            'zoom_enabled' => ['nullable', 'boolean'],
+            'zoom_client_id' => ['nullable', 'string', 'max:500'],
+            'zoom_client_secret' => ['nullable', 'string', 'max:500'],
         ]);
 
         $googleSecret = $this->resolveSecretUpdate(
@@ -421,6 +434,10 @@ class SettingsController extends Controller
         $outlookSecret = $this->resolveSecretUpdate(
             (string) PlatformSetting::getValue('oauth.outlook_client_secret', ''),
             $validated['outlook_client_secret'] ?? null
+        );
+        $zoomSecret = $this->resolveSecretUpdate(
+            (string) PlatformSetting::getValue('oauth.zoom_client_secret', ''),
+            $validated['zoom_client_secret'] ?? null
         );
 
         $tenantId = trim((string) ($validated['outlook_tenant_id'] ?? ''));
@@ -437,6 +454,9 @@ class SettingsController extends Controller
             'outlook_tenant_id' => $tenantId !== '' ? $tenantId : 'common',
             'outlook_login_enabled' => (bool) $validated['outlook_login_enabled'],
             'outlook_sync_enabled' => (bool) $validated['outlook_sync_enabled'],
+            'zoom_enabled' => (bool) ($validated['zoom_enabled'] ?? false),
+            'zoom_client_id' => trim((string) ($validated['zoom_client_id'] ?? '')),
+            'zoom_client_secret' => $zoomSecret,
         ]);
 
         PlatformSetting::applyRuntimeConfig();
@@ -546,6 +566,15 @@ class SettingsController extends Controller
             $rules["plans.{$tier}.price_yearly"] = ['required', 'numeric', 'min:0', 'max:9999999'];
             $rules["plans.{$tier}.seats_limit"] = ['required', 'integer', 'min:1', 'max:100000'];
             $rules["plans.{$tier}.ai_credits_limit"] = ['required', 'integer', 'min:0', 'max:10000000'];
+            $rules["plans.{$tier}.contacts_limit"] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+            $rules["plans.{$tier}.companies_limit"] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+            $rules["plans.{$tier}.deals_limit"] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+            $rules["plans.{$tier}.quotes_limit"] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+            $rules["plans.{$tier}.projects_limit"] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+            $rules["plans.{$tier}.tasks_limit"] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+            $rules["plans.{$tier}.properties_limit"] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+            $rules["plans.{$tier}.gates"] = ['nullable', 'array'];
+            $rules["plans.{$tier}.gates.*"] = ['boolean'];
             $rules["plans.{$tier}.badge"] = ['nullable', 'string', 'max:60'];
             $rules["plans.{$tier}.highlighted"] = ['sometimes', 'boolean'];
             $rules["plans.{$tier}.is_active"] = ['sometimes', 'boolean'];
@@ -565,6 +594,129 @@ class SettingsController extends Controller
         }
 
         return redirect()->back()->with('success', 'Subscription plans & pricing updated.');
+    }
+
+    public function updateWhatsapp(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'api_version' => ['required', 'string', 'max:20'],
+            'graph_base_url' => ['required', 'url', 'max:255'],
+            'app_id' => ['nullable', 'string', 'max:120'],
+            'app_secret' => ['nullable', 'string', 'max:500'],
+            'system_access_token' => ['nullable', 'string', 'max:1000'],
+            'webhook_verify_token' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        PlatformSetting::setGroup(PlatformSetting::GROUP_WHATSAPP, [
+            'enabled' => (bool) $validated['enabled'],
+            'api_version' => trim((string) $validated['api_version']),
+            'graph_base_url' => rtrim(trim((string) $validated['graph_base_url']), '/'),
+            'app_id' => trim((string) ($validated['app_id'] ?? '')),
+            'app_secret' => $this->resolveSecretUpdate((string) PlatformSetting::getValue('whatsapp.app_secret', ''), $validated['app_secret'] ?? null),
+            'system_access_token' => $this->resolveSecretUpdate((string) PlatformSetting::getValue('whatsapp.system_access_token', ''), $validated['system_access_token'] ?? null),
+            'webhook_verify_token' => $this->resolveSecretUpdate((string) PlatformSetting::getValue('whatsapp.webhook_verify_token', 'modrix-wa-verify'), $validated['webhook_verify_token'] ?? null),
+        ]);
+
+        return redirect()->back()->with('success', 'WhatsApp Cloud API configuration saved.');
+    }
+
+    public function updateSms(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'driver' => ['required', 'in:log,twilio,vonage,custom_http'],
+            'from_number' => ['nullable', 'string', 'max:40'],
+            'account_sid' => ['nullable', 'string', 'max:255'],
+            'auth_token' => ['nullable', 'string', 'max:500'],
+            'custom_endpoint' => ['nullable', 'url', 'max:500'],
+            'custom_api_key' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        PlatformSetting::setGroup(PlatformSetting::GROUP_SMS, [
+            'enabled' => (bool) $validated['enabled'],
+            'driver' => (string) $validated['driver'],
+            'from_number' => trim((string) ($validated['from_number'] ?? '')),
+            'account_sid' => trim((string) ($validated['account_sid'] ?? '')),
+            'auth_token' => $this->resolveSecretUpdate((string) PlatformSetting::getValue('sms.auth_token', ''), $validated['auth_token'] ?? null),
+            'custom_endpoint' => trim((string) ($validated['custom_endpoint'] ?? '')),
+            'custom_api_key' => $this->resolveSecretUpdate((string) PlatformSetting::getValue('sms.custom_api_key', ''), $validated['custom_api_key'] ?? null),
+        ]);
+
+        return redirect()->back()->with('success', 'SMS Gateway configuration saved.');
+    }
+
+    public function sendTestSms(Request $request, SmsService $sms): RedirectResponse
+    {
+        $validated = $request->validate([
+            'to' => ['required', 'string', 'max:40'],
+            'message' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $platformName = (string) PlatformSetting::getValue('general.platform_name', 'ModrixCRM');
+        $body = trim((string) ($validated['message'] ?? ''));
+        if ($body === '') {
+            $body = "Test SMS from {$platformName}: Your SMS gateway is configured and working.";
+        }
+
+        try {
+            $log = $sms->send(
+                toPhone: $validated['to'],
+                message: $body,
+                orgId: null,
+                contactId: null,
+                campaignId: null,
+                sentBy: $request->user()?->id,
+                throwOnError: true,
+            );
+
+            return redirect()->back()->with('success', "Test SMS sent to {$log->to_phone} via {$log->provider} driver.");
+        } catch (Throwable $e) {
+            return redirect()->back()->with('error', 'Test SMS failed: '.$e->getMessage());
+        }
+    }
+
+    public function updateBroadcast(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'driver' => ['required', 'in:reverb,pusher'],
+            'app_id' => ['nullable', 'string', 'max:120'],
+            'app_key' => ['nullable', 'string', 'max:255'],
+            'app_secret' => ['nullable', 'string', 'max:500'],
+            'host' => ['nullable', 'string', 'max:255'],
+            'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'cluster' => ['nullable', 'string', 'max:40'],
+            'force_tls' => ['required', 'boolean'],
+        ]);
+
+        PlatformSetting::setGroup(PlatformSetting::GROUP_BROADCAST, [
+            'enabled' => (bool) $validated['enabled'],
+            'driver' => (string) $validated['driver'],
+            'app_id' => trim((string) ($validated['app_id'] ?? '')),
+            'app_key' => trim((string) ($validated['app_key'] ?? '')),
+            'app_secret' => $this->resolveSecretUpdate((string) PlatformSetting::getValue('broadcast.app_secret', ''), $validated['app_secret'] ?? null),
+            'host' => trim((string) ($validated['host'] ?? '127.0.0.1')),
+            'port' => (int) ($validated['port'] ?? 8080),
+            'cluster' => trim((string) ($validated['cluster'] ?? 'mt1')),
+            'force_tls' => (bool) $validated['force_tls'],
+        ]);
+
+        PlatformSetting::applyRuntimeConfig();
+
+        return redirect()->back()->with('success', 'Real-time Broadcast (Echo) settings saved.');
+    }
+
+    public function updateModules(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'hidden' => ['present', 'array'],
+            'hidden.*' => ['string', 'max:80'],
+        ]);
+
+        PlatformSetting::setHiddenModules($validated['hidden']);
+
+        return redirect()->back()->with('success', 'Platform module visibility updated.');
     }
 
     private function resolveSecretUpdate(string $existing, ?string $incoming): string

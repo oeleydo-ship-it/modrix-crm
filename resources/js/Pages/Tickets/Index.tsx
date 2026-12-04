@@ -127,14 +127,16 @@ export default function TicketsIndex({
     members = [],
     filters = {},
 }: TicketsIndexProps) {
-    const { currentRole } = usePage<PageProps>().props;
+    const { auth, currentRole } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
+    const currentUserId = auth?.user?.id;
 
     const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
     const [search, setSearch] = useState(filters.search ?? '');
     const [statusFilter, setStatusFilter] = useState(filters.status ?? '');
     const [priorityFilter, setPriorityFilter] = useState(filters.priority ?? '');
     const [categoryFilter, setCategoryFilter] = useState(filters.category ?? '');
+    const [mineOnly, setMineOnly] = useState(Boolean((filters as { mine?: boolean }).mine));
 
     // Create Modal
     const [createOpen, setCreateOpen] = useState(false);
@@ -158,6 +160,7 @@ export default function TicketsIndex({
     const filteredTickets = useMemo(() => {
         const q = search.trim().toLowerCase();
         return tickets.filter((t) => {
+            if (mineOnly && currentUserId && t.assignee_id !== currentUserId) return false;
             if (statusFilter && t.status !== statusFilter) return false;
             if (priorityFilter && t.priority !== priorityFilter) return false;
             if (categoryFilter && t.category !== categoryFilter) return false;
@@ -178,7 +181,7 @@ export default function TicketsIndex({
             }
             return true;
         });
-    }, [tickets, search, statusFilter, priorityFilter, categoryFilter]);
+    }, [tickets, search, statusFilter, priorityFilter, categoryFilter, mineOnly, currentUserId]);
 
     const filteredContacts = useMemo(() => {
         if (!companyId) return contacts;
@@ -329,12 +332,12 @@ export default function TicketsIndex({
                 </div>
             }
         >
-            <div className="space-y-4">
+            <div className="space-y-3">
                 {/* Metric Summary Strip */}
                 <div className="grid grid-cols-2 divide-y divide-[var(--crm-border)] rounded-[var(--crm-radius)] border border-[var(--crm-border)] bg-[var(--crm-surface)] shadow-[0_1px_0_rgba(0,0,0,0.04)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                    <div className="px-4 py-3">
+                    <div className="px-3 py-2.5">
                         <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
+                            <span className="text-[11.5px] font-medium text-[var(--crm-text-muted)]">
                                 Open Tickets
                             </span>
                             <LifeBuoy className="h-3.5 w-3.5 text-[#1E40AF] dark:text-sky-400" />
@@ -342,14 +345,14 @@ export default function TicketsIndex({
                         <div className="mt-0.5 text-[17px] font-semibold tabular-nums text-[var(--crm-text)]">
                             {kpis.open}
                         </div>
-                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                        <p className="mt-0.5 text-[11px] text-[var(--crm-text-muted)]">
                             Open, in progress &amp; awaiting customer
                         </p>
                     </div>
 
-                    <div className="px-4 py-3">
+                    <div className="px-3 py-2.5">
                         <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
+                            <span className="text-[11.5px] font-medium text-[var(--crm-text-muted)]">
                                 Urgent Active
                             </span>
                             <Flame className="h-3.5 w-3.5 text-[#8E1F0B] dark:text-rose-400" />
@@ -357,14 +360,14 @@ export default function TicketsIndex({
                         <div className="mt-0.5 text-[17px] font-semibold tabular-nums text-[#8E1F0B] dark:text-rose-300">
                             {kpis.urgent}
                         </div>
-                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                        <p className="mt-0.5 text-[11px] text-[var(--crm-text-muted)]">
                             Unresolved urgent-priority tickets
                         </p>
                     </div>
 
-                    <div className="px-4 py-3">
+                    <div className="px-3 py-2.5">
                         <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
+                            <span className="text-[11.5px] font-medium text-[var(--crm-text-muted)]">
                                 SLA At Risk
                             </span>
                             <AlertTriangle className="h-3.5 w-3.5 text-[#66460D] dark:text-amber-400" />
@@ -372,14 +375,14 @@ export default function TicketsIndex({
                         <div className="mt-0.5 text-[17px] font-semibold tabular-nums text-[#66460D] dark:text-amber-300">
                             {kpis.slaAtRisk}
                         </div>
-                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                        <p className="mt-0.5 text-[11px] text-[var(--crm-text-muted)]">
                             Due within 4 hours or breached
                         </p>
                     </div>
 
-                    <div className="px-4 py-3">
+                    <div className="px-3 py-2.5">
                         <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-medium text-[var(--crm-text-muted)]">
+                            <span className="text-[11.5px] font-medium text-[var(--crm-text-muted)]">
                                 Resolved This Week
                             </span>
                             <CheckCircle2 className="h-3.5 w-3.5 text-[#0C5132] dark:text-emerald-400" />
@@ -387,29 +390,29 @@ export default function TicketsIndex({
                         <div className="mt-0.5 text-[17px] font-semibold tabular-nums text-[#0C5132] dark:text-emerald-300">
                             {kpis.resolvedThisWeek}
                         </div>
-                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                        <p className="mt-0.5 text-[11px] text-[var(--crm-text-muted)]">
                             Closed or resolved since Monday
                         </p>
                     </div>
                 </div>
 
                 {/* Filters Bar */}
-                <div className="polaris-card flex flex-wrap items-center gap-2.5 px-4 py-3">
+                <div className="polaris-card flex flex-wrap items-center gap-2 px-3 py-2">
                     <div className="relative min-w-[220px] flex-1">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
                         <input
                             type="text"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search ticket #, subject, company, contact..."
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-1.5 pl-8 pr-3 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
+                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-1.5 pl-8 pr-3 text-[12.5px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
                         />
                     </div>
 
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
+                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12.5px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
                     >
                         <option value="">All Statuses</option>
                         {STATUS_OPTIONS.map((s) => (
@@ -422,7 +425,7 @@ export default function TicketsIndex({
                     <select
                         value={priorityFilter}
                         onChange={(e) => setPriorityFilter(e.target.value)}
-                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
+                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12.5px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
                     >
                         <option value="">All Priorities</option>
                         {PRIORITY_OPTIONS.map((p) => (
@@ -435,7 +438,7 @@ export default function TicketsIndex({
                     <select
                         value={categoryFilter}
                         onChange={(e) => setCategoryFilter(e.target.value)}
-                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
+                        className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12.5px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
                     >
                         <option value="">All Categories</option>
                         {CATEGORY_OPTIONS.map((c) => (
@@ -445,16 +448,39 @@ export default function TicketsIndex({
                         ))}
                     </select>
 
-                    {(search || statusFilter || priorityFilter || categoryFilter) && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (mineOnly && (filters as { mine?: boolean }).mine) {
+                                router.get('/tickets', {}, { preserveState: false });
+                                return;
+                            }
+                            setMineOnly((v) => !v);
+                        }}
+                        className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] font-medium transition ${
+                            mineOnly
+                                ? 'border-[var(--crm-accent)] bg-[var(--crm-accent)]/10 text-[var(--crm-accent)]'
+                                : 'border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
+                        }`}
+                    >
+                        Assigned to Me
+                    </button>
+
+                    {(search || statusFilter || priorityFilter || categoryFilter || mineOnly) && (
                         <button
                             type="button"
                             onClick={() => {
+                                if ((filters as { mine?: boolean }).mine) {
+                                    router.get('/tickets', {}, { preserveState: false });
+                                    return;
+                                }
                                 setSearch('');
                                 setStatusFilter('');
                                 setPriorityFilter('');
                                 setCategoryFilter('');
+                                setMineOnly(false);
                             }}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                         >
                             Reset
                         </button>
@@ -465,28 +491,28 @@ export default function TicketsIndex({
                 {viewMode === 'list' ? (
                     <div className="polaris-card overflow-hidden">
                         {filteredTickets.length === 0 ? (
-                            <div className="px-6 py-14 text-center">
-                                <LifeBuoy className="mx-auto h-9 w-9 text-[var(--crm-text-muted)] opacity-60" />
-                                <p className="mt-3 text-[14px] font-semibold text-[var(--crm-text)]">
+                            <div className="px-6 py-12 text-center">
+                                <LifeBuoy className="mx-auto h-8 w-8 text-[var(--crm-text-muted)] opacity-60" />
+                                <p className="mt-2.5 text-[13px] font-semibold text-[var(--crm-text)]">
                                     No support tickets match your filters
                                 </p>
-                                <p className="mt-1 text-[13px] text-[var(--crm-text-muted)]">
+                                <p className="mt-1 text-[12px] text-[var(--crm-text-muted)]">
                                     Adjust search filters or create a new customer ticket.
                                 </p>
                             </div>
                         ) : (
                             <div className="overflow-x-auto">
-                                <table className="w-full min-w-[820px] text-left text-[14px]">
-                                    <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[13px] font-medium text-[var(--crm-text-muted)]">
+                                <table className="w-full min-w-[820px] text-left text-[13px]">
+                                    <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[11.5px] font-semibold text-[var(--crm-text-muted)]">
                                         <tr>
-                                            <th className="px-4 py-2.5">Ticket</th>
-                                            <th className="px-4 py-2.5">Customer</th>
-                                            <th className="px-4 py-2.5">Category</th>
-                                            <th className="px-4 py-2.5">Priority</th>
-                                            <th className="px-4 py-2.5">Status</th>
-                                            <th className="px-4 py-2.5">SLA</th>
-                                            <th className="px-4 py-2.5">Assignee</th>
-                                            <th className="px-4 py-2.5 text-right">Replies</th>
+                                            <th className="px-3 py-2">Ticket</th>
+                                            <th className="px-3 py-2">Customer</th>
+                                            <th className="px-3 py-2">Category</th>
+                                            <th className="px-3 py-2">Priority</th>
+                                            <th className="px-3 py-2">Status</th>
+                                            <th className="px-3 py-2">SLA</th>
+                                            <th className="px-3 py-2">Assignee</th>
+                                            <th className="px-3 py-2 text-right">Replies</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-[var(--crm-border)]">
@@ -497,48 +523,48 @@ export default function TicketsIndex({
                                             return (
                                                 <tr
                                                     key={ticket.id}
-                                                    className="transition hover:bg-[var(--crm-surface-muted)]"
+                                                    className="transition hover:bg-[var(--crm-surface-muted)]/60"
                                                 >
-                                                    <td className="px-4 py-3">
+                                                    <td className="px-3 py-2">
                                                         <Link
                                                             href={`/tickets/${ticket.id}`}
                                                             className="group block"
                                                         >
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="font-mono text-[12px] font-semibold text-[var(--crm-accent)]">
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="font-mono text-[11px] font-semibold text-[var(--crm-accent)]">
                                                                     {ticket.number}
                                                                 </span>
                                                                 {ticket.sla_at_risk && (
                                                                     <span
                                                                         title="SLA at risk"
-                                                                        className="inline-flex h-2 w-2 rounded-full bg-amber-500"
+                                                                        className="inline-flex h-1.5 w-1.5 rounded-full bg-amber-500"
                                                                     />
                                                                 )}
                                                             </div>
-                                                            <div className="mt-0.5 font-medium text-[var(--crm-text)] group-hover:text-[var(--crm-accent)]">
+                                                            <div className="mt-0.5 text-[13px] font-semibold leading-snug text-[var(--crm-text)] group-hover:text-[var(--crm-accent)]">
                                                                 {ticket.subject}
                                                             </div>
                                                         </Link>
                                                     </td>
-                                                    <td className="px-4 py-3">
-                                                        <div className="font-medium text-[var(--crm-text)]">
+                                                    <td className="px-3 py-2">
+                                                        <div className="text-[12.5px] font-medium text-[var(--crm-text)]">
                                                             {ticket.company?.name ?? '—'}
                                                         </div>
                                                         {ticket.contact && (
-                                                            <div className="text-[12px] text-[var(--crm-text-muted)]">
+                                                            <div className="text-[11px] text-[var(--crm-text-muted)]">
                                                                 {ticket.contact.name}
                                                             </div>
                                                         )}
                                                     </td>
-                                                    <td className="px-4 py-3">
-                                                        <Badge variant={catMeta.variant}>
+                                                    <td className="px-3 py-2">
+                                                        <Badge variant={catMeta.variant} size="sm">
                                                             {catMeta.label}
                                                         </Badge>
                                                     </td>
-                                                    <td className="px-4 py-3">
-                                                        <PriorityBadge priority={ticket.priority} />
+                                                    <td className="px-3 py-2">
+                                                        <PriorityBadge priority={ticket.priority} size="sm" />
                                                     </td>
-                                                    <td className="px-4 py-3">
+                                                    <td className="px-3 py-2">
                                                         {canMutate ? (
                                                             <select
                                                                 value={ticket.status}
@@ -548,7 +574,7 @@ export default function TicketsIndex({
                                                                         e.target.value as TicketStatus,
                                                                     )
                                                                 }
-                                                                className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-1 text-[13px] font-medium text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                                                className="rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 text-[12px] font-medium text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
                                                             >
                                                                 {STATUS_OPTIONS.map((s) => (
                                                                     <option key={s} value={s}>
@@ -557,28 +583,28 @@ export default function TicketsIndex({
                                                                 ))}
                                                             </select>
                                                         ) : (
-                                                            <Badge variant={statusMeta.variant} dot>
+                                                            <Badge variant={statusMeta.variant} size="sm" dot>
                                                                 {statusMeta.label}
                                                             </Badge>
                                                         )}
                                                     </td>
-                                                    <td className="px-4 py-3">
+                                                    <td className="px-3 py-2">
                                                         {sla ? (
-                                                            <Badge variant={sla.variant}>
+                                                            <Badge variant={sla.variant} size="sm">
                                                                 <Clock className="h-3 w-3" />
                                                                 {sla.label}
                                                             </Badge>
                                                         ) : (
-                                                            <span className="text-[var(--crm-text-muted)]">
+                                                            <span className="text-[12px] text-[var(--crm-text-muted)]">
                                                                 —
                                                             </span>
                                                         )}
                                                     </td>
-                                                    <td className="px-4 py-3">
+                                                    <td className="px-3 py-2">
                                                         {ticket.assignee ? (
-                                                            <div className="flex items-center gap-2">
+                                                            <div className="flex items-center gap-1.5">
                                                                 <span
-                                                                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white"
+                                                                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white"
                                                                     style={{
                                                                         backgroundColor:
                                                                             ticket.assignee
@@ -588,19 +614,19 @@ export default function TicketsIndex({
                                                                 >
                                                                     {initials(ticket.assignee.name)}
                                                                 </span>
-                                                                <span className="truncate text-[var(--crm-text)]">
+                                                                <span className="truncate text-[12.5px] text-[var(--crm-text)]">
                                                                     {ticket.assignee.name}
                                                                 </span>
                                                             </div>
                                                         ) : (
-                                                            <span className="text-[var(--crm-text-muted)]">
+                                                            <span className="text-[12px] text-[var(--crm-text-muted)]">
                                                                 Unassigned
                                                             </span>
                                                         )}
                                                     </td>
-                                                    <td className="px-4 py-3 text-right">
-                                                        <span className="inline-flex items-center gap-1 tabular-nums text-[var(--crm-text-muted)]">
-                                                            <MessageSquare className="h-3.5 w-3.5" />
+                                                    <td className="px-3 py-2 text-right">
+                                                        <span className="inline-flex items-center gap-1 text-[12.5px] tabular-nums text-[var(--crm-text-muted)]">
+                                                            <MessageSquare className="h-3 w-3" />
                                                             {ticket.replies_count ?? 0}
                                                         </span>
                                                     </td>

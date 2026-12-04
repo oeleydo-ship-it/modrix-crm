@@ -1,4 +1,5 @@
 import type { DealStage, LeadStatus, PriorityLevel, ProjectStatus, TaskStatus } from './index';
+import type { LeadFormDesignTemplate } from './forms';
 import type { TicketCategory } from './tickets';
 
 export type SetupSectionKey =
@@ -6,17 +7,30 @@ export type SetupSectionKey =
     | 'companies'
     | 'contacts'
     | 'deals'
+    | 'properties'
     | 'sales'
     | 'projects'
     | 'tasks'
     | 'support'
+    | 'collaboration'
+    | 'lead_forms'
     | 'integrations';
 
 export type DocumentTemplateStyle =
     | 'modern_a4'
     | 'classic_a4'
     | 'minimal_a4'
-    | 'executive_a4';
+    | 'executive_a4'
+    | 'corporate_classic'
+    | 'executive_green'
+    | 'modern_minimal'
+    | 'startup_saas'
+    | 'professional_blue'
+    | 'accounting_standard'
+    | 'dark_premium'
+    | 'luxury_gold'
+    | 'technology_enterprise'
+    | 'uae_vat_professional';
 
 export interface DocumentThemeConfig {
     invoice_template_style: DocumentTemplateStyle;
@@ -30,6 +44,30 @@ export interface DocumentThemeConfig {
     legal_address?: string;
     billing_email?: string;
     tax_id?: string;
+    phone?: string;
+    website?: string;
+    cr_number?: string;
+    license_number?: string;
+    bank_name?: string;
+    iban?: string;
+    swift_code?: string;
+    show_company_address?: boolean;
+    show_company_phone?: boolean;
+    show_company_email?: boolean;
+    show_company_website?: boolean;
+    show_company_vat?: boolean;
+    show_company_license?: boolean;
+    show_bank_details?: boolean;
+    show_qr_code?: boolean;
+    show_stamp?: boolean;
+    show_customer_address?: boolean;
+    show_customer_contact?: boolean;
+    show_customer_email?: boolean;
+    show_customer_phone?: boolean;
+    show_customer_vat?: boolean;
+    show_related_deal?: boolean;
+    show_erp_columns?: boolean;
+    show_signatures?: boolean;
 }
 
 export interface TaxPresetItem {
@@ -67,6 +105,26 @@ export interface ModuleSetupConfig {
         require_expected_close_date: boolean;
         ai_auto_score_deals: boolean;
     };
+    properties: {
+        property_prefix: string;
+        default_currency: string;
+        default_commission_rate: number;
+        default_listing_mode: 'lease' | 'sale' | 'both';
+        default_view?: 'list' | 'gallery';
+        enable_for_sale: boolean;
+        enable_for_rent: boolean;
+        enable_sales?: boolean;
+        enable_rentals?: boolean;
+        enable_leasing?: boolean;
+        enable_renewals?: boolean;
+        enable_maintenance?: boolean;
+        enable_photo_gallery: boolean;
+        enable_viewings_maintenance: boolean;
+        enable_one_click_deal: boolean;
+        require_permit_number: boolean;
+        renewal_reminder_days?: number[];
+        default_amenities: string[];
+    };
     sales: {
         invoice_prefix: string;
         quote_prefix: string;
@@ -93,6 +151,23 @@ export interface ModuleSetupConfig {
         document_show_logo: boolean;
         document_show_po_reference: boolean;
         document_footer_note: string;
+        document_show_company_address?: boolean;
+        document_show_company_phone?: boolean;
+        document_show_company_email?: boolean;
+        document_show_company_website?: boolean;
+        document_show_company_vat?: boolean;
+        document_show_company_license?: boolean;
+        document_show_bank_details?: boolean;
+        document_show_qr_code?: boolean;
+        document_show_stamp?: boolean;
+        document_show_customer_address?: boolean;
+        document_show_customer_contact?: boolean;
+        document_show_customer_email?: boolean;
+        document_show_customer_phone?: boolean;
+        document_show_customer_vat?: boolean;
+        document_show_related_deal?: boolean;
+        document_show_erp_columns?: boolean;
+        document_show_signatures?: boolean;
     };
     projects: {
         default_billing_type: 'project_hours' | 'task_hours' | 'fixed_rate';
@@ -125,6 +200,29 @@ export interface ModuleSetupConfig {
         sla_hours: Record<PriorityLevel, number>;
         auto_close_resolved_days: number;
         predefined_replies: PredefinedReplyItem[];
+    };
+    collaboration: {
+        allow_direct_messages: boolean;
+        allow_private_channels: boolean;
+        allow_file_attachments: boolean;
+        allow_message_edit: boolean;
+        allow_message_delete: boolean;
+        allow_reactions: boolean;
+        allow_pinned_messages: boolean;
+        max_attachment_mb: number;
+        retention_days: number;
+    };
+    lead_forms: {
+        default_design_template: LeadFormDesignTemplate;
+        default_theme_color: string;
+        default_hero_badge: string;
+        default_submit_button_text: string;
+        default_success_message: string;
+        default_lead_status: LeadStatus;
+        default_create_deal: boolean;
+        default_deal_stage: DealStage;
+        default_notify_assignee: boolean;
+        show_powered_by: boolean;
     };
     integrations: {
         calendar_sync_enabled: boolean;
@@ -203,4 +301,32 @@ export interface SyncedEmailItem {
     body_text: string | null;
     is_read: boolean;
     sent_at: string | null;
+}
+
+export interface MeetingIntegrationItem {
+    id: number;
+    provider: 'zoom' | 'google_meet' | 'microsoft_teams';
+    provider_label: string;
+    name: string;
+    account_email: string | null;
+    auth_mode: 'oauth' | 'server_to_server' | 'personal_link';
+    default_join_url: string | null;
+    status: 'connected' | 'ready' | 'error' | 'disabled';
+    is_active: boolean;
+    is_default: boolean;
+    last_tested_at: string | null;
+    last_error: string | null;
+    has_oauth_tokens: boolean;
+    has_client_credentials: boolean;
+    account_id: string | null;
+    client_id: string | null;
+    tenant_id: string | null;
+    calendar_connection_id: number | null;
+    settings: {
+        default_duration_minutes: number;
+        waiting_room: boolean;
+        passcode_enabled: boolean;
+        auto_record: boolean;
+    };
+    created_at: string | null;
 }

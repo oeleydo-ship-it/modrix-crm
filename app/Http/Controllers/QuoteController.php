@@ -4,20 +4,24 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Contract;
 use App\Models\Deal;
 use App\Models\Invoice;
+use App\Models\Organization;
 use App\Models\Product;
 use App\Models\PortalComment;
 use App\Models\Quote;
 use App\Models\WorkspacePaymentGateway;
 use App\Services\AuditService;
 use App\Services\BillingPdfService;
+use App\Services\NotificationService;
 use App\Services\WebhookService;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -91,6 +95,20 @@ class QuoteController extends Controller
         $deals = Deal::query()->orderBy('title')->get(['id', 'company_id', 'contact_id', 'title', 'value']);
         [$products, $paymentGateways] = $this->activeBillingCatalog();
 
+        $clientPortal = $quote->company_id
+            ? \App\Models\ClientPortal::query()
+                ->where('company_id', $quote->company_id)
+                ->where('is_active', true)
+                ->first(['id', 'name', 'token', 'allow_quote_acceptance'])
+            : null;
+
+        $tokens = $this->ensureSignTokens($quote);
+        $signatureLinks = [
+            'prepared' => url("/quote-sign/prepared/{$tokens['prepared']}"),
+            'finance' => url("/quote-sign/finance/{$tokens['finance']}"),
+            'customer' => url("/quote-sign/customer/{$tokens['customer']}"),
+        ];
+
         return Inertia::render('Quotes/Show', [
             'quote' => $quote,
             'companies' => $companies,
@@ -99,6 +117,10 @@ class QuoteController extends Controller
             'products' => $products,
             'paymentGateways' => $paymentGateways,
             'documentTheme' => TenantContext::organization()?->documentTemplateConfig(),
+            'clientPortal' => $clientPortal,
+            'clientPortalUrl' => $clientPortal ? url("/portal/{$clientPortal->token}") : null,
+            'publicSignUrl' => $signatureLinks['customer'],
+            'signatureLinks' => $signatureLinks,
         ]);
     }
 
@@ -160,6 +182,16 @@ class QuoteController extends Controller
 
     public function store(Request $request, AuditService $audit): RedirectResponse
     {
+        $org = TenantContext::organization();
+        if ($org && ! $org->hasPlanFeature('quotes')) {
+            return redirect()->back()->with('error', 'Quotations module is not enabled on your current plan. Upgrade your workspace plan in Settings.');
+        }
+        if ($org && ! $org->withinQuota('quotes_limit', $org->quotes()->count())) {
+            $limit = $org->planQuotaLimit('quotes_limit');
+
+            return redirect()->back()->with('error', "Quotation quota reached ({$limit} quotations on your current plan). Upgrade your workspace plan to create more quotations.");
+        }
+
         $validated = $this->validateQuote($request, true);
 
         $quote = DB::transaction(function () use ($validated) {
@@ -394,6 +426,354 @@ class QuoteController extends Controller
 
         return redirect("/invoices/{$invoice->id}")
             ->with('success', "Quote {$quote->number} accepted and converted to Invoice {$invoice->number}.");
+    }
+
+    public function convertToContract(
+        Request $request,
+        Quote $quote,
+        AuditService $audit
+    ): RedirectResponse {
+        $quote->load('lineItems');
+
+        $scopeLines = $quote->lineItems->map(
+            fn ($li) => '- '.$li->description.' (Qty: '.$li->quantity.' × '.number_format((float) $li->unit_price, 2).')'
+        )->implode("\n");
+
+        $termsBody = implode("\n\n", array_filter([
+            "Scope of Deliverables (from Quote {$quote->number}):\n".$scopeLines,
+            $quote->terms_conditions ?: null,
+            $quote->notes ?: null,
+        ]));
+
+        $contract = Contract::create([
+            'org_id' => $quote->org_id,
+            'title' => $quote->title ?: "Agreement for Quote {$quote->number}",
+            'company_id' => $quote->company_id,
+            'contact_id' => $quote->contact_id,
+            'deal_id' => $quote->deal_id,
+            'owner_id' => $request->user()?->id,
+            'status' => 'draft',
+            'value' => $quote->total,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addYear()->toDateString(),
+            'auto_renew' => false,
+            'terms' => $termsBody,
+            'sign_token' => Str::random(48),
+        ]);
+
+        $audit->record('quote.converted_to_contract', 'quote', $quote->id, [
+            'quote_number' => $quote->number,
+            'contract_id' => $contract->id,
+            'contract_number' => $contract->number,
+        ]);
+
+        return redirect("/contracts/{$contract->id}")
+            ->with('success', "Converted Quote {$quote->number} into Contract {$contract->number}.");
+    }
+
+    public function publicSignShow(string $token): Response
+    {
+        return $this->renderPublicSign(null, $token);
+    }
+
+    public function publicSignShowRole(string $role, string $token): Response
+    {
+        return $this->renderPublicSign($role, $token);
+    }
+
+    public function publicSignSubmit(
+        Request $request,
+        string $token,
+        AuditService $audit,
+        WebhookService $webhooks,
+        NotificationService $notifications
+    ): RedirectResponse {
+        return $this->handlePublicSignSubmit($request, null, $token, $audit, $webhooks, $notifications);
+    }
+
+    public function publicSignSubmitRole(
+        Request $request,
+        string $role,
+        string $token,
+        AuditService $audit,
+        WebhookService $webhooks,
+        NotificationService $notifications
+    ): RedirectResponse {
+        return $this->handlePublicSignSubmit($request, $role, $token, $audit, $webhooks, $notifications);
+    }
+
+    private function renderPublicSign(?string $role, string $token): Response
+    {
+        [$quote, $resolvedRole] = $this->resolveQuoteByRoleAndToken($role, $token, [
+            'company:id,name',
+            'contact:id,name,email',
+            'lineItems',
+        ]);
+
+        $org = Organization::query()->findOrFail($quote->org_id);
+        $isWorkspaceStaff = $this->isWorkspaceStaffForOrg($org);
+
+        return Inertia::render('Quotes/PublicSign', [
+            'quote' => $quote,
+            'orgName' => $org->name,
+            'signRole' => $resolvedRole,
+            'signRoleLabel' => $this->signRoleLabel($resolvedRole),
+            'isWorkspaceStaff' => $isWorkspaceStaff,
+            'postUrl' => url("/quote-sign/{$resolvedRole}/{$token}"),
+        ]);
+    }
+
+    private function handlePublicSignSubmit(
+        Request $request,
+        ?string $role,
+        string $token,
+        AuditService $audit,
+        WebhookService $webhooks,
+        NotificationService $notifications
+    ): RedirectResponse {
+        [$quote, $resolvedRole] = $this->resolveQuoteByRoleAndToken($role, $token, ['lineItems']);
+
+        $org = Organization::query()->findOrFail($quote->org_id);
+        $isWorkspaceStaff = $this->isWorkspaceStaffForOrg($org);
+
+        // CRITICAL SECURITY RULE: Workspace staff must NEVER be able to sign Customer Acceptance.
+        if ($resolvedRole === 'customer' && $isWorkspaceStaff) {
+            return redirect()->back()->with(
+                'error',
+                'Workspace staff cannot sign Customer Acceptance. Please share the Customer E-Sign Link with the client.'
+            );
+        }
+
+        if ($resolvedRole === 'prepared' && $quote->prepared_signed_at) {
+            return redirect()->back()->with('error', 'This quotation has already been signed for Prepared By.');
+        }
+
+        if ($resolvedRole === 'finance' && $quote->finance_signed_at) {
+            return redirect()->back()->with('error', 'This quotation has already been signed for Approved By (Finance & Operations).');
+        }
+
+        if ($resolvedRole === 'customer' && $quote->signed_at) {
+            return redirect()->back()->with('error', 'This quotation has already been signed.');
+        }
+
+        $validated = $request->validate([
+            'signer_name' => ['required', 'string', 'max:180'],
+            'signer_email' => ['required', 'email', 'max:180'],
+            'signature_data' => ['required', 'string', 'max:250000'],
+        ]);
+
+        TenantContext::set($org);
+
+        if ($resolvedRole === 'prepared') {
+            $quote->update([
+                'prepared_signed_at' => now(),
+                'prepared_signed_by_name' => trim($validated['signer_name']),
+                'prepared_signed_by_email' => trim($validated['signer_email']),
+                'prepared_signed_ip' => $request->ip(),
+                'prepared_signature_data' => $validated['signature_data'],
+            ]);
+
+            $audit->record('quote.prepared_signed', 'quote', $quote->id, [
+                'number' => $quote->number,
+                'signed_by_name' => $quote->prepared_signed_by_name,
+                'signed_by_email' => $quote->prepared_signed_by_email,
+                'signed_ip' => $quote->prepared_signed_ip,
+            ]);
+
+            return redirect()->back()->with('success', 'Prepared By signature recorded!');
+        }
+
+        if ($resolvedRole === 'finance') {
+            $quote->update([
+                'finance_signed_at' => now(),
+                'finance_signed_by_name' => trim($validated['signer_name']),
+                'finance_signed_by_email' => trim($validated['signer_email']),
+                'finance_signed_ip' => $request->ip(),
+                'finance_signature_data' => $validated['signature_data'],
+            ]);
+
+            $audit->record('quote.finance_signed', 'quote', $quote->id, [
+                'number' => $quote->number,
+                'signed_by_name' => $quote->finance_signed_by_name,
+                'signed_by_email' => $quote->finance_signed_by_email,
+                'signed_ip' => $quote->finance_signed_ip,
+            ]);
+
+            return redirect()->back()->with('success', 'Finance & Operations approval signature recorded!');
+        }
+
+        $invoice = DB::transaction(function () use ($quote, $validated, $request) {
+            $quote->update([
+                'status' => 'accepted',
+                'signed_at' => now(),
+                'signed_by_name' => trim($validated['signer_name']),
+                'signed_by_email' => trim($validated['signer_email']),
+                'signed_ip' => $request->ip(),
+                'signature_data' => $validated['signature_data'],
+            ]);
+
+            $existingInvoice = Invoice::withoutGlobalScopes()
+                ->where('org_id', $quote->org_id)
+                ->where('quote_id', $quote->id)
+                ->first();
+
+            if ($existingInvoice) {
+                return $existingInvoice;
+            }
+
+            $inv = Invoice::create([
+                'org_id' => $quote->org_id,
+                'quote_id' => $quote->id,
+                'company_id' => $quote->company_id,
+                'contact_id' => $quote->contact_id,
+                'title' => $quote->title,
+                'status' => 'draft',
+                'issue_date' => now()->toDateString(),
+                'due_date' => now()->addDays(30)->toDateString(),
+                'currency' => $quote->currency ?: 'USD',
+                'tax_rate' => $quote->tax_rate,
+                'discount' => $quote->discount,
+                'notes' => $quote->notes,
+                'requested_payment_methods' => $quote->requested_payment_methods,
+                'preferred_payment_method' => $quote->preferred_payment_method,
+                'payment_gateway_id' => $quote->payment_gateway_id,
+                'payment_instructions' => $quote->payment_instructions,
+                'terms_conditions' => $quote->terms_conditions,
+                'po_number' => $quote->po_number,
+                'reference' => $quote->reference,
+            ]);
+
+            $items = $quote->lineItems->map(fn ($item) => [
+                'description' => $item->description,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'position' => $item->position,
+            ])->all();
+
+            $inv->syncLineItems($items);
+
+            return $inv;
+        });
+
+        $audit->record('quote.signed', 'quote', $quote->id, [
+            'number' => $quote->number,
+            'signed_by_name' => $quote->signed_by_name,
+            'signed_by_email' => $quote->signed_by_email,
+            'signed_ip' => $quote->signed_ip,
+            'invoice_id' => $invoice->id,
+        ]);
+
+        foreach ($org->users()->pluck('users.id') as $uid) {
+            $notifications->notify(
+                (int) $uid,
+                'quote.signed',
+                "Quote {$quote->number} E-Signed!",
+                "Signed by {$quote->signed_by_name} ({$quote->signed_by_email})",
+                "/quotes/{$quote->id}",
+                $org->id
+            );
+        }
+
+        $webhooks->dispatch('quote.signed', [
+            'quote_id' => $quote->id,
+            'number' => $quote->number,
+            'signed_by_name' => $quote->signed_by_name,
+            'signed_by_email' => $quote->signed_by_email,
+            'signed_at' => $quote->signed_at?->toIso8601String(),
+            'invoice_id' => $invoice->id,
+        ]);
+
+        return redirect()->back()->with('success', 'Quotation signed and accepted!');
+    }
+
+    /**
+     * @return array{0: Quote, 1: 'prepared'|'finance'|'customer'}
+     */
+    private function resolveQuoteByRoleAndToken(?string $role, string $token, array $with = []): array
+    {
+        $query = Quote::withoutGlobalScopes()->with($with);
+
+        if ($role === 'prepared') {
+            return [$query->where('prepared_sign_token', $token)->firstOrFail(), 'prepared'];
+        }
+
+        if ($role === 'finance') {
+            return [$query->where('finance_sign_token', $token)->firstOrFail(), 'finance'];
+        }
+
+        if ($role === 'customer') {
+            return [$query->where('sign_token', $token)->firstOrFail(), 'customer'];
+        }
+
+        $quote = $query->where(function ($q) use ($token) {
+            $q->where('sign_token', $token)
+                ->orWhere('prepared_sign_token', $token)
+                ->orWhere('finance_sign_token', $token);
+        })->firstOrFail();
+
+        if ($quote->prepared_sign_token === $token) {
+            return [$quote, 'prepared'];
+        }
+
+        if ($quote->finance_sign_token === $token) {
+            return [$quote, 'finance'];
+        }
+
+        return [$quote, 'customer'];
+    }
+
+    private function signRoleLabel(string $role): string
+    {
+        return match ($role) {
+            'prepared' => 'Prepared By',
+            'finance' => 'Approved By (Finance & Operations)',
+            default => 'Customer Acceptance',
+        };
+    }
+
+    private function isWorkspaceStaffForOrg(Organization $org): bool
+    {
+        if (! auth()->check()) {
+            return false;
+        }
+
+        return $org->users()->where('users.id', auth()->id())->exists();
+    }
+
+    /**
+     * @return array{prepared: string, finance: string, customer: string}
+     */
+    private function ensureSignTokens(Quote $quote): array
+    {
+        $updates = [];
+
+        $prepared = $quote->prepared_sign_token;
+        if (empty($prepared)) {
+            $prepared = Str::random(48);
+            $updates['prepared_sign_token'] = $prepared;
+        }
+
+        $finance = $quote->finance_sign_token;
+        if (empty($finance)) {
+            $finance = Str::random(48);
+            $updates['finance_sign_token'] = $finance;
+        }
+
+        $customer = $quote->sign_token;
+        if (empty($customer)) {
+            $customer = Str::random(48);
+            $updates['sign_token'] = $customer;
+        }
+
+        if ($updates !== []) {
+            $quote->updateQuietly($updates);
+        }
+
+        return [
+            'prepared' => $prepared,
+            'finance' => $finance,
+            'customer' => $customer,
+        ];
     }
 
     public function createFromDeal(Request $request, Deal $deal, AuditService $audit): RedirectResponse

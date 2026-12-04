@@ -15,7 +15,10 @@ class TimeEntry extends Model
         'task_id',
         'project_id',
         'user_id',
+        'invoice_id',
         'hours',
+        'is_billable',
+        'hourly_rate',
         'note',
         'logged_at',
     ];
@@ -24,6 +27,8 @@ class TimeEntry extends Model
     {
         return [
             'hours' => 'decimal:2',
+            'is_billable' => 'boolean',
+            'hourly_rate' => 'decimal:2',
             'logged_at' => 'datetime',
         ];
     }

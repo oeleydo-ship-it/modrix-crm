@@ -4,6 +4,19 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\QuoteController;
 use Illuminate\Support\Facades\Route;
 
+// Public Quote E-Signature Routes (no auth or org middleware)
+Route::get('/quote-sign/{role}/{token}', [QuoteController::class, 'publicSignShowRole'])
+    ->whereIn('role', ['prepared', 'finance', 'customer'])
+    ->name('quotes.public.role.show');
+Route::post('/quote-sign/{role}/{token}', [QuoteController::class, 'publicSignSubmitRole'])
+    ->whereIn('role', ['prepared', 'finance', 'customer'])
+    ->middleware('throttle:15,1')
+    ->name('quotes.public.role.sign');
+Route::get('/quote-sign/{token}', [QuoteController::class, 'publicSignShow'])->name('quotes.public.show');
+Route::post('/quote-sign/{token}', [QuoteController::class, 'publicSignSubmit'])
+    ->middleware('throttle:15,1')
+    ->name('quotes.public.sign');
+
 Route::middleware(['auth', 'org'])->group(function () {
     Route::get('/quotes', [QuoteController::class, 'index'])->name('quotes.index');
     Route::get('/quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
@@ -26,6 +39,7 @@ Route::middleware(['auth', 'org'])->group(function () {
         Route::post('/quotes/{quote}/send', [QuoteController::class, 'markSent'])->name('quotes.send');
         Route::post('/quotes/{quote}/accept', [QuoteController::class, 'accept'])->name('quotes.accept');
         Route::post('/quotes/{quote}/decline', [QuoteController::class, 'decline'])->name('quotes.decline');
+        Route::post('/quotes/{quote}/convert-contract', [QuoteController::class, 'convertToContract'])->name('quotes.convert-contract');
         Route::post('/quotes/{quote}/duplicate', [QuoteController::class, 'duplicate'])->name('quotes.duplicate');
         Route::post('/quotes/{quote}/comments', [QuoteController::class, 'addComment'])->name('quotes.comments.store');
 

@@ -9,3 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('modrix:reminders')->everyMinute();
+Schedule::command('whatsapp:process-followups')->everyMinute();
+Schedule::command('modrix:sync-accounts')->everyFiveMinutes();
+Schedule::command('modrix:process-subscriptions')->hourly();

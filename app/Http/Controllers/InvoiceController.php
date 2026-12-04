@@ -174,12 +174,16 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function downloadPdf(Invoice $invoice, BillingPdfService $pdf): HttpResponse
+    public function downloadPdf(Request $request, Invoice $invoice, BillingPdfService $pdf): HttpResponse
     {
         $org = TenantContext::organization();
         abort_if(! $org, 403);
 
-        $binary = $pdf->renderInvoicePdf($invoice, $org->name);
+        $binary = $pdf->renderInvoicePdf($invoice, $org->name, [
+            'template' => $request->query('template'),
+            'accent' => $request->query('accent'),
+            'font' => $request->query('font'),
+        ]);
         $filename = preg_replace('/[^A-Za-z0-9\-_]/', '-', (string) $invoice->number).'.pdf';
 
         return response($binary, 200, [
@@ -590,31 +594,113 @@ class InvoiceController extends Controller
         AuditService $audit
     ): RedirectResponse {
         $validated = $request->validate([
-            'hourly_rate' => ['required', 'numeric', 'min:0.01'],
+            'hourly_rate' => ['nullable', 'numeric', 'min:0'],
+            'time_entry_ids' => ['nullable', 'array'],
+            'time_entry_ids.*' => ['integer'],
+            'milestone_ids' => ['nullable', 'array'],
+            'milestone_ids.*' => ['integer'],
+            'task_ids' => ['nullable', 'array'],
+            'task_ids.*' => ['integer'],
+            'expense_ids' => ['nullable', 'array'],
+            'expense_ids.*' => ['integer'],
             'due_date' => ['nullable', 'date'],
             'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string'],
         ]);
 
-        $entries = TimeEntry::query()
+        $hasExplicitSelection = $request->hasAny([
+            'time_entry_ids',
+            'milestone_ids',
+            'task_ids',
+            'expense_ids',
+        ]);
+
+        $timeEntryQuery = TimeEntry::query()
             ->where('project_id', $project->id)
             ->whereNull('invoice_id')
-            ->with(['task:id,title', 'user:id,name'])
+            ->where('is_billable', true)
+            ->where(function ($q) {
+                $q->whereNull('task_id')
+                    ->orWhereHas('task', fn ($tq) => $tq->where('is_billable', true));
+            })
+            ->with(['task:id,title,is_billable,hourly_rate', 'user:id,name'])
             ->orderBy('logged_at')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
 
-        if ($entries->isEmpty()) {
+        if ($hasExplicitSelection) {
+            $selectedTimeIds = array_map('intval', $validated['time_entry_ids'] ?? []);
+            $entries = count($selectedTimeIds) > 0
+                ? $timeEntryQuery->whereIn('id', $selectedTimeIds)->get()
+                : collect();
+        } else {
+            $entries = $timeEntryQuery->get();
+        }
+
+        $selectedMilestoneIds = array_map('intval', $validated['milestone_ids'] ?? []);
+        $milestones = count($selectedMilestoneIds) > 0
+            ? $project->milestones()
+                ->whereIn('id', $selectedMilestoneIds)
+                ->where('completed', true)
+                ->whereNull('invoice_id')
+                ->orderBy('due_date')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        $selectedTaskIds = array_map('intval', $validated['task_ids'] ?? []);
+        $tasks = count($selectedTaskIds) > 0
+            ? $project->tasks()
+                ->whereIn('id', $selectedTaskIds)
+                ->where('is_billable', true)
+                ->whereNull('invoice_id')
+                ->where('fixed_amount', '>', 0)
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        $selectedExpenseIds = array_map('intval', $validated['expense_ids'] ?? []);
+        $expenses = count($selectedExpenseIds) > 0
+            ? $project->expenses()
+                ->whereIn('id', $selectedExpenseIds)
+                ->where('billable', true)
+                ->whereNull('invoice_id')
+                ->orderBy('expense_date')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        if ($entries->isEmpty() && $milestones->isEmpty() && $tasks->isEmpty() && $expenses->isEmpty()) {
             return redirect()->back()->withErrors([
-                'time_entries' => 'No unbilled time entries found for this project.',
+                'time_entries' => 'No unbilled billable items selected for this project.',
             ]);
         }
 
-        $project->loadMissing('deal:id,contact_id');
-        $hourlyRate = round((float) $validated['hourly_rate'], 2);
+        $hourlyRate = round((float) ($validated['hourly_rate'] ?? 0), 2);
+        if ($entries->isNotEmpty() && $hourlyRate <= 0) {
+            $missingRate = $entries->contains(fn ($e) => ((float) ($e->hourly_rate ?? $e->task?->hourly_rate ?? 0)) <= 0);
+            if ($missingRate) {
+                return redirect()->back()->withErrors([
+                    'hourly_rate' => 'Please enter an hourly rate greater than 0 for billable time entries.',
+                ]);
+            }
+        }
 
-        $invoice = DB::transaction(function () use ($project, $entries, $validated, $hourlyRate) {
+        $project->loadMissing('deal:id,contact_id');
+        $totalMilestonesCount = max(1, $project->milestones()->count());
+        $defaultMilestoneAmount = round((float) ($project->budget ?? 0) / $totalMilestonesCount, 2);
+
+        $invoice = DB::transaction(function () use (
+            $project,
+            $entries,
+            $milestones,
+            $tasks,
+            $expenses,
+            $validated,
+            $hourlyRate,
+            $defaultMilestoneAmount
+        ) {
             $invoice = Invoice::create([
                 'project_id' => $project->id,
                 'company_id' => $project->company_id,
@@ -625,28 +711,91 @@ class InvoiceController extends Controller
                 'currency' => 'USD',
                 'tax_rate' => $validated['tax_rate'] ?? 0,
                 'discount' => $validated['discount'] ?? 0,
-                'notes' => $validated['notes'] ?? "Time & materials invoice for project \"{$project->name}\".",
+                'notes' => $validated['notes'] ?? "Project billing invoice for \"{$project->name}\".",
             ]);
 
-            $items = $entries->values()->map(function ($entry, $idx) use ($hourlyRate) {
+            $items = [];
+            $pos = 1;
+
+            foreach ($milestones as $milestone) {
+                $amount = round((float) ($milestone->amount ?? $defaultMilestoneAmount), 2);
+                if ($amount <= 0) {
+                    continue;
+                }
+                $items[] = [
+                    'description' => mb_substr("Milestone: {$milestone->title}", 0, 255),
+                    'quantity' => 1,
+                    'unit_price' => $amount,
+                    'position' => $pos++,
+                ];
+            }
+
+            foreach ($tasks as $task) {
+                $amount = round((float) $task->fixed_amount, 2);
+                if ($amount <= 0) {
+                    continue;
+                }
+                $items[] = [
+                    'description' => mb_substr("Task: {$task->title}", 0, 255),
+                    'quantity' => 1,
+                    'unit_price' => $amount,
+                    'position' => $pos++,
+                ];
+            }
+
+            foreach ($entries as $entry) {
                 $prefix = $entry->task ? "{$entry->task->title}: " : '';
                 $note = $entry->note ?: 'Billable project work';
                 $who = $entry->user ? " ({$entry->user->name})" : '';
-                $description = mb_substr("{$prefix}{$note}{$who}", 0, 255);
+                $rate = round((float) ($entry->hourly_rate ?? $entry->task?->hourly_rate ?? $hourlyRate), 2);
 
-                return [
-                    'description' => $description,
+                $items[] = [
+                    'description' => mb_substr("{$prefix}{$note}{$who}", 0, 255),
                     'quantity' => (float) $entry->hours,
-                    'unit_price' => $hourlyRate,
-                    'position' => $idx + 1,
+                    'unit_price' => $rate,
+                    'position' => $pos++,
                 ];
-            })->all();
+            }
+
+            foreach ($expenses as $expense) {
+                $amount = round((float) $expense->amount, 2);
+                if ($amount <= 0) {
+                    continue;
+                }
+                $vendor = $expense->vendor ? " ({$expense->vendor})" : '';
+                $items[] = [
+                    'description' => mb_substr("Expense: {$expense->title}{$vendor}", 0, 255),
+                    'quantity' => 1,
+                    'unit_price' => $amount,
+                    'position' => $pos++,
+                ];
+            }
 
             $invoice->syncLineItems($items);
 
-            TimeEntry::query()
-                ->whereIn('id', $entries->pluck('id'))
-                ->update(['invoice_id' => $invoice->id]);
+            if ($entries->isNotEmpty()) {
+                TimeEntry::query()
+                    ->whereIn('id', $entries->pluck('id'))
+                    ->update(['invoice_id' => $invoice->id]);
+            }
+
+            if ($milestones->isNotEmpty()) {
+                $project->milestones()
+                    ->whereIn('id', $milestones->pluck('id'))
+                    ->update(['invoice_id' => $invoice->id]);
+            }
+
+            if ($tasks->isNotEmpty()) {
+                $project->tasks()
+                    ->whereIn('id', $tasks->pluck('id'))
+                    ->update(['invoice_id' => $invoice->id]);
+            }
+
+            if ($expenses->isNotEmpty()) {
+                $project->expenses()
+                    ->whereIn('id', $expenses->pluck('id'))
+                    ->update(['invoice_id' => $invoice->id]);
+            }
 
             return $invoice->fresh(['lineItems']);
         });
@@ -655,12 +804,15 @@ class InvoiceController extends Controller
             'number' => $invoice->number,
             'project_id' => $project->id,
             'entries_count' => $entries->count(),
+            'milestones_count' => $milestones->count(),
+            'tasks_count' => $tasks->count(),
+            'expenses_count' => $expenses->count(),
             'hourly_rate' => $hourlyRate,
             'total' => $invoice->total,
         ]);
 
         return redirect("/invoices/{$invoice->id}")
-            ->with('success', "Created Invoice {$invoice->number} from {$entries->count()} unbilled time entries.");
+            ->with('success', "Created Invoice {$invoice->number} for project \"{$project->name}\".");
     }
 
     private function activeBillingCatalog(): array

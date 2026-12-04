@@ -15,6 +15,9 @@ class Webhook extends Model
         'events',
         'active',
         'secret_prefix',
+        'last_triggered_at',
+        'last_status_code',
+        'last_error',
     ];
 
     protected function casts(): array
@@ -22,6 +25,8 @@ class Webhook extends Model
         return [
             'events' => 'array',
             'active' => 'boolean',
+            'last_triggered_at' => 'datetime',
+            'last_status_code' => 'integer',
         ];
     }
 }

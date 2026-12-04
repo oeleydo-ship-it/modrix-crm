@@ -43,7 +43,16 @@ class AiController extends Controller
         return Inertia::render('Ai/Insights', [
             'insights' => $insights,
             'conversations' => $conversations,
+            'radar' => $this->ai->buildAttentionRadar($org),
         ]);
+    }
+
+    public function radar(Request $request): JsonResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        return response()->json($this->ai->buildAttentionRadar($org));
     }
 
     public function scanInsights(Request $request): RedirectResponse|JsonResponse
@@ -110,7 +119,7 @@ class AiController extends Controller
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:4000'],
-            'context_type' => ['nullable', 'string', 'in:organization,company,contact,deal,project,task'],
+            'context_type' => ['nullable', 'string', 'in:organization,company,contact,lead,deal,project,task,invoice,quote,marketing,settings'],
             'context_id' => ['nullable', 'integer', 'min:1'],
             'conversation_id' => ['nullable', 'integer', 'min:1'],
         ]);
@@ -132,6 +141,40 @@ class AiController extends Controller
         }
 
         return response()->json($result);
+    }
+
+    public function executeAction(Request $request): RedirectResponse|JsonResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        $validated = $request->validate([
+            'action_type' => ['required', 'string', 'max:100'],
+            'target_id' => ['nullable', 'integer', 'min:1'],
+            'payload' => ['nullable', 'array'],
+        ]);
+
+        try {
+            $result = $this->ai->executeWorkspaceAction(
+                org: $org,
+                user: $request->user(),
+                actionType: $validated['action_type'],
+                targetId: isset($validated['target_id']) ? (int) $validated['target_id'] : null,
+                payload: $validated['payload'] ?? [],
+            );
+        } catch (DomainException $e) {
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return response()->json($result);
+        }
+
+        return redirect()->back()->with('success', $result['message']);
     }
 
     public function scoreDeal(Request $request, Deal $deal): RedirectResponse|JsonResponse

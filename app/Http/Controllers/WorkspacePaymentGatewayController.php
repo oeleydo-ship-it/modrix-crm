@@ -22,6 +22,10 @@ class WorkspacePaymentGatewayController extends Controller
         $org = TenantContext::organization();
         abort_if(! $org, 403, 'No active workspace.');
 
+        if (! $org->hasPlanFeature('payment_gateways')) {
+            return redirect()->back()->with('error', 'Payment gateways are not enabled on your current plan. Upgrade your workspace plan in Settings.');
+        }
+
         $validated = $request->validate([
             'provider' => ['required', 'string', Rule::in(WorkspacePaymentGateway::PROVIDERS)],
             'display_name' => ['required', 'string', 'max:120'],

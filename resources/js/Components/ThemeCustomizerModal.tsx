@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
     DEFAULT_ADMIN_THEME,
+    FONT_FAMILY_STACKS,
     THEME_PRESETS,
     normalizeTheme,
     setLocalPreviewTheme,
@@ -19,6 +20,8 @@ import {
 import type {
     AdminTheme,
     AdminThemeDensity,
+    AdminThemeFontFamily,
+    AdminThemeFontSize,
     AdminThemeMode,
     AdminThemeRadius,
 } from '@/types';
@@ -56,6 +59,7 @@ const COLOR_FIELDS: Array<{
 
 const RADIUS_OPTIONS: Array<{ value: AdminThemeRadius; label: string }> = [
     { value: '6', label: '6px' },
+    { value: '8', label: '8px' },
     { value: '10', label: '10px' },
     { value: '12', label: '12px' },
     { value: '14', label: '14px' },
@@ -64,6 +68,30 @@ const RADIUS_OPTIONS: Array<{ value: AdminThemeRadius; label: string }> = [
 const DENSITY_OPTIONS: Array<{ value: AdminThemeDensity; label: string; hint: string }> = [
     { value: 'compact', label: 'Compact', hint: '13px dense rows' },
     { value: 'comfortable', label: 'Comfortable', hint: 'Extra breathing room' },
+];
+
+const FONT_FAMILY_OPTIONS: Array<{
+    value: AdminThemeFontFamily;
+    label: string;
+    hint: string;
+}> = [
+    { value: 'inter', label: 'Inter', hint: 'Clean SaaS standard' },
+    { value: 'plus_jakarta', label: 'Plus Jakarta', hint: 'Modern geometric' },
+    { value: 'dm_sans', label: 'DM Sans', hint: 'Crisp & friendly' },
+    { value: 'ibm_plex', label: 'IBM Plex', hint: 'Enterprise neutral' },
+    { value: 'system', label: 'System UI', hint: 'Native OS font' },
+    { value: 'jetbrains_mono', label: 'JetBrains Mono', hint: 'Technical monospace' },
+];
+
+const FONT_SIZE_OPTIONS: Array<{
+    value: AdminThemeFontSize;
+    label: string;
+    hint: string;
+}> = [
+    { value: '13', label: '13px', hint: 'Compact' },
+    { value: '14', label: '14px', hint: 'Default' },
+    { value: '15', label: '15px', hint: 'Medium' },
+    { value: '16', label: '16px', hint: 'Large' },
 ];
 
 export default function ThemeCustomizerModal({
@@ -79,11 +107,13 @@ export default function ThemeCustomizerModal({
     const [draft, setDraft] = useState<AdminTheme>(() => normalizeTheme(activeTheme));
     const [saving, setSaving] = useState(false);
     const [savedLocalNotice, setSavedLocalNotice] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
 
     useEffect(() => {
         if (open) {
             setDraft(normalizeTheme(activeTheme));
             setSavedLocalNotice(false);
+            setSaveError(null);
         }
     }, [open, activeTheme]);
 
@@ -159,14 +189,27 @@ export default function ThemeCustomizerModal({
     const handleSaveWorkspace = () => {
         if (!canManageWorkspace || saving) return;
         setSaving(true);
+        setSaveError(null);
         router.patch(
             '/settings/theme',
-            { ...draft },
+            {
+                ...draft,
+                fontFamily: draft.fontFamily ?? 'inter',
+                fontSize: draft.fontSize ?? '14',
+            },
             {
                 preserveScroll: true,
                 onSuccess: () => {
                     setLocalPreviewTheme(null, orgId);
                     onClose();
+                },
+                onError: (errors) => {
+                    const first = Object.values(errors ?? {})[0];
+                    setSaveError(
+                        typeof first === 'string'
+                            ? first
+                            : 'Failed to save workspace theme. Please check your values.',
+                    );
                 },
                 onFinish: () => setSaving(false),
             },
@@ -425,7 +468,7 @@ export default function ThemeCustomizerModal({
                         <span className="mb-2 block text-xs font-semibold text-[var(--crm-text)]">
                             Card Corner Radius
                         </span>
-                        <div className="grid grid-cols-4 gap-2">
+                        <div className="grid grid-cols-5 gap-2">
                             {RADIUS_OPTIONS.map((opt) => {
                                 const active = draft.radius === opt.value;
                                 return (
@@ -445,10 +488,78 @@ export default function ThemeCustomizerModal({
                             })}
                         </div>
                     </div>
+
+                    {/* Typography (Font Family) */}
+                    <div>
+                        <span className="mb-2 block text-xs font-semibold text-[var(--crm-text)]">
+                            Typography
+                        </span>
+                        <div className="grid grid-cols-2 gap-2">
+                            {FONT_FAMILY_OPTIONS.map((opt) => {
+                                const active = (draft.fontFamily ?? 'inter') === opt.value;
+                                return (
+                                    <button
+                                        key={opt.value}
+                                        type="button"
+                                        onClick={() => updateDraft({ fontFamily: opt.value })}
+                                        style={{ fontFamily: FONT_FAMILY_STACKS[opt.value] }}
+                                        className={`rounded-xl border px-3 py-2 text-left transition ${
+                                            active
+                                                ? 'border-[var(--crm-accent)] bg-[var(--crm-surface-muted)] ring-1 ring-[var(--crm-accent)]'
+                                                : 'border-[var(--crm-border)] hover:border-[var(--crm-border-strong)]'
+                                        }`}
+                                    >
+                                        <div className="text-xs font-semibold text-[var(--crm-text)]">
+                                            {opt.label}
+                                        </div>
+                                        <div className="text-[11px] text-[var(--crm-text-muted)]">
+                                            {opt.hint}
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Base Font Size */}
+                    <div>
+                        <span className="mb-2 block text-xs font-semibold text-[var(--crm-text)]">
+                            Base Font Size
+                        </span>
+                        <div className="grid grid-cols-4 gap-2">
+                            {FONT_SIZE_OPTIONS.map((opt) => {
+                                const active = (draft.fontSize ?? '14') === opt.value;
+                                return (
+                                    <button
+                                        key={opt.value}
+                                        type="button"
+                                        onClick={() => updateDraft({ fontSize: opt.value })}
+                                        className={`rounded-xl border px-2 py-2 text-center transition ${
+                                            active
+                                                ? 'border-[var(--crm-accent)] bg-[var(--crm-surface-muted)] ring-1 ring-[var(--crm-accent)]'
+                                                : 'border-[var(--crm-border)] hover:border-[var(--crm-border-strong)]'
+                                        }`}
+                                    >
+                                        <div className="text-xs font-semibold text-[var(--crm-text)]">
+                                            {opt.label}
+                                        </div>
+                                        <div className="text-[10.5px] text-[var(--crm-text-muted)]">
+                                            {opt.hint}
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
                 </div>
 
                 {/* Footer */}
                 <div className="space-y-2.5 border-t border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-5 py-3.5">
+                    {saveError && (
+                        <p className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11.5px] font-medium text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">
+                            {saveError}
+                        </p>
+                    )}
                     {!canManageWorkspace && (
                         <p className="flex items-center gap-1.5 text-[11px] text-[var(--crm-text-muted)]">
                             <Monitor className="h-3.5 w-3.5 shrink-0" />

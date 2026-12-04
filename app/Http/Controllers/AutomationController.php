@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Automation;
 use App\Models\AutomationRun;
+use App\Models\LeadForm;
 use App\Models\Project;
 use App\Services\AuditService;
 use App\Services\AutomationEngine;
@@ -55,11 +56,16 @@ class AutomationController extends Controller
             ->orderBy('users.name')
             ->get(['users.id', 'users.name', 'users.email', 'users.avatar_color', 'users.title']);
 
+        $leadForms = LeadForm::query()
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
+
         return Inertia::render('Automations/Index', [
             'automations' => $automations,
             'runs' => $runs,
             'projects' => $projects,
             'members' => $members,
+            'leadForms' => $leadForms,
             'recipes' => $this->recipes(),
         ]);
     }
@@ -201,12 +207,15 @@ class AutomationController extends Controller
             'conditions.lead_status' => ['nullable', 'string', 'max:64'],
             'conditions.priority' => ['nullable', 'string', 'max:64'],
             'conditions.min_lead_score' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'conditions.form_id' => ['nullable', 'integer', Rule::exists('lead_forms', 'id')->where('org_id', $orgId)],
             'actions' => ['required', 'array', 'min:1'],
             'actions.*.type' => ['required', 'string', Rule::in(Automation::ACTION_TYPES)],
             'actions.*.title' => ['nullable', 'string', 'max:255'],
             'actions.*.description' => ['nullable', 'string', 'max:1000'],
-            'actions.*.body' => ['nullable', 'string', 'max:1000'],
+            'actions.*.body' => ['nullable', 'string', 'max:4000'],
             'actions.*.subject' => ['nullable', 'string', 'max:255'],
+            'actions.*.to' => ['nullable', 'string', 'max:255'],
+            'actions.*.demo_url' => ['nullable', 'string', 'max:500'],
             'actions.*.activity_type' => ['nullable', 'string', Rule::in(['call', 'email', 'meeting', 'note'])],
             'actions.*.project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('org_id', $orgId)],
             'actions.*.assignee_id' => ['nullable', 'integer', Rule::exists('organization_user', 'user_id')->where('org_id', $orgId)],
@@ -250,6 +259,29 @@ class AutomationController extends Controller
     private function recipes(): array
     {
         return [
+            [
+                'id' => 'lead-form-send-demo-link',
+                'name' => 'Lead Form Submitted → Send Demo Link Email',
+                'description' => 'When a client submits a demo request form, automatically email them the demo URL and log the email activity.',
+                'category' => 'Lead Capture & Sales',
+                'trigger_event' => 'lead_form.submitted',
+                'conditions' => null,
+                'actions' => [
+                    [
+                        'type' => 'send_email',
+                        'to' => '{{email}}',
+                        'subject' => 'Your Demo Link — {{form_name}}',
+                        'demo_url' => 'https://cal.com/your-team/demo',
+                        'body' => "Hi {{name}},\n\nThank you for requesting a demo! You can access your demo link below:\n{{demo_url}}\n\nBest regards,\nThe Team",
+                    ],
+                    [
+                        'type' => 'create_activity',
+                        'activity_type' => 'email',
+                        'subject' => 'Auto-sent demo link email',
+                        'body' => 'Sent demo URL to {{email}} upon form submission.',
+                    ],
+                ],
+            ],
             [
                 'id' => 'enterprise-deal-kickoff',
                 'name' => 'Enterprise Deal Won → Onboarding Kickoff',

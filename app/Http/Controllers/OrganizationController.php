@@ -36,9 +36,15 @@ class OrganizationController extends Controller
                 'seats_limit' => $provisioning['seats_limit'],
                 'ai_credits_used' => 0,
                 'ai_credits_limit' => $provisioning['ai_credits_limit'],
+                'settings' => array_merge(Organization::defaultSettings(), [
+                    'onboarding_completed' => false,
+                    'onboarding_guide_dismissed' => false,
+                ]),
             ]);
 
             $organization->users()->attach($user->id, ['role' => 'owner']);
+
+            app(\App\Services\WorkspaceStarterTemplateService::class)->seedForOrganization($organization, $user);
 
             return $organization;
         });
@@ -51,7 +57,7 @@ class OrganizationController extends Controller
             'plan' => $organization->plan,
         ]);
 
-        return redirect('/')->with('success', "Workspace \"{$organization->name}\" created.");
+        return redirect('/onboarding')->with('success', "Workspace \"{$organization->name}\" created. Select the modules and features you need.");
     }
 
     public function switch(Request $request): RedirectResponse

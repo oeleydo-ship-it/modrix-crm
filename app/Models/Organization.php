@@ -79,13 +79,13 @@ class Organization extends Model
         return [
             'preset' => 'polaris-classic',
             'mode' => 'light',
-            'sidebarBg' => '#1A1A1A',
-            'sidebarText' => '#E3E3E3',
-            'canvasBg' => '#F1F1F1',
+            'sidebarBg' => '#102D84',
+            'sidebarText' => '#FFFFFF',
+            'canvasBg' => '#F3F3F3',
             'cardBg' => '#FFFFFF',
-            'primaryColor' => '#303030',
-            'accentColor' => '#008060',
-            'radius' => '12',
+            'primaryColor' => '#102D84',
+            'accentColor' => '#102D84',
+            'radius' => '8',
             'density' => 'compact',
         ];
     }
@@ -96,6 +96,17 @@ class Organization extends Model
     public function resolvedTheme(): array
     {
         $saved = is_array($this->theme) ? array_filter($this->theme, fn ($v) => $v !== null && $v !== '') : [];
+
+        // Upgrade legacy unmodified default themes to the #102D84 Modrix Navy & Blue default
+        if (
+            (($saved['preset'] ?? 'polaris-classic') === 'polaris-classic')
+            && (
+                (($saved['sidebarBg'] ?? '#1A1A1A') === '#1A1A1A' && ($saved['primaryColor'] ?? '#303030') === '#303030')
+                || (($saved['sidebarBg'] ?? '') === '#032D60' && ($saved['primaryColor'] ?? '') === '#0176D3')
+            )
+        ) {
+            return self::defaultTheme();
+        }
 
         return array_merge(self::defaultTheme(), array_map('strval', $saved));
     }
@@ -116,8 +127,32 @@ class Organization extends Model
             'invoice_payment_terms' => 30,
             'company_address' => '',
             'billing_email' => '',
+            'legal_name' => '',
+            'tagline' => '',
+            'industry' => '',
+            'business_type' => '',
+            'city' => '',
+            'state' => '',
+            'country' => '',
+            'postal_code' => '',
+            'business_email' => '',
+            'support_email' => '',
+            'phone' => '',
+            'mobile' => '',
+            'website' => '',
+            'tax_id' => '',
+            'cr_number' => '',
+            'license_number' => '',
+            'bank_name' => '',
+            'iban' => '',
+            'swift_code' => '',
             'ai_auto_score_deals' => true,
             'ai_weekly_digest' => true,
+            'onboarding_completed' => true,
+            'onboarding_completed_at' => '',
+            'onboarding_focus_areas' => [],
+            'onboarding_display_mode' => 'all',
+            'onboarding_guide_dismissed' => false,
         ];
     }
 
@@ -141,8 +176,36 @@ class Organization extends Model
             'invoice_payment_terms' => (int) $merged['invoice_payment_terms'],
             'company_address' => (string) $merged['company_address'],
             'billing_email' => (string) $merged['billing_email'],
+            'legal_name' => (string) $merged['legal_name'],
+            'tagline' => (string) $merged['tagline'],
+            'industry' => (string) $merged['industry'],
+            'business_type' => (string) $merged['business_type'],
+            'city' => (string) $merged['city'],
+            'state' => (string) $merged['state'],
+            'country' => (string) $merged['country'],
+            'postal_code' => (string) $merged['postal_code'],
+            'business_email' => (string) $merged['business_email'],
+            'support_email' => (string) $merged['support_email'],
+            'phone' => (string) $merged['phone'],
+            'mobile' => (string) $merged['mobile'],
+            'website' => (string) $merged['website'],
+            'tax_id' => (string) $merged['tax_id'],
+            'cr_number' => (string) $merged['cr_number'],
+            'license_number' => (string) $merged['license_number'],
+            'bank_name' => (string) $merged['bank_name'],
+            'iban' => (string) $merged['iban'],
+            'swift_code' => (string) $merged['swift_code'],
             'ai_auto_score_deals' => (bool) $merged['ai_auto_score_deals'],
             'ai_weekly_digest' => (bool) $merged['ai_weekly_digest'],
+            'onboarding_completed' => (bool) $merged['onboarding_completed'],
+            'onboarding_completed_at' => (string) $merged['onboarding_completed_at'],
+            'onboarding_focus_areas' => is_array($merged['onboarding_focus_areas'])
+                ? array_values(array_filter(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : '', $merged['onboarding_focus_areas'])))
+                : [],
+            'onboarding_display_mode' => in_array($merged['onboarding_display_mode'], ['tailored', 'all'], true)
+                ? (string) $merged['onboarding_display_mode']
+                : 'all',
+            'onboarding_guide_dismissed' => (bool) $merged['onboarding_guide_dismissed'],
         ];
     }
 
@@ -158,6 +221,7 @@ class Organization extends Model
                 'contacts' => true,
                 'companies' => true,
                 'deals' => true,
+                'properties' => true,
                 'products' => true,
                 'quotes' => true,
                 'invoices' => true,
@@ -172,12 +236,16 @@ class Organization extends Model
                 'calendar' => true,
                 'tickets' => true,
                 'client_portals' => true,
+                'collaboration' => true,
                 'automations' => true,
                 'lead_forms' => true,
+                'landing_pages' => true,
+                'page_builder' => true,
                 'custom_fields' => true,
                 'reports' => true,
                 'email_templates' => true,
                 'email_marketing' => true,
+                'sms_marketing' => true,
                 'ads' => true,
                 'sequences' => true,
                 'segments' => true,
@@ -221,6 +289,34 @@ class Organization extends Model
                 'stale_deal_days' => 14,
                 'require_expected_close_date' => false,
                 'ai_auto_score_deals' => true,
+            ],
+            'properties' => [
+                'property_prefix' => 'PROP-',
+                'default_currency' => 'USD',
+                'default_commission_rate' => 2.0,
+                'default_listing_mode' => 'both',
+                'default_view' => 'list',
+                'enable_sales' => true,
+                'enable_rentals' => true,
+                'enable_leasing' => true,
+                'enable_renewals' => true,
+                'enable_maintenance' => true,
+                'enable_for_sale' => true,
+                'enable_for_rent' => true,
+                'enable_photo_gallery' => true,
+                'enable_viewings_maintenance' => true,
+                'enable_one_click_deal' => true,
+                'require_permit_number' => false,
+                'renewal_reminder_days' => [90, 60, 30, 7],
+                'default_amenities' => [
+                    'Pool',
+                    'Gym',
+                    'Balcony',
+                    '24/7 Security',
+                    'Concierge',
+                    'Central AC',
+                    'Covered Parking',
+                ],
             ],
             'sales' => [
                 'invoice_prefix' => 'INV-',
@@ -266,6 +362,23 @@ class Organization extends Model
                 'document_show_logo' => true,
                 'document_show_po_reference' => true,
                 'document_footer_note' => 'Thank you for your business.',
+                'document_show_company_address' => true,
+                'document_show_company_phone' => true,
+                'document_show_company_email' => true,
+                'document_show_company_website' => true,
+                'document_show_company_vat' => true,
+                'document_show_company_license' => true,
+                'document_show_bank_details' => true,
+                'document_show_qr_code' => true,
+                'document_show_stamp' => false,
+                'document_show_customer_address' => true,
+                'document_show_customer_contact' => true,
+                'document_show_customer_email' => true,
+                'document_show_customer_phone' => true,
+                'document_show_customer_vat' => true,
+                'document_show_related_deal' => true,
+                'document_show_erp_columns' => true,
+                'document_show_signatures' => true,
             ],
             'projects' => [
                 'default_billing_type' => 'project_hours',
@@ -327,6 +440,29 @@ class Organization extends Model
                     ],
                 ],
             ],
+            'collaboration' => [
+                'allow_direct_messages' => true,
+                'allow_private_channels' => true,
+                'allow_file_attachments' => true,
+                'allow_message_edit' => true,
+                'allow_message_delete' => true,
+                'allow_reactions' => true,
+                'allow_pinned_messages' => true,
+                'max_attachment_mb' => 10,
+                'retention_days' => 365,
+            ],
+            'lead_forms' => [
+                'default_design_template' => 'classic',
+                'default_theme_color' => '#102D84',
+                'default_hero_badge' => '',
+                'default_submit_button_text' => 'Submit Request',
+                'default_success_message' => 'Thank you! Your submission has been received. Our team will follow up shortly.',
+                'default_lead_status' => 'new',
+                'default_create_deal' => false,
+                'default_deal_stage' => 'lead',
+                'default_notify_assignee' => true,
+                'show_powered_by' => true,
+            ],
             'integrations' => [
                 'calendar_sync_enabled' => true,
                 'calendar_sync_interval_minutes' => 15,
@@ -349,6 +485,14 @@ class Organization extends Model
         $sales = $this->resolvedModuleSetup()['sales'] ?? [];
         $settings = $this->resolvedSettings();
 
+        $fullAddress = collect([
+            $settings['company_legal_address'] ?? $settings['company_address'] ?? '',
+            collect([$settings['city'] ?? '', $settings['state'] ?? '', $settings['postal_code'] ?? ''])
+                ->filter()
+                ->implode(', '),
+            $settings['country'] ?? '',
+        ])->filter()->implode("\n");
+
         return [
             'invoice_template_style' => (string) ($sales['invoice_template_style'] ?? 'modern_a4'),
             'quote_template_style' => (string) ($sales['quote_template_style'] ?? 'modern_a4'),
@@ -356,11 +500,35 @@ class Organization extends Model
             'show_logo' => (bool) ($sales['document_show_logo'] ?? true),
             'show_po_reference' => (bool) ($sales['document_show_po_reference'] ?? true),
             'footer_note' => (string) ($sales['document_footer_note'] ?? 'Thank you for your business.'),
-            'org_name' => $this->name,
+            'org_name' => ! empty($settings['legal_name']) ? (string) $settings['legal_name'] : $this->name,
             'org_logo_url' => $this->resolvedLogoUrl(),
-            'legal_address' => (string) ($settings['company_legal_address'] ?? ''),
-            'billing_email' => (string) ($settings['billing_email'] ?? ''),
+            'legal_address' => $fullAddress,
+            'billing_email' => (string) ($settings['billing_email'] ?: ($settings['business_email'] ?? '')),
+            'phone' => (string) ($settings['phone'] ?? ''),
+            'website' => (string) ($settings['website'] ?? ''),
             'tax_id' => (string) ($settings['tax_id'] ?? ''),
+            'cr_number' => (string) ($settings['cr_number'] ?? ''),
+            'license_number' => (string) ($settings['license_number'] ?? ''),
+            'bank_name' => (string) ($settings['bank_name'] ?? ''),
+            'iban' => (string) ($settings['iban'] ?? ''),
+            'swift_code' => (string) ($settings['swift_code'] ?? ''),
+            'show_company_address' => (bool) ($sales['document_show_company_address'] ?? true),
+            'show_company_phone' => (bool) ($sales['document_show_company_phone'] ?? true),
+            'show_company_email' => (bool) ($sales['document_show_company_email'] ?? true),
+            'show_company_website' => (bool) ($sales['document_show_company_website'] ?? true),
+            'show_company_vat' => (bool) ($sales['document_show_company_vat'] ?? true),
+            'show_company_license' => (bool) ($sales['document_show_company_license'] ?? true),
+            'show_bank_details' => (bool) ($sales['document_show_bank_details'] ?? true),
+            'show_qr_code' => (bool) ($sales['document_show_qr_code'] ?? true),
+            'show_stamp' => (bool) ($sales['document_show_stamp'] ?? false),
+            'show_customer_address' => (bool) ($sales['document_show_customer_address'] ?? true),
+            'show_customer_contact' => (bool) ($sales['document_show_customer_contact'] ?? true),
+            'show_customer_email' => (bool) ($sales['document_show_customer_email'] ?? true),
+            'show_customer_phone' => (bool) ($sales['document_show_customer_phone'] ?? true),
+            'show_customer_vat' => (bool) ($sales['document_show_customer_vat'] ?? true),
+            'show_related_deal' => (bool) ($sales['document_show_related_deal'] ?? true),
+            'show_erp_columns' => (bool) ($sales['document_show_erp_columns'] ?? true),
+            'show_signatures' => (bool) ($sales['document_show_signatures'] ?? true),
         ];
     }
 
@@ -386,6 +554,39 @@ class Organization extends Model
                     $merged[$modKey] = array_key_exists($modKey, $savedSection)
                         ? (bool) $savedSection[$modKey]
                         : $modDefault;
+                }
+            }
+
+            if ($section === 'modules') {
+                $moduleGateMap = [
+                    'contacts' => 'contacts',
+                    'companies' => 'companies',
+                    'deals' => 'deals',
+                    'properties' => 'properties',
+                    'quotes' => 'quotes',
+                    'invoices' => 'invoices',
+                    'contracts' => 'contracts',
+                    'subscriptions' => 'subscriptions',
+                    'projects' => 'projects',
+                    'tasks' => 'tasks',
+                    'client_portals' => 'client_portal',
+                    'automations' => 'automations',
+                    'landing_pages' => 'landing_pages',
+                    'page_builder' => 'page_builder',
+                    'custom_fields' => 'custom_fields',
+                    'sms_marketing' => 'sms_marketing',
+                ];
+                $planGates = $this->planConfig()['gates'] ?? [];
+                foreach ($moduleGateMap as $modKey => $gateKey) {
+                    if (array_key_exists($gateKey, $planGates) && ! $planGates[$gateKey]) {
+                        $merged[$modKey] = false;
+                    }
+                }
+
+                foreach (PlatformSetting::hiddenModules() as $hiddenKey) {
+                    if (array_key_exists($hiddenKey, $merged)) {
+                        $merged[$hiddenKey] = false;
+                    }
                 }
             }
 
@@ -419,17 +620,52 @@ class Organization extends Model
     }
 
     /**
-     * @return array{seats: int, ai_credits: int}
+     * @return array<string, mixed>
      */
-    public function planLimits(?string $plan = null): array
+    public function planConfig(?string $plan = null): array
     {
         $plans = PlatformSetting::plansConfig();
         $key = $plan ?? $this->plan ?? 'free';
-        $selected = $plans[$key] ?? $plans['free'];
+
+        return $plans[$key] ?? $plans['free'];
+    }
+
+    public function hasPlanFeature(string $feature): bool
+    {
+        $gates = $this->planConfig()['gates'] ?? [];
+
+        return (bool) ($gates[$feature] ?? true);
+    }
+
+    public function planQuotaLimit(string $quotaKey): int
+    {
+        return (int) ($this->planConfig()[$quotaKey] ?? 0);
+    }
+
+    public function withinQuota(string $quotaKey, int $currentCount): bool
+    {
+        $limit = $this->planQuotaLimit($quotaKey);
+
+        return $limit <= 0 || $currentCount < $limit;
+    }
+
+    /**
+     * @return array{seats: int, ai_credits: int, contacts_limit: int, companies_limit: int, deals_limit: int, quotes_limit: int, projects_limit: int, tasks_limit: int, properties_limit: int}
+     */
+    public function planLimits(?string $plan = null): array
+    {
+        $selected = $this->planConfig($plan);
 
         return [
             'seats' => (int) $selected['seats_limit'],
             'ai_credits' => (int) $selected['ai_credits_limit'],
+            'contacts_limit' => (int) ($selected['contacts_limit'] ?? 0),
+            'companies_limit' => (int) ($selected['companies_limit'] ?? 0),
+            'deals_limit' => (int) ($selected['deals_limit'] ?? 0),
+            'quotes_limit' => (int) ($selected['quotes_limit'] ?? 0),
+            'projects_limit' => (int) ($selected['projects_limit'] ?? 0),
+            'tasks_limit' => (int) ($selected['tasks_limit'] ?? 0),
+            'properties_limit' => (int) ($selected['properties_limit'] ?? 0),
         ];
     }
 
@@ -508,6 +744,16 @@ class Organization extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class, 'org_id');
+    }
+
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class, 'org_id');
+    }
+
+    public function properties(): HasMany
+    {
+        return $this->hasMany(Property::class, 'org_id');
     }
 
     public function activities(): HasMany

@@ -17,6 +17,8 @@ class Milestone extends Model
         'title',
         'due_date',
         'completed',
+        'amount',
+        'invoice_id',
     ];
 
     protected function casts(): array
@@ -24,6 +26,7 @@ class Milestone extends Model
         return [
             'due_date' => 'date',
             'completed' => 'boolean',
+            'amount' => 'decimal:2',
         ];
     }
 

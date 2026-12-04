@@ -98,6 +98,7 @@ class CompanyController extends Controller
                 ->orderByDesc('id'),
             'tickets' => fn ($q) => $q->with(['assignee:id,name,email,avatar_color', 'contact:id,name,email'])->latest('id'),
             'vaultItems' => fn ($q) => $q->with('creator:id,name,email')->latest('id'),
+            'properties' => fn ($q) => $q->latest('id'),
         ]);
 
         $projectIds = $company->projects->pluck('id');
@@ -326,6 +327,16 @@ class CompanyController extends Controller
 
     public function store(Request $request, AuditService $audit): RedirectResponse
     {
+        $org = TenantContext::organization();
+        if ($org && ! $org->hasPlanFeature('companies')) {
+            return redirect()->back()->with('error', 'Companies module is not enabled on your current plan. Upgrade your workspace plan in Settings.');
+        }
+        if ($org && ! $org->withinQuota('companies_limit', $org->companies()->count())) {
+            $limit = $org->planQuotaLimit('companies_limit');
+
+            return redirect()->back()->with('error', "Company quota reached ({$limit} companies on your current plan). Upgrade your workspace plan to add more companies.");
+        }
+
         $validated = $this->validateCompany($request);
 
         $company = Company::create([
@@ -368,6 +379,7 @@ class CompanyController extends Controller
             'phone' => ['nullable', 'string', 'max:100'],
             'email' => ['nullable', 'email', 'max:255'],
             'industry' => ['nullable', 'string', 'max:255'],
+            'company_type' => ['nullable', 'string', 'max:50'],
             'size' => ['nullable', 'string', 'max:100'],
             'arr' => ['nullable', 'numeric', 'min:0'],
             'location' => ['nullable', 'string', 'max:255'],

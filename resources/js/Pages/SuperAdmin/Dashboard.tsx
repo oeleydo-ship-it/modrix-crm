@@ -1,17 +1,25 @@
 import React from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
+    Activity,
     ArrowUpRight,
+    Briefcase,
     Building2,
+    CheckCircle2,
     Cloud,
     CreditCard,
+    Database,
+    FolderKanban,
     Globe,
     LayoutDashboard,
+    LifeBuoy,
     LogIn,
     Mail,
+    Server,
     Settings,
     ShieldCheck,
     Sparkles,
+    TrendingUp,
     Users,
 } from 'lucide-react';
 import SuperAdminLayout from '@/Layouts/SuperAdminLayout';
@@ -39,8 +47,11 @@ function formatDate(iso: string | null | undefined): string {
 export default function SuperAdminDashboard({
     kpis,
     planBreakdown = [],
+    growthSeries = [],
+    systemHealth,
     recentWorkspaces = [],
     recentUsers = [],
+    recentAuditLogs = [],
 }: SuperAdminDashboardProps) {
     const aiUsed = Number(kpis?.total_ai_credits_used ?? 0);
     const aiLimit = Number(kpis?.total_ai_credits_limit ?? 0);
@@ -176,6 +187,83 @@ export default function SuperAdminDashboard({
                         <div className="mt-1 text-[11px] text-[var(--crm-text-muted)]">
                             {aiPct}% of allocated tenant credits consumed
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Platform Telemetry & CRM Volume Strip */}
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                <div className="polaris-card p-3.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--crm-text-muted)]">
+                        <span>Est. MRR</span>
+                        <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
+                    </div>
+                    <div className="mt-1.5 text-lg font-semibold tabular-nums text-[var(--crm-text)]">
+                        ${Number(kpis?.estimated_mrr ?? 0).toLocaleString()}
+                    </div>
+                    <div className="text-[10.5px] text-[var(--crm-text-muted)]">
+                        +{kpis?.new_workspaces_30d ?? 0} workspaces / 30d
+                    </div>
+                </div>
+                <div className="polaris-card p-3.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--crm-text-muted)]">
+                        <span>Contacts</span>
+                        <Users className="h-3.5 w-3.5 text-sky-500" />
+                    </div>
+                    <div className="mt-1.5 text-lg font-semibold tabular-nums text-[var(--crm-text)]">
+                        {(kpis?.total_contacts ?? 0).toLocaleString()}
+                    </div>
+                    <div className="text-[10.5px] text-[var(--crm-text-muted)]">
+                        +{kpis?.new_users_30d ?? 0} users / 30d
+                    </div>
+                </div>
+                <div className="polaris-card p-3.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--crm-text-muted)]">
+                        <span>Deals</span>
+                        <Briefcase className="h-3.5 w-3.5 text-indigo-500" />
+                    </div>
+                    <div className="mt-1.5 text-lg font-semibold tabular-nums text-[var(--crm-text)]">
+                        {(kpis?.total_deals ?? 0).toLocaleString()}
+                    </div>
+                    <div className="text-[10.5px] text-[var(--crm-text-muted)]">
+                        ${Math.round(Number(kpis?.total_pipeline_value ?? 0)).toLocaleString()} pipeline
+                    </div>
+                </div>
+                <div className="polaris-card p-3.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--crm-text-muted)]">
+                        <span>Projects</span>
+                        <FolderKanban className="h-3.5 w-3.5 text-violet-500" />
+                    </div>
+                    <div className="mt-1.5 text-lg font-semibold tabular-nums text-[var(--crm-text)]">
+                        {(kpis?.total_projects ?? 0).toLocaleString()}
+                    </div>
+                    <div className="text-[10.5px] text-[var(--crm-text-muted)]">
+                        Across all tenants
+                    </div>
+                </div>
+                <div className="polaris-card p-3.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--crm-text-muted)]">
+                        <span>Tickets</span>
+                        <LifeBuoy className="h-3.5 w-3.5 text-amber-500" />
+                    </div>
+                    <div className="mt-1.5 text-lg font-semibold tabular-nums text-[var(--crm-text)]">
+                        {(kpis?.total_tickets ?? 0).toLocaleString()}
+                    </div>
+                    <div className="text-[10.5px] text-[var(--crm-text-muted)]">
+                        Support volume
+                    </div>
+                </div>
+                <div className="polaris-card p-3.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--crm-text-muted)]">
+                        <span>System</span>
+                        <Server className={`h-3.5 w-3.5 ${systemHealth?.db_healthy ? 'text-emerald-500' : 'text-rose-500'}`} />
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[var(--crm-text)]">
+                        <span className={`h-2 w-2 rounded-full ${systemHealth?.db_healthy ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        {systemHealth?.db_healthy ? 'Healthy' : 'Degraded'}
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] text-[var(--crm-text-muted)]">
+                        {systemHealth?.failed_jobs ?? 0} failed jobs
                     </div>
                 </div>
             </div>
@@ -523,6 +611,186 @@ export default function SuperAdminDashboard({
                                 )}
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+
+            {/* 6-Month Growth + System Health & Audit Trail */}
+            <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+                {/* 6-Month Growth Chart */}
+                <div className="polaris-card p-5">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-sm font-semibold text-[var(--crm-text)]">
+                                6-Month Platform Growth
+                            </h2>
+                            <p className="text-xs text-[var(--crm-text-muted)]">
+                                New workspaces &amp; user signups
+                            </p>
+                        </div>
+                        <TrendingUp className="h-4 w-4 text-[var(--crm-accent)]" />
+                    </div>
+                    <div className="mt-5 flex h-36 items-end gap-2.5">
+                        {(() => {
+                            const maxVal = Math.max(
+                                1,
+                                ...growthSeries.map((g) => Math.max(g.workspaces, g.users)),
+                            );
+                            return growthSeries.map((pt) => {
+                                const wsH = Math.max(6, Math.round((pt.workspaces / maxVal) * 100));
+                                const usrH = Math.max(6, Math.round((pt.users / maxVal) * 100));
+                                return (
+                                    <div key={pt.month} className="flex flex-1 flex-col items-center gap-1.5">
+                                        <div className="flex h-28 w-full items-end justify-center gap-1">
+                                            <div
+                                                className="w-3 rounded-t bg-[#4F46E5] transition-all"
+                                                style={{ height: `${wsH}%` }}
+                                                title={`${pt.month}: ${pt.workspaces} workspaces`}
+                                            />
+                                            <div
+                                                className="w-3 rounded-t bg-[#10B981] transition-all"
+                                                style={{ height: `${usrH}%` }}
+                                                title={`${pt.month}: ${pt.users} users`}
+                                            />
+                                        </div>
+                                        <span className="text-[10px] font-medium text-[var(--crm-text-muted)]">
+                                            {pt.short_month}
+                                        </span>
+                                    </div>
+                                );
+                            });
+                        })()}
+                    </div>
+                    <div className="mt-3 flex items-center justify-center gap-4 text-[11px] text-[var(--crm-text-muted)]">
+                        <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-sm bg-[#4F46E5]" />
+                            Workspaces
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-sm bg-[#10B981]" />
+                            Users
+                        </span>
+                    </div>
+                </div>
+
+                {/* System Health & Integrations */}
+                <div className="polaris-card p-5">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-sm font-semibold text-[var(--crm-text)]">
+                                System Health &amp; Readiness
+                            </h2>
+                            <p className="text-xs text-[var(--crm-text-muted)]">
+                                Runtime, queue &amp; integration status
+                            </p>
+                        </div>
+                        <Link
+                            href="/superadmin/audit"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--crm-accent)] hover:underline"
+                        >
+                            Details
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
+                    <div className="mt-4 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between rounded-lg bg-[var(--crm-surface-muted)]/60 px-3 py-2">
+                            <span className="flex items-center gap-2 text-[var(--crm-text-muted)]">
+                                <Database className="h-3.5 w-3.5" />
+                                Database
+                            </span>
+                            <Badge variant={systemHealth?.db_healthy ? 'emerald' : 'rose'} size="sm" dot>
+                                {systemHealth?.db_healthy ? 'Connected' : 'Error'}
+                            </Badge>
+                        </div>
+                        <div className="flex items-center justify-between rounded-lg bg-[var(--crm-surface-muted)]/60 px-3 py-2">
+                            <span className="text-[var(--crm-text-muted)]">
+                                Runtime (PHP / Laravel)
+                            </span>
+                            <span className="font-mono font-medium text-[var(--crm-text)]">
+                                {systemHealth?.php_version ?? '—'} / {systemHealth?.laravel_version ?? '—'}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between rounded-lg bg-[var(--crm-surface-muted)]/60 px-3 py-2">
+                            <span className="text-[var(--crm-text-muted)]">
+                                Queue ({systemHealth?.queue_connection ?? 'sync'})
+                            </span>
+                            <span className="font-medium tabular-nums text-[var(--crm-text)]">
+                                {systemHealth?.pending_jobs ?? 0} pending ·{' '}
+                                <span className={(systemHealth?.failed_jobs ?? 0) > 0 ? 'text-rose-600' : ''}>
+                                    {systemHealth?.failed_jobs ?? 0} failed
+                                </span>
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                            {[
+                                { key: 'smtp', label: 'SMTP Mail', ok: systemHealth?.integrations?.smtp },
+                                { key: 'ai', label: 'AI Provider', ok: systemHealth?.integrations?.ai },
+                                { key: 'cloudflare', label: 'Cloudflare', ok: systemHealth?.integrations?.cloudflare },
+                                { key: 'payments', label: 'Payments', ok: systemHealth?.integrations?.payments },
+                            ].map((item) => (
+                                <div
+                                    key={item.key}
+                                    className="flex items-center justify-between rounded-md border border-[var(--crm-border)] px-2.5 py-1.5 text-[11px]"
+                                >
+                                    <span className="text-[var(--crm-text)]">{item.label}</span>
+                                    <CheckCircle2
+                                        className={`h-3.5 w-3.5 ${
+                                            item.ok ? 'text-emerald-500' : 'text-[var(--crm-text-muted)]/40'
+                                        }`}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Recent Platform Audit Activity */}
+                <div className="polaris-card p-5">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-sm font-semibold text-[var(--crm-text)]">
+                                Recent Platform Activity
+                            </h2>
+                            <p className="text-xs text-[var(--crm-text-muted)]">
+                                Cross-tenant audit log stream
+                            </p>
+                        </div>
+                        <Link
+                            href="/superadmin/audit"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--crm-accent)] hover:underline"
+                        >
+                            View all
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
+                    <div className="mt-4 space-y-2.5">
+                        {recentAuditLogs.length === 0 ? (
+                            <p className="py-6 text-center text-xs text-[var(--crm-text-muted)]">
+                                No audit activity recorded yet.
+                            </p>
+                        ) : (
+                            recentAuditLogs.map((log) => (
+                                <div
+                                    key={log.id}
+                                    className="flex items-start justify-between gap-2 rounded-lg border border-[var(--crm-border)] px-3 py-2 text-xs"
+                                >
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                            <Activity className="h-3 w-3 shrink-0 text-[var(--crm-accent)]" />
+                                            <span className="truncate font-mono text-[11px] font-semibold text-[var(--crm-text)]">
+                                                {log.action}
+                                            </span>
+                                        </div>
+                                        <div className="mt-0.5 truncate text-[11px] text-[var(--crm-text-muted)]">
+                                            {log.actor?.name ?? 'System'} · {log.org_name}
+                                        </div>
+                                    </div>
+                                    <span className="shrink-0 text-[10.5px] text-[var(--crm-text-muted)]">
+                                        {formatDate(log.created_at)}
+                                    </span>
+                                </div>
+                            ))
+                        )}
                     </div>
                 </div>
             </div>

@@ -1,7 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import axios from 'axios';
-import { Check, Loader2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
+import {
+    Check,
+    ExternalLink,
+    Loader2,
+    Mail,
+    Phone,
+    Plus,
+    Save,
+    SlidersHorizontal,
+    X,
+} from 'lucide-react';
 import type { PageProps } from '@/types';
 import type {
     CustomFieldDefinition,
@@ -14,6 +24,23 @@ interface CustomFieldsCardProps {
     entityId: number;
     canEdit?: boolean;
 }
+
+const parseMultiValue = (raw: string): string[] => {
+    if (!raw) return [];
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+        try {
+            const parsed = JSON.parse(trimmed);
+            return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch {
+            return [];
+        }
+    }
+    return trimmed
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+};
 
 export default function CustomFieldsCard({
     entityType,
@@ -30,9 +57,10 @@ export default function CustomFieldsCard({
     const [savedNotice, setSavedNotice] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Inline quick-add field state (live transform without page reload)
+    // Inline quick-add field state
     const [addingField, setAddingField] = useState(false);
     const [newFieldName, setNewFieldName] = useState('');
+    const [newFieldSection, setNewFieldSection] = useState('');
     const [newFieldType, setNewFieldType] = useState<CustomFieldType>('text');
     const [newFieldOptions, setNewFieldOptions] = useState('');
     const [newFieldRequired, setNewFieldRequired] = useState(false);
@@ -78,6 +106,25 @@ export default function CustomFieldsCard({
         };
     }, [entityType, entityId]);
 
+    const groupedDefinitions = useMemo(() => {
+        const groups: Array<{ section: string | null; items: CustomFieldDefinition[] }> = [];
+        const map = new Map<string, CustomFieldDefinition[]>();
+
+        for (const def of definitions) {
+            const sec = def.section?.trim() || '__default__';
+            if (!map.has(sec)) {
+                map.set(sec, []);
+                groups.push({
+                    section: sec === '__default__' ? null : sec,
+                    items: map.get(sec)!,
+                });
+            }
+            map.get(sec)!.push(def);
+        }
+
+        return groups;
+    }, [definitions]);
+
     const handleChange = (defId: number, val: string) => {
         setSavedNotice(false);
         setError(null);
@@ -85,6 +132,14 @@ export default function CustomFieldsCard({
             ...prev,
             [String(defId)]: val,
         }));
+    };
+
+    const handleMultiToggle = (defId: number, option: string) => {
+        const current = parseMultiValue(values[String(defId)] ?? '');
+        const next = current.includes(option)
+            ? current.filter((item) => item !== option)
+            : [...current, option];
+        handleChange(defId, next.length > 0 ? JSON.stringify(next) : '');
     };
 
     const handleSave = async (e: React.FormEvent) => {
@@ -143,7 +198,7 @@ export default function CustomFieldsCard({
         setError(null);
 
         const options =
-            newFieldType === 'select'
+            newFieldType === 'select' || newFieldType === 'multiselect'
                 ? newFieldOptions
                       .split(',')
                       .map((s) => s.trim())
@@ -155,6 +210,7 @@ export default function CustomFieldsCard({
                 definition: CustomFieldDefinition;
             }>('/custom-fields', {
                 entity_type: entityType,
+                section: newFieldSection.trim() || null,
                 name: newFieldName.trim(),
                 field_type: newFieldType,
                 options,
@@ -170,6 +226,7 @@ export default function CustomFieldsCard({
             setJustAddedId(created.id);
             setTimeout(() => setJustAddedId(null), 500);
             setNewFieldName('');
+            setNewFieldSection('');
             setNewFieldOptions('');
             setNewFieldRequired(false);
             setNewFieldType('text');
@@ -195,21 +252,219 @@ export default function CustomFieldsCard({
         }
     };
 
+    const renderFieldInput = (def: CustomFieldDefinition) => {
+        const val = values[String(def.id)] ?? '';
+        const inputId = `cf-${entityType}-${def.id}`;
+        const placeholder =
+            def.placeholder || `Enter ${def.name.toLowerCase()}...`;
+
+        if (def.field_type === 'boolean') {
+            const checked = val === '1' || val === 'true';
+            return (
+                <label
+                    key={def.id}
+                    htmlFor={inputId}
+                    className="flex items-center justify-between gap-2.5 rounded-md border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-2.5 py-1.5 text-xs"
+                >
+                    <div>
+                        <span className="font-medium text-[var(--crm-text)]">
+                            {def.name}
+                            {def.required && (
+                                <span className="ml-1 text-[#8E1F0B] dark:text-rose-400">
+                                    *
+                                </span>
+                            )}
+                        </span>
+                        {def.description && (
+                            <p className="text-[10px] text-[var(--crm-text-muted)]">
+                                {def.description}
+                            </p>
+                        )}
+                    </div>
+                    <input
+                        id={inputId}
+                        type="checkbox"
+                        disabled={!canEdit}
+                        checked={checked}
+                        onChange={(e) =>
+                            handleChange(def.id, e.target.checked ? '1' : '0')
+                        }
+                        className="h-3.5 w-3.5 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)] disabled:opacity-60"
+                    />
+                </label>
+            );
+        }
+
+        const selectedMulti =
+            def.field_type === 'multiselect' ? parseMultiValue(val) : [];
+
+        return (
+            <div
+                key={def.id}
+                className={`transition-all duration-200 ${
+                    justAddedId === def.id
+                        ? 'crm-live-enter -m-1.5 rounded-md p-1.5 ring-1 ring-[var(--crm-accent)]/60'
+                        : ''
+                }`}
+            >
+                <div className="mb-0.5 flex items-center justify-between gap-1">
+                    <label
+                        htmlFor={inputId}
+                        className="block text-[11px] font-medium text-[var(--crm-text-muted)]"
+                    >
+                        {def.name}
+                        {def.required && (
+                            <span className="ml-1 text-[#8E1F0B] dark:text-rose-400">
+                                *
+                            </span>
+                        )}
+                    </label>
+                    {val && def.field_type === 'url' && (
+                        <a
+                            href={val}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-0.5 text-[10px] text-[var(--crm-accent)] hover:underline"
+                        >
+                            Open <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                    )}
+                    {val && def.field_type === 'email' && (
+                        <a
+                            href={`mailto:${val}`}
+                            className="inline-flex items-center gap-0.5 text-[10px] text-[var(--crm-accent)] hover:underline"
+                        >
+                            <Mail className="h-2.5 w-2.5" /> Email
+                        </a>
+                    )}
+                    {val && def.field_type === 'phone' && (
+                        <a
+                            href={`tel:${val}`}
+                            className="inline-flex items-center gap-0.5 text-[10px] text-[var(--crm-accent)] hover:underline"
+                        >
+                            <Phone className="h-2.5 w-2.5" /> Call
+                        </a>
+                    )}
+                </div>
+
+                {def.field_type === 'select' ? (
+                    <select
+                        id={inputId}
+                        disabled={!canEdit}
+                        required={def.required}
+                        value={val}
+                        onChange={(e) => handleChange(def.id, e.target.value)}
+                        className="w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1 text-xs text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none disabled:opacity-60"
+                    >
+                        <option value="">Select...</option>
+                        {(def.options ?? []).map((opt) => (
+                            <option key={opt} value={opt}>
+                                {opt}
+                            </option>
+                        ))}
+                    </select>
+                ) : def.field_type === 'multiselect' ? (
+                    <div className="flex flex-wrap gap-1.5 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] p-2">
+                        {(def.options ?? []).map((opt) => {
+                            const active = selectedMulti.includes(opt);
+                            return (
+                                <button
+                                    key={opt}
+                                    type="button"
+                                    disabled={!canEdit}
+                                    onClick={() => handleMultiToggle(def.id, opt)}
+                                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-60 ${
+                                        active
+                                            ? 'border-[var(--crm-accent)] bg-[var(--crm-accent)] text-white'
+                                            : 'border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-text)] hover:border-[var(--crm-border-strong)]'
+                                    }`}
+                                >
+                                    {opt}
+                                </button>
+                            );
+                        })}
+                    </div>
+                ) : def.field_type === 'textarea' ? (
+                    <textarea
+                        id={inputId}
+                        rows={2}
+                        disabled={!canEdit}
+                        required={def.required}
+                        value={val}
+                        onChange={(e) => handleChange(def.id, e.target.value)}
+                        placeholder={placeholder}
+                        className="w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-xs text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none disabled:opacity-60"
+                    />
+                ) : (
+                    <input
+                        id={inputId}
+                        type={
+                            def.field_type === 'number' ||
+                            def.field_type === 'currency'
+                                ? 'number'
+                                : def.field_type === 'date'
+                                  ? 'date'
+                                  : def.field_type === 'datetime'
+                                    ? 'datetime-local'
+                                    : def.field_type === 'email'
+                                      ? 'email'
+                                      : def.field_type === 'url'
+                                        ? 'url'
+                                        : def.field_type === 'phone'
+                                          ? 'tel'
+                                          : 'text'
+                        }
+                        step={
+                            def.field_type === 'number' ||
+                            def.field_type === 'currency'
+                                ? 'any'
+                                : undefined
+                        }
+                        min={
+                            def.validation_rules?.min !== undefined &&
+                            def.validation_rules?.min !== null
+                                ? def.validation_rules.min
+                                : undefined
+                        }
+                        max={
+                            def.validation_rules?.max !== undefined &&
+                            def.validation_rules?.max !== null
+                                ? def.validation_rules.max
+                                : undefined
+                        }
+                        disabled={!canEdit}
+                        required={def.required}
+                        value={val}
+                        onChange={(e) => handleChange(def.id, e.target.value)}
+                        placeholder={placeholder}
+                        className="w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1 text-xs text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none disabled:opacity-60"
+                    />
+                )}
+
+                {def.description && (
+                    <p className="mt-0.5 text-[10px] text-[var(--crm-text-muted)]">
+                        {def.description}
+                    </p>
+                )}
+            </div>
+        );
+    };
+
     return (
-        <div className="polaris-card p-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <SlidersHorizontal className="h-4 w-4 text-[var(--crm-accent)]" />
-                    <h3 className="text-[13px] font-semibold text-[var(--crm-text)]">
+        <div className="polaris-card p-3.5">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--crm-accent)]" />
+                    <h3 className="truncate text-xs font-semibold text-[var(--crm-text)]">
                         Custom Fields
                     </h3>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                     {isAdmin && canEdit && (
                         <button
                             type="button"
                             onClick={() => setAddingField((v) => !v)}
-                            className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                         >
                             {addingField ? (
                                 <>
@@ -226,7 +481,7 @@ export default function CustomFieldsCard({
                     )}
                     <Link
                         href="/custom-fields"
-                        className="text-xs font-medium text-[var(--crm-accent)] hover:underline"
+                        className="text-[11px] font-medium text-[var(--crm-accent)] hover:underline"
                     >
                         Configure
                     </Link>
@@ -236,7 +491,7 @@ export default function CustomFieldsCard({
             {addingField && isAdmin && (
                 <form
                     onSubmit={handleCreateField}
-                    className="crm-live-enter mb-4 space-y-2.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface-muted)] p-3"
+                    className="crm-live-enter mb-4 space-y-2 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface-muted)] p-3"
                 >
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <input
@@ -255,13 +510,28 @@ export default function CustomFieldsCard({
                             className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-xs text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
                         >
                             <option value="text">Text</option>
+                            <option value="textarea">Multi-Line Text</option>
                             <option value="number">Number</option>
-                            <option value="date">Date</option>
+                            <option value="currency">Currency</option>
                             <option value="select">Dropdown Select</option>
+                            <option value="multiselect">Multi-Select</option>
+                            <option value="date">Date</option>
+                            <option value="datetime">Date &amp; Time</option>
                             <option value="boolean">Yes / No Toggle</option>
+                            <option value="email">Email</option>
+                            <option value="phone">Phone</option>
+                            <option value="url">URL</option>
                         </select>
                     </div>
-                    {newFieldType === 'select' && (
+                    <input
+                        type="text"
+                        value={newFieldSection}
+                        onChange={(e) => setNewFieldSection(e.target.value)}
+                        placeholder="Section group (optional, e.g. Billing)"
+                        className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-xs text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                    />
+                    {(newFieldType === 'select' ||
+                        newFieldType === 'multiselect') && (
                         <input
                             type="text"
                             required
@@ -306,117 +576,25 @@ export default function CustomFieldsCard({
                 </p>
             ) : (
                 <form onSubmit={handleSave} className="space-y-3">
-                    {definitions.map((def) => {
-                        const val = values[String(def.id)] ?? '';
-                        const inputId = `cf-${entityType}-${def.id}`;
-
-                        if (def.field_type === 'boolean') {
-                            const checked = val === '1' || val === 'true';
-                            return (
-                                <label
-                                    key={def.id}
-                                    htmlFor={inputId}
-                                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 py-2 text-xs"
-                                >
-                                    <span className="font-medium text-[var(--crm-text)]">
-                                        {def.name}
-                                        {def.required && (
-                                            <span className="ml-1 text-[#8E1F0B] dark:text-rose-400">
-                                                *
-                                            </span>
-                                        )}
-                                    </span>
-                                    <input
-                                        id={inputId}
-                                        type="checkbox"
-                                        disabled={!canEdit}
-                                        checked={checked}
-                                        onChange={(e) =>
-                                            handleChange(
-                                                def.id,
-                                                e.target.checked ? '1' : '0',
-                                            )
-                                        }
-                                        className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)] disabled:opacity-60"
-                                    />
-                                </label>
-                            );
-                        }
-
-                        return (
-                            <div
-                                key={def.id}
-                                className={`transition-all duration-200 ${
-                                    justAddedId === def.id
-                                        ? 'crm-live-enter rounded-lg ring-1 ring-[var(--crm-accent)]/60 p-1.5 -m-1.5'
-                                        : ''
-                                }`}
-                            >
-                                <label
-                                    htmlFor={inputId}
-                                    className="mb-1 block text-xs font-medium text-[var(--crm-text-muted)]"
-                                >
-                                    {def.name}
-                                    {def.required && (
-                                        <span className="ml-1 text-[#8E1F0B] dark:text-rose-400">
-                                            *
-                                        </span>
-                                    )}
-                                </label>
-
-                                {def.field_type === 'select' ? (
-                                    <select
-                                        id={inputId}
-                                        disabled={!canEdit}
-                                        required={def.required}
-                                        value={val}
-                                        onChange={(e) =>
-                                            handleChange(def.id, e.target.value)
-                                        }
-                                        className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none disabled:opacity-60"
-                                    >
-                                        <option value="">Select...</option>
-                                        {(def.options ?? []).map((opt) => (
-                                            <option key={opt} value={opt}>
-                                                {opt}
-                                            </option>
-                                        ))}
-                                    </select>
-                                ) : (
-                                    <input
-                                        id={inputId}
-                                        type={
-                                            def.field_type === 'number'
-                                                ? 'number'
-                                                : def.field_type === 'date'
-                                                  ? 'date'
-                                                  : 'text'
-                                        }
-                                        step={
-                                            def.field_type === 'number'
-                                                ? 'any'
-                                                : undefined
-                                        }
-                                        disabled={!canEdit}
-                                        required={def.required}
-                                        value={val}
-                                        onChange={(e) =>
-                                            handleChange(def.id, e.target.value)
-                                        }
-                                        placeholder={`Enter ${def.name.toLowerCase()}...`}
-                                        className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none disabled:opacity-60"
-                                    />
-                                )}
-                            </div>
-                        );
-                    })}
+                    {groupedDefinitions.map((group, idx) => (
+                        <div key={group.section ?? `default-${idx}`} className="space-y-2">
+                            {group.section && (
+                                <div className="border-b border-[var(--crm-border)] pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                    {group.section}
+                                </div>
+                            )}
+                            {group.items.map((def) => renderFieldInput(def))}
+                        </div>
+                    ))}
 
                     {error && (
-                        <p className="text-xs text-[#8E1F0B] dark:text-rose-400">{error}</p>
+                        <p className="text-xs text-[#8E1F0B] dark:text-rose-400">
+                            {error}
+                        </p>
                     )}
 
                     {canEdit && (
-                        <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
                             {savedNotice ? (
                                 <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0C5132] dark:text-emerald-400">
                                     <Check className="h-3.5 w-3.5" />
@@ -428,9 +606,9 @@ export default function CustomFieldsCard({
                             <button
                                 type="submit"
                                 disabled={saving}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
+                                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--crm-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
                             >
-                                <Save className="h-3.5 w-3.5" />
+                                <Save className="h-3 w-3" />
                                 {saving ? 'Saving...' : 'Save Fields'}
                             </button>
                         </div>

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { ChevronDown, CreditCard, Package, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, ChevronDown, CreditCard, Package, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { Badge, type BadgeVariant } from '@/Components/Badge';
+import type { Company, Contact } from '@/types';
 import type {
     InvoiceStatus,
     LineItem,
@@ -892,5 +893,291 @@ export function LineItemEditor({
                 </div>
             </div>
         </div>
+    );
+}
+
+interface CompanyAndContactFieldsProps {
+    companies: Company[];
+    contacts: Contact[];
+    companyId: string;
+    contactId: string;
+    onCompanyChange: (nextCompanyId: string) => void;
+    onContactChange: (nextContactId: string) => void;
+    disabled?: boolean;
+    labelClassName?: string;
+}
+
+export function CompanyAndContactFields({
+    companies,
+    contacts,
+    companyId,
+    contactId,
+    onCompanyChange,
+    onContactChange,
+    disabled = false,
+    labelClassName = 'mb-1 block text-[13px] font-medium text-[var(--crm-text)]',
+}: CompanyAndContactFieldsProps) {
+    const companyBoxRef = useRef<HTMLDivElement>(null);
+    const contactBoxRef = useRef<HTMLDivElement>(null);
+
+    const selectedCompany = useMemo(
+        () => companies.find((c) => String(c.id) === String(companyId)) ?? null,
+        [companies, companyId],
+    );
+
+    const selectedContact = useMemo(
+        () => contacts.find((c) => String(c.id) === String(contactId)) ?? null,
+        [contacts, contactId],
+    );
+
+    const [companyQuery, setCompanyQuery] = useState('');
+    const [companyOpen, setCompanyOpen] = useState(false);
+
+    const [contactQuery, setContactQuery] = useState('');
+    const [contactOpen, setContactOpen] = useState(false);
+
+    useEffect(() => {
+        setCompanyQuery(selectedCompany ? selectedCompany.name : '');
+    }, [selectedCompany]);
+
+    useEffect(() => {
+        if (!companyId) {
+            setContactQuery(selectedContact ? selectedContact.name : '');
+        }
+    }, [companyId, selectedContact]);
+
+    useEffect(() => {
+        const handleOutside = (e: MouseEvent) => {
+            if (companyBoxRef.current && !companyBoxRef.current.contains(e.target as Node)) {
+                setCompanyOpen(false);
+                setCompanyQuery(selectedCompany ? selectedCompany.name : '');
+            }
+            if (contactBoxRef.current && !contactBoxRef.current.contains(e.target as Node)) {
+                setContactOpen(false);
+                if (!companyId) {
+                    setContactQuery(selectedContact ? selectedContact.name : '');
+                }
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+    }, [selectedCompany, selectedContact, companyId]);
+
+    // Company suggestions ONLY appear when the user types (never drops down all)
+    const companySuggestions = useMemo(() => {
+        const q = companyQuery.trim().toLowerCase();
+        if (!q) return [];
+        if (selectedCompany && q === selectedCompany.name.trim().toLowerCase() && !companyOpen) {
+            return [];
+        }
+        return companies
+            .filter((c) => c.name.toLowerCase().includes(q))
+            .slice(0, 10);
+    }, [companies, companyQuery, selectedCompany, companyOpen]);
+
+    // Strictly contacts belonging to the selected company
+    const companyContacts = useMemo(() => {
+        if (!companyId) return [];
+        return contacts.filter((c) => String(c.company_id ?? '') === String(companyId));
+    }, [contacts, companyId]);
+
+    // When NO company is selected: contact suggestions ONLY appear when typing
+    const contactSuggestions = useMemo(() => {
+        if (companyId) return [];
+        const q = contactQuery.trim().toLowerCase();
+        if (!q) return [];
+        return contacts
+            .filter(
+                (c) =>
+                    c.name.toLowerCase().includes(q) ||
+                    (c.email ?? '').toLowerCase().includes(q),
+            )
+            .slice(0, 10);
+    }, [contacts, contactQuery, companyId]);
+
+    const handleSelectCompany = (company: Company) => {
+        const nextId = String(company.id);
+        onCompanyChange(nextId);
+        setCompanyQuery(company.name);
+        setCompanyOpen(false);
+
+        const underNewCompany = contacts.filter(
+            (c) => String(c.company_id ?? '') === nextId,
+        );
+        const currentStillValid = underNewCompany.some(
+            (c) => String(c.id) === String(contactId),
+        );
+        if (!currentStillValid) {
+            onContactChange(underNewCompany.length === 1 ? String(underNewCompany[0].id) : '');
+        }
+    };
+
+    const handleClearCompany = () => {
+        onCompanyChange('');
+        setCompanyQuery('');
+        setCompanyOpen(false);
+        onContactChange('');
+        setContactQuery('');
+    };
+
+    const handleSelectContactSuggestion = (contact: Contact) => {
+        onContactChange(String(contact.id));
+        setContactQuery(contact.name);
+        setContactOpen(false);
+    };
+
+    const handleClearContact = () => {
+        onContactChange('');
+        setContactQuery('');
+        setContactOpen(false);
+    };
+
+    return (
+        <>
+            {/* Company Type-Ahead Field (Never drops down all) */}
+            <div ref={companyBoxRef} className="relative">
+                <label className={labelClassName}>Company (optional)</label>
+                <div className="relative">
+                    <Building2 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
+                    <input
+                        type="text"
+                        disabled={disabled}
+                        value={companyQuery}
+                        onChange={(e) => {
+                            const val = e.target.value;
+                            setCompanyQuery(val);
+                            setCompanyOpen(val.trim().length > 0);
+                            if (val.trim() === '' && companyId) {
+                                onCompanyChange('');
+                                onContactChange('');
+                                setContactQuery('');
+                            }
+                        }}
+                        placeholder="Type company name..."
+                        autoComplete="off"
+                        className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-2 pl-8 pr-8 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)] disabled:opacity-60"
+                    />
+                    {(companyId || companyQuery) && !disabled && (
+                        <button
+                            type="button"
+                            onClick={handleClearCompany}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                            title="Clear company"
+                            aria-label="Clear company"
+                        >
+                            <X className="h-3.5 w-3.5" />
+                        </button>
+                    )}
+                </div>
+
+                {companyOpen && companyQuery.trim().length > 0 && (
+                    <div className="absolute left-0 right-0 z-40 mt-1 max-h-52 overflow-y-auto rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-1 shadow-lg">
+                        {companySuggestions.length === 0 ? (
+                            <div className="px-3 py-2 text-[12.5px] text-[var(--crm-text-muted)]">
+                                No matching companies found
+                            </div>
+                        ) : (
+                            companySuggestions.map((c) => (
+                                <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => handleSelectCompany(c)}
+                                    className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                >
+                                    <span className="truncate font-medium">{c.name}</span>
+                                </button>
+                            ))
+                        )}
+                    </div>
+                )}
+            </div>
+
+            {/* Contact Field: Company-scoped list when company selected; Type-ahead when no company selected */}
+            <div ref={contactBoxRef} className="relative">
+                <label className={labelClassName}>
+                    {companyId ? 'Company Contact' : 'Contact (type to search)'}
+                </label>
+
+                {companyId ? (
+                    <select
+                        disabled={disabled}
+                        value={contactId}
+                        onChange={(e) => onContactChange(e.target.value)}
+                        className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)] disabled:opacity-60"
+                    >
+                        <option value="">
+                            {companyContacts.length === 0
+                                ? 'No contacts under this company'
+                                : 'Select company contact'}
+                        </option>
+                        {companyContacts.map((c) => (
+                            <option key={c.id} value={c.id}>
+                                {c.name}
+                                {c.email ? ` (${c.email})` : ''}
+                            </option>
+                        ))}
+                    </select>
+                ) : (
+                    <>
+                        <div className="relative">
+                            <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
+                            <input
+                                type="text"
+                                disabled={disabled}
+                                value={contactQuery}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setContactQuery(val);
+                                    setContactOpen(val.trim().length > 0);
+                                    if (val.trim() === '' && contactId) {
+                                        onContactChange('');
+                                    }
+                                }}
+                                placeholder="Type contact name..."
+                                autoComplete="off"
+                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-2 pl-8 pr-8 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)] disabled:opacity-60"
+                            />
+                            {(contactId || contactQuery) && !disabled && (
+                                <button
+                                    type="button"
+                                    onClick={handleClearContact}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                                    title="Clear contact"
+                                    aria-label="Clear contact"
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            )}
+                        </div>
+
+                        {contactOpen && contactQuery.trim().length > 0 && (
+                            <div className="absolute left-0 right-0 z-40 mt-1 max-h-52 overflow-y-auto rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-1 shadow-lg">
+                                {contactSuggestions.length === 0 ? (
+                                    <div className="px-3 py-2 text-[12.5px] text-[var(--crm-text-muted)]">
+                                        No matching contacts found
+                                    </div>
+                                ) : (
+                                    contactSuggestions.map((c) => (
+                                        <button
+                                            key={c.id}
+                                            type="button"
+                                            onClick={() => handleSelectContactSuggestion(c)}
+                                            className="flex w-full flex-col items-start px-3 py-2 text-left text-[13px] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                        >
+                                            <span className="truncate font-medium">{c.name}</span>
+                                            {c.email && (
+                                                <span className="truncate text-[11.5px] text-[var(--crm-text-muted)]">
+                                                    {c.email}
+                                                </span>
+                                            )}
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        </>
     );
 }

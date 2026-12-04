@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import {
+    AlertTriangle,
     Check,
     CheckCircle2,
     Copy,
@@ -27,6 +28,7 @@ import type {
 interface PaymentGatewaysTabProps {
     gateways: WorkspacePaymentGateway[];
     catalog: PaymentProviderCatalogItem[];
+    defaultCurrency?: string;
     isAdmin: boolean;
 }
 
@@ -48,8 +50,14 @@ const labelClass =
 export default function PaymentGatewaysTab({
     gateways,
     catalog,
+    defaultCurrency = 'USD',
     isAdmin,
 }: PaymentGatewaysTabProps) {
+    const normalizedDefaultCurrency = useMemo(
+        () => (defaultCurrency || 'USD').trim().toUpperCase(),
+        [defaultCurrency],
+    );
+
     const [modalOpen, setModalOpen] = useState(false);
     const [editingGateway, setEditingGateway] =
         useState<WorkspacePaymentGateway | null>(null);
@@ -62,7 +70,9 @@ export default function PaymentGatewaysTab({
     const [mode, setMode] = useState<'sandbox' | 'live'>('sandbox');
     const [isEnabled, setIsEnabled] = useState(true);
     const [isDefault, setIsDefault] = useState(false);
-    const [currenciesText, setCurrenciesText] = useState('USD, EUR, GBP');
+    const [currenciesText, setCurrenciesText] = useState(
+        normalizedDefaultCurrency,
+    );
     const [creds, setCreds] = useState<Record<string, string>>({});
     const [showSecrets, setShowSecrets] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -77,6 +87,37 @@ export default function PaymentGatewaysTab({
         [catalog, provider],
     );
 
+    const isDefaultCurrencySupported = useMemo(() => {
+        if (!providerSpec) return true;
+        if (providerSpec.supports_all_currencies) return true;
+        if (!providerSpec.supported_currencies?.length) return true;
+        return providerSpec.supported_currencies.includes(
+            normalizedDefaultCurrency,
+        );
+    }, [providerSpec, normalizedDefaultCurrency]);
+
+    const enteredCurrencies = useMemo(
+        () =>
+            currenciesText
+                .split(',')
+                .map((c) => c.trim().toUpperCase())
+                .filter(Boolean),
+        [currenciesText],
+    );
+
+    const unsupportedEnteredCurrencies = useMemo(() => {
+        if (
+            !providerSpec ||
+            providerSpec.supports_all_currencies ||
+            !providerSpec.supported_currencies?.length
+        ) {
+            return [];
+        }
+        return enteredCurrencies.filter(
+            (c) => !providerSpec.supported_currencies!.includes(c),
+        );
+    }, [providerSpec, enteredCurrencies]);
+
     const openCreateModal = (initialProvider?: WorkspaceGatewayProvider) => {
         const target = initialProvider ?? 'stripe';
         const spec = catalog.find((c) => c.provider === target);
@@ -86,7 +127,7 @@ export default function PaymentGatewaysTab({
         setMode('sandbox');
         setIsEnabled(true);
         setIsDefault(gateways.length === 0);
-        setCurrenciesText('USD');
+        setCurrenciesText(normalizedDefaultCurrency);
         setCreds({});
         setShowSecrets(false);
         setModalOpen(true);
@@ -99,7 +140,12 @@ export default function PaymentGatewaysTab({
         setMode(gw.mode);
         setIsEnabled(gw.is_enabled);
         setIsDefault(gw.is_default);
-        setCurrenciesText((gw.supported_currencies ?? ['USD']).join(', '));
+        setCurrenciesText(
+            (gw.supported_currencies?.length
+                ? gw.supported_currencies
+                : [normalizedDefaultCurrency]
+            ).join(', '),
+        );
         setCreds({ ...gw.public_fields });
         setShowSecrets(false);
         setModalOpen(true);
@@ -195,6 +241,12 @@ export default function PaymentGatewaysTab({
                     const count = gateways.filter(
                         (g) => g.provider === item.provider,
                     ).length;
+                    const supportsDefaultCurrency =
+                        item.supports_all_currencies ||
+                        !item.supported_currencies?.length ||
+                        item.supported_currencies.includes(
+                            normalizedDefaultCurrency,
+                        );
                     return (
                         <div
                             key={item.provider}
@@ -212,11 +264,18 @@ export default function PaymentGatewaysTab({
                                         )}
                                         {item.label}
                                     </span>
-                                    {count > 0 && (
-                                        <span className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                                            {count} connected
-                                        </span>
-                                    )}
+                                    <div className="flex items-center gap-1.5">
+                                        {!supportsDefaultCurrency && (
+                                            <Badge variant="amber">
+                                                {normalizedDefaultCurrency} not supported
+                                            </Badge>
+                                        )}
+                                        {count > 0 && (
+                                            <span className="text-[12px] font-medium text-[var(--crm-text-muted)]">
+                                                {count} connected
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
                                 <p className="mt-2 text-[13px] text-[var(--crm-text-muted)]">
                                     {item.description}
@@ -255,7 +314,23 @@ export default function PaymentGatewaysTab({
                     </div>
                 ) : (
                     <div className="mt-4 space-y-3">
-                        {gateways.map((gw) => (
+                        {gateways.map((gw) => {
+                            const gwProviderSpec = catalog.find(
+                                (c) => c.provider === gw.provider,
+                            );
+                            const providerSupportsDefault =
+                                !gwProviderSpec ||
+                                gwProviderSpec.supports_all_currencies ||
+                                !gwProviderSpec.supported_currencies?.length ||
+                                gwProviderSpec.supported_currencies.includes(
+                                    normalizedDefaultCurrency,
+                                );
+                            const gatewayIncludesDefault =
+                                gw.supported_currencies
+                                    .map((c) => c.toUpperCase())
+                                    .includes(normalizedDefaultCurrency);
+
+                            return (
                             <div
                                 key={gw.id}
                                 className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-4"
@@ -308,6 +383,17 @@ export default function PaymentGatewaysTab({
                                                     {gw.supported_currencies.join(', ')}
                                                 </strong>
                                             </span>
+                                            {!providerSupportsDefault && (
+                                                <Badge variant="amber">
+                                                    Default ({normalizedDefaultCurrency}) not supported by {gw.provider_label}
+                                                </Badge>
+                                            )}
+                                            {providerSupportsDefault &&
+                                                !gatewayIncludesDefault && (
+                                                    <Badge variant="amber">
+                                                        Missing default ({normalizedDefaultCurrency})
+                                                    </Badge>
+                                                )}
                                             {gw.has_secret && (
                                                 <span>
                                                     Secret:{' '}
@@ -432,7 +518,8 @@ export default function PaymentGatewaysTab({
                                     )}
                                 </div>
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </div>
@@ -542,20 +629,101 @@ export default function PaymentGatewaysTab({
                         </div>
 
                         <div>
-                            <label className={labelClass}>
-                                Supported Currencies
-                            </label>
+                            <div className="mb-1 flex items-center justify-between gap-2">
+                                <label className="block text-[13px] font-medium text-[var(--crm-text)]">
+                                    Supported Currencies
+                                </label>
+                                {!enteredCurrencies.includes(
+                                    normalizedDefaultCurrency,
+                                ) && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setCurrenciesText((prev) => {
+                                                const trimmed = prev.trim();
+                                                return trimmed
+                                                    ? `${trimmed}, ${normalizedDefaultCurrency}`
+                                                    : normalizedDefaultCurrency;
+                                            })
+                                        }
+                                        className="text-[11px] font-medium text-[var(--crm-accent)] hover:underline"
+                                    >
+                                        + Use {normalizedDefaultCurrency}
+                                    </button>
+                                )}
+                            </div>
                             <input
                                 type="text"
                                 value={currenciesText}
                                 onChange={(e) =>
-                                    setCurrenciesText(e.target.value)
+                                    setCurrenciesText(
+                                        e.target.value.toUpperCase(),
+                                    )
                                 }
-                                placeholder="USD, EUR, GBP"
+                                placeholder={`${normalizedDefaultCurrency}, EUR, GBP`}
                                 className={inputClass}
                             />
+                            <p className="mt-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                Workspace default:{' '}
+                                <span className="font-semibold text-[var(--crm-text)]">
+                                    {normalizedDefaultCurrency}
+                                </span>
+                                {providerSpec?.supports_all_currencies
+                                    ? ' (all currencies supported)'
+                                    : null}
+                            </p>
                         </div>
                     </div>
+
+                    {(!isDefaultCurrencySupported ||
+                        unsupportedEnteredCurrencies.length > 0) &&
+                        providerSpec && (
+                            <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[12.5px] text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                <div className="space-y-1">
+                                    {!isDefaultCurrencySupported && (
+                                        <p className="font-medium">
+                                            Your workspace default currency (
+                                            {normalizedDefaultCurrency}) is not
+                                            supported by {providerSpec.label}.
+                                        </p>
+                                    )}
+                                    {unsupportedEnteredCurrencies.length >
+                                        0 && (
+                                        <p>
+                                            Unsupported{' '}
+                                            {unsupportedEnteredCurrencies.length ===
+                                            1
+                                                ? 'currency'
+                                                : 'currencies'}{' '}
+                                            for {providerSpec.label}:{' '}
+                                            <span className="font-mono font-semibold">
+                                                {unsupportedEnteredCurrencies.join(
+                                                    ', ',
+                                                )}
+                                            </span>
+                                            .
+                                        </p>
+                                    )}
+                                    {providerSpec.supported_currencies &&
+                                        providerSpec.supported_currencies
+                                            .length > 0 && (
+                                            <p className="text-[11.5px] opacity-90">
+                                                Supported by{' '}
+                                                {providerSpec.label}:{' '}
+                                                {providerSpec.supported_currencies
+                                                    .slice(0, 10)
+                                                    .join(', ')}
+                                                {providerSpec
+                                                    .supported_currencies
+                                                    .length > 10
+                                                    ? ` (+${providerSpec.supported_currencies.length - 10} more)`
+                                                    : ''}
+                                            </p>
+                                        )}
+                                </div>
+                            </div>
+                        )}
 
                     {providerSpec && (
                         <div className="space-y-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-4">

@@ -28,6 +28,26 @@ export interface TicketReply {
     contact?: Pick<Contact, 'id' | 'name' | 'email'> | null;
 }
 
+export interface TicketTimeEntry {
+    id: number;
+    org_id: number;
+    ticket_id: number;
+    user_id: number | null;
+    seconds: number;
+    is_billable: boolean;
+    note: string | null;
+    logged_at: string;
+    user?: Pick<User, 'id' | 'name' | 'avatar_color'> | null;
+}
+
+export interface TicketWatcher {
+    id: number;
+    org_id: number;
+    ticket_id: number;
+    user_id: number;
+    user?: Pick<User, 'id' | 'name' | 'email' | 'avatar_color'> | null;
+}
+
 export interface Ticket {
     id: number;
     org_id: number;
@@ -42,9 +62,16 @@ export interface Ticket {
     status: TicketStatus;
     priority: PriorityLevel;
     category: TicketCategory;
+    channel?: string;
     sla_due_at: string | null;
+    escalation_level?: number;
+    escalated_at?: string | null;
+    sla_paused_at?: string | null;
+    sla_paused_seconds?: number;
     resolved_at: string | null;
     resolved_by?: number | null;
+    csat_score?: number | null;
+    csat_comment?: string | null;
     sla_at_risk?: boolean;
     replies_count?: number;
     created_at: string;
@@ -56,6 +83,8 @@ export interface Ticket {
     resolved_by_user?: Pick<User, 'id' | 'name' | 'avatar_color'> | null;
     resolvedBy?: Pick<User, 'id' | 'name' | 'avatar_color'> | null;
     replies?: TicketReply[];
+    time_entries?: TicketTimeEntry[];
+    watchers?: TicketWatcher[];
 }
 
 export interface TicketKpis {

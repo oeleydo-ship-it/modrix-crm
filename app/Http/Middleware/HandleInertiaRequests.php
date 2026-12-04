@@ -35,16 +35,19 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
+                'impersonating' => fn () => $request->session()->has('impersonating_from_id'),
                 'user' => fn () => $request->user()?->only([
                     'id',
                     'name',
                     'email',
                     'avatar_color',
+                    'avatar_url',
                     'title',
                     'timezone',
                     'notification_prefs',
                     'is_superadmin',
                     'status',
+                    'email_verified_at',
                     'last_login_at',
                     'created_at',
                     'updated_at',
@@ -75,6 +78,7 @@ class HandleInertiaRequests extends Middleware
             'adminTheme' => fn () => $this->resolveCurrentOrg($request)?->resolvedTheme() ?? Organization::defaultTheme(),
             'orgSettings' => fn () => $this->resolveCurrentOrg($request)?->resolvedSettings() ?? Organization::defaultSettings(),
             'moduleSetup' => fn () => $this->resolveCurrentOrg($request)?->resolvedModuleSetup() ?? Organization::defaultModuleSetup(),
+            'hiddenModules' => fn () => PlatformSetting::hiddenModules(),
             'aiQuota' => function () use ($request): array {
                 $org = $this->resolveCurrentOrg($request);
 
@@ -93,6 +97,26 @@ class HandleInertiaRequests extends Middleware
                     'used' => $used,
                     'limit' => $limit,
                     'remaining' => max(0, $limit - $used),
+                ];
+            },
+            'planGates' => fn () => $this->resolveCurrentOrg($request)?->planConfig()['gates'] ?? [],
+            'planQuotas' => function () use ($request): array {
+                $org = $this->resolveCurrentOrg($request);
+                if (! $org) {
+                    return [];
+                }
+                $cfg = $org->planConfig();
+
+                return [
+                    'seats_limit' => (int) ($org->seats_limit ?? $cfg['seats_limit'] ?? 5),
+                    'ai_credits_limit' => (int) ($org->ai_credits_limit ?? $cfg['ai_credits_limit'] ?? 500),
+                    'contacts_limit' => (int) ($cfg['contacts_limit'] ?? 0),
+                    'companies_limit' => (int) ($cfg['companies_limit'] ?? 0),
+                    'deals_limit' => (int) ($cfg['deals_limit'] ?? 0),
+                    'quotes_limit' => (int) ($cfg['quotes_limit'] ?? 0),
+                    'projects_limit' => (int) ($cfg['projects_limit'] ?? 0),
+                    'tasks_limit' => (int) ($cfg['tasks_limit'] ?? 0),
+                    'properties_limit' => (int) ($cfg['properties_limit'] ?? 0),
                 ];
             },
             'flash' => [

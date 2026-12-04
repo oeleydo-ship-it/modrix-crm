@@ -5,6 +5,7 @@ export type AutomationTriggerEvent =
     | 'deal.stage_changed'
     | 'deal.created'
     | 'contact.created'
+    | 'lead_form.submitted'
     | 'task.completed'
     | 'invoice.paid'
     | 'ticket.created';
@@ -12,6 +13,7 @@ export type AutomationTriggerEvent =
 export type AutomationActionType =
     | 'create_task'
     | 'send_notification'
+    | 'send_email'
     | 'update_lead_score'
     | 'create_activity';
 
@@ -24,6 +26,7 @@ export interface AutomationConditions {
     lead_status?: string | null;
     priority?: string | null;
     min_lead_score?: number | string | null;
+    form_id?: number | string | null;
 }
 
 export interface AutomationAction {
@@ -32,6 +35,8 @@ export interface AutomationAction {
     description?: string;
     body?: string;
     subject?: string;
+    to?: string;
+    demo_url?: string;
     activity_type?: 'call' | 'email' | 'meeting' | 'note';
     project_id?: number | string | null;
     assignee_id?: number | string | null;
@@ -93,5 +98,6 @@ export interface AutomationsPageProps {
     runs: AutomationRun[];
     projects: Pick<Project, 'id' | 'name' | 'status'>[];
     members: User[];
+    leadForms?: Array<{ id: number; name: string; slug: string }>;
     recipes: AutomationRecipe[];
 }

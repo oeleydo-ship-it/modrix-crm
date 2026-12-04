@@ -19,6 +19,7 @@ import {
     Key,
     Loader2,
     Lock,
+    Mail,
     Monitor,
     Moon,
     Palette,
@@ -243,43 +244,146 @@ type SettingsTab =
     | 'audit';
 
 const API_SCOPES = [
+    { value: 'companies:read', label: 'companies:read' },
+    { value: 'companies:write', label: 'companies:write' },
     { value: 'contacts:read', label: 'contacts:read' },
     { value: 'contacts:write', label: 'contacts:write' },
     { value: 'deals:read', label: 'deals:read' },
+    { value: 'deals:write', label: 'deals:write' },
+    { value: 'invoices:read', label: 'invoices:read (Quotes & Invoices)' },
     { value: 'projects:read', label: 'projects:read' },
     { value: 'tasks:read', label: 'tasks:read' },
+    { value: 'tickets:read', label: 'tickets:read' },
+    { value: 'tickets:write', label: 'tickets:write' },
     { value: '*', label: '* (Full Access)' },
 ];
 
 const WEBHOOK_EVENTS = [
+    'company.created',
     'contact.created',
     'deal.created',
     'deal.stage_changed',
     'deal.won',
-    'task.completed',
+    'quote.signed',
+    'invoice.created',
     'invoice.paid',
+    'booking.created',
+    'task.completed',
     'ticket.created',
     'contract.signed',
     '*',
 ];
 
-const TIMEZONE_OPTIONS = [
+const FALLBACK_TIMEZONES = [
     'UTC',
-    'America/New_York',
+    'Africa/Cairo',
+    'Africa/Johannesburg',
+    'Africa/Lagos',
+    'Africa/Nairobi',
+    'America/Anchorage',
+    'America/Argentina/Buenos_Aires',
+    'America/Bogota',
     'America/Chicago',
     'America/Denver',
+    'America/Halifax',
+    'America/Lima',
     'America/Los_Angeles',
-    'America/Toronto',
+    'America/Mexico_City',
+    'America/New_York',
+    'America/Phoenix',
+    'America/Santiago',
     'America/Sao_Paulo',
-    'Europe/London',
-    'Europe/Paris',
-    'Europe/Berlin',
-    'Europe/Amsterdam',
+    'America/Toronto',
+    'America/Vancouver',
+    'Asia/Almaty',
+    'Asia/Bangkok',
+    'Asia/Colombo',
+    'Asia/Dhaka',
     'Asia/Dubai',
+    'Asia/Hong_Kong',
+    'Asia/Jakarta',
+    'Asia/Jerusalem',
+    'Asia/Karachi',
+    'Asia/Kathmandu',
+    'Asia/Kolkata',
+    'Asia/Kuala_Lumpur',
+    'Asia/Manila',
+    'Asia/Riyadh',
+    'Asia/Seoul',
+    'Asia/Shanghai',
     'Asia/Singapore',
+    'Asia/Taipei',
+    'Asia/Tehran',
     'Asia/Tokyo',
+    'Atlantic/Reykjavik',
+    'Australia/Adelaide',
+    'Australia/Brisbane',
+    'Australia/Melbourne',
+    'Australia/Perth',
     'Australia/Sydney',
+    'Europe/Amsterdam',
+    'Europe/Athens',
+    'Europe/Berlin',
+    'Europe/Brussels',
+    'Europe/Dublin',
+    'Europe/Helsinki',
+    'Europe/Istanbul',
+    'Europe/Lisbon',
+    'Europe/London',
+    'Europe/Madrid',
+    'Europe/Moscow',
+    'Europe/Oslo',
+    'Europe/Paris',
+    'Europe/Prague',
+    'Europe/Rome',
+    'Europe/Stockholm',
+    'Europe/Vienna',
+    'Europe/Warsaw',
+    'Europe/Zurich',
+    'Pacific/Auckland',
+    'Pacific/Fiji',
+    'Pacific/Honolulu',
 ];
+
+function getUtcOffsetLabel(tz: string): string {
+    if (tz === 'UTC') return 'UTC+00:00';
+    try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            timeZoneName: 'shortOffset',
+        }).formatToParts(new Date());
+        const offset = parts.find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
+        return offset.replace('GMT', 'UTC');
+    } catch {
+        return 'UTC';
+    }
+}
+
+const TIMEZONE_OPTIONS: string[] = (() => {
+    try {
+        const intlAny = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+        if (typeof intlAny.supportedValuesOf === 'function') {
+            const list = intlAny.supportedValuesOf('timeZone');
+            return list.includes('UTC') ? list : ['UTC', ...list];
+        }
+    } catch {
+        // Fallback below
+    }
+    return FALLBACK_TIMEZONES;
+})();
+
+const TIMEZONE_GROUPS: Array<{ region: string; zones: Array<{ value: string; label: string }> }> = (() => {
+    const groups = new Map<string, Array<{ value: string; label: string }>>();
+    for (const tz of TIMEZONE_OPTIONS) {
+        const region = tz === 'UTC' ? 'Universal' : tz.split('/')[0] || 'Other';
+        const offset = getUtcOffsetLabel(tz);
+        const entry = { value: tz, label: `${tz} (${offset})` };
+        const bucket = groups.get(region) ?? [];
+        bucket.push(entry);
+        groups.set(region, bucket);
+    }
+    return Array.from(groups.entries()).map(([region, zones]) => ({ region, zones }));
+})();
 
 const DATE_FORMAT_OPTIONS = [
     { value: 'M j, Y', label: 'Nov 17, 2026 (M j, Y)' },
@@ -489,6 +593,7 @@ export default function SettingsIndex({
     paymentProviderCatalog = [],
     aiConnection,
 }: SettingsIndexProps) {
+    const page = usePage<PageProps & { flash?: { newApiKey?: string | null } }>();
     const {
         auth,
         currentOrg,
@@ -496,7 +601,7 @@ export default function SettingsIndex({
         adminTheme,
         orgSettings: sharedOrgSettings,
         flash,
-    } = usePage<PageProps & { flash?: { newApiKey?: string | null } }>().props;
+    } = page.props;
 
     const workspace = (org ?? currentOrg) as
         | (Organization & {
@@ -551,7 +656,39 @@ export default function SettingsIndex({
         };
     }, [aiConnection]);
 
-    const [activeTab, setActiveTab] = useState<SettingsTab>('workspace');
+    const validTabs: SettingsTab[] = [
+        'workspace',
+        'domains',
+        'payment-gateways',
+        'ai-connection',
+        'profile',
+        'notifications',
+        'appearance',
+        'team',
+        'billing',
+        'api-keys',
+        'webhooks',
+        'audit',
+    ];
+
+    const resolveTabFromUrl = (url: string): SettingsTab => {
+        const query = url.includes('?') ? url.split('?')[1] : '';
+        const param = new URLSearchParams(query).get('tab') as SettingsTab | null;
+        return param && validTabs.includes(param) ? param : 'workspace';
+    };
+
+    const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+        resolveTabFromUrl(page.url),
+    );
+
+    useEffect(() => {
+        const query = page.url.includes('?') ? page.url.split('?')[1] : '';
+        const param = new URLSearchParams(query).get('tab') as SettingsTab | null;
+        if (param && validTabs.includes(param)) {
+            setActiveTab(param);
+        }
+    }, [page.url]);
+
     const [copiedKey, setCopiedKey] = useState(false);
 
     // AI Connection state
@@ -924,6 +1061,25 @@ export default function SettingsIndex({
         invoice_payment_terms: resolvedOrgSettings.invoice_payment_terms,
         company_address: resolvedOrgSettings.company_address ?? '',
         billing_email: resolvedOrgSettings.billing_email ?? '',
+        legal_name: resolvedOrgSettings.legal_name ?? '',
+        tagline: resolvedOrgSettings.tagline ?? '',
+        industry: resolvedOrgSettings.industry ?? '',
+        business_type: resolvedOrgSettings.business_type ?? '',
+        city: resolvedOrgSettings.city ?? '',
+        state: resolvedOrgSettings.state ?? '',
+        country: resolvedOrgSettings.country ?? '',
+        postal_code: resolvedOrgSettings.postal_code ?? '',
+        business_email: resolvedOrgSettings.business_email ?? '',
+        support_email: resolvedOrgSettings.support_email ?? '',
+        phone: resolvedOrgSettings.phone ?? '',
+        mobile: resolvedOrgSettings.mobile ?? '',
+        website: resolvedOrgSettings.website ?? '',
+        tax_id: resolvedOrgSettings.tax_id ?? '',
+        cr_number: resolvedOrgSettings.cr_number ?? '',
+        license_number: resolvedOrgSettings.license_number ?? '',
+        bank_name: resolvedOrgSettings.bank_name ?? '',
+        iban: resolvedOrgSettings.iban ?? '',
+        swift_code: resolvedOrgSettings.swift_code ?? '',
         ai_auto_score_deals: resolvedOrgSettings.ai_auto_score_deals,
         ai_weekly_digest: resolvedOrgSettings.ai_weekly_digest,
     });
@@ -946,6 +1102,69 @@ export default function SettingsIndex({
     };
 
     // Profile & Security forms
+    const avatarInputRef = useRef<HTMLInputElement | null>(null);
+    const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+    const [avatarRemoving, setAvatarRemoving] = useState(false);
+    const avatarForm = useForm<{ avatar: File | null }>({
+        avatar: null,
+    });
+
+    useEffect(() => {
+        return () => {
+            if (avatarPreviewUrl) {
+                URL.revokeObjectURL(avatarPreviewUrl);
+            }
+        };
+    }, [avatarPreviewUrl]);
+
+    const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0] ?? null;
+        if (avatarPreviewUrl) {
+            URL.revokeObjectURL(avatarPreviewUrl);
+        }
+        avatarForm.setData('avatar', file);
+        avatarForm.clearErrors('avatar');
+        setAvatarPreviewUrl(file ? URL.createObjectURL(file) : null);
+    };
+
+    const handleAvatarUpload = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!avatarForm.data.avatar || avatarForm.processing) return;
+        avatarForm.post('/settings/profile/avatar', {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                avatarForm.reset();
+                if (avatarPreviewUrl) {
+                    URL.revokeObjectURL(avatarPreviewUrl);
+                }
+                setAvatarPreviewUrl(null);
+                if (avatarInputRef.current) {
+                    avatarInputRef.current.value = '';
+                }
+            },
+        });
+    };
+
+    const handleAvatarRemove = () => {
+        if (avatarRemoving) return;
+        setAvatarRemoving(true);
+        router.delete('/settings/profile/avatar', {
+            preserveScroll: true,
+            onSuccess: () => {
+                avatarForm.reset();
+                if (avatarPreviewUrl) {
+                    URL.revokeObjectURL(avatarPreviewUrl);
+                }
+                setAvatarPreviewUrl(null);
+                if (avatarInputRef.current) {
+                    avatarInputRef.current.value = '';
+                }
+            },
+            onFinish: () => setAvatarRemoving(false),
+        });
+    };
+
     const profileForm = useForm({
         name: auth.user?.name ?? '',
         title: auth.user?.title ?? '',
@@ -972,6 +1191,77 @@ export default function SettingsIndex({
         });
     };
 
+    // Two-Factor Authentication (TOTP) state
+    const pageTwoFactor = (usePage().props as any).twoFactor as
+        | { enabled: boolean; confirmed_at: string | null }
+        | undefined;
+    const [twoFaEnabled, setTwoFaEnabled] = useState(
+        Boolean(pageTwoFactor?.enabled),
+    );
+    const [twoFaSetup, setTwoFaSetup] = useState<{
+        secret: string;
+        otpauth_uri: string;
+    } | null>(null);
+    const [twoFaCode, setTwoFaCode] = useState('');
+    const [twoFaLoading, setTwoFaLoading] = useState(false);
+    const [twoFaError, setTwoFaError] = useState<string | null>(null);
+    const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+    const [disablePassword, setDisablePassword] = useState('');
+    const [copiedTwoFaSecret, setCopiedTwoFaSecret] = useState(false);
+    const [copiedRecoveryCodes, setCopiedRecoveryCodes] = useState(false);
+
+    const handlePrepare2fa = async () => {
+        setTwoFaLoading(true);
+        setTwoFaError(null);
+        try {
+            const res = await axios.post<{ secret: string; otpauth_uri: string }>(
+                '/settings/security/2fa/prepare',
+            );
+            setTwoFaSetup(res.data);
+            setTwoFaCode('');
+            setRecoveryCodes(null);
+        } catch {
+            setTwoFaError('Could not start 2FA setup. Please try again.');
+        } finally {
+            setTwoFaLoading(false);
+        }
+    };
+
+    const handleConfirm2fa = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setTwoFaLoading(true);
+        setTwoFaError(null);
+        try {
+            const res = await axios.post<{
+                enabled: boolean;
+                recovery_codes: string[];
+            }>('/settings/security/2fa/confirm', { code: twoFaCode });
+            setTwoFaEnabled(true);
+            setTwoFaSetup(null);
+            setTwoFaCode('');
+            setRecoveryCodes(res.data.recovery_codes ?? []);
+        } catch (err: any) {
+            setTwoFaError(
+                err?.response?.data?.message || 'Invalid verification code.',
+            );
+        } finally {
+            setTwoFaLoading(false);
+        }
+    };
+
+    const handleDisable2fa = (e: React.FormEvent) => {
+        e.preventDefault();
+        router.delete('/settings/security/2fa', {
+            data: { password: disablePassword },
+            preserveScroll: true,
+            onSuccess: () => {
+                setTwoFaEnabled(false);
+                setDisablePassword('');
+                setRecoveryCodes(null);
+            },
+        });
+    };
+
     // Notifications form
     const notificationsForm = useForm<NotificationPrefs>({
         ...resolvedNotifPrefs,
@@ -995,11 +1285,13 @@ export default function SettingsIndex({
 
     // Team Invite Modal
     const [inviteOpen, setInviteOpen] = useState(false);
+    const [showInvitePassword, setShowInvitePassword] = useState(false);
     const inviteForm = useForm({
         name: '',
         email: '',
         title: '',
         role: 'member' as OrgRole,
+        password: '',
     });
 
     const handleInviteMember = (e: React.FormEvent) => {
@@ -1008,6 +1300,7 @@ export default function SettingsIndex({
             preserveScroll: true,
             onSuccess: () => {
                 inviteForm.reset();
+                setShowInvitePassword(false);
                 setInviteOpen(false);
             },
         });
@@ -1224,7 +1517,7 @@ export default function SettingsIndex({
             ? [
                   {
                       id: 'domains' as SettingsTab,
-                      label: 'Domains & Cloudflare',
+                      label: 'Domains',
                       icon: Globe,
                   },
                   {
@@ -1316,231 +1609,468 @@ export default function SettingsIndex({
 
                 <div className="space-y-4 lg:col-span-9">
 
-                {/* Tab 1: Workspace & Defaults */}
+                {/* Tab 1: Business Profile & Workspace Defaults */}
                 {activeTab === 'workspace' && (
                     <div className="space-y-4">
-                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                            <div className="space-y-4 lg:col-span-5">
-                                <div className="polaris-card p-5">
-                                    <div className="flex items-center justify-between">
-                                        <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
-                                            Workspace identity
-                                        </h2>
-                                        {workspace && (
-                                            <PlanBadge plan={workspace.plan} size="md" />
+                        {/* Business Page Hero Summary Card */}
+                        <div className="polaris-card overflow-hidden">
+                            <div className="h-2 bg-gradient-to-r from-[#102D84] via-[#008060] to-[#032D60]" />
+                            <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                                <div className="flex items-center gap-4">
+                                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--crm-border-strong)] bg-[var(--crm-surface-muted)] p-1.5">
+                                        {logoPreviewUrl || workspace?.logo_url ? (
+                                            <img
+                                                src={logoPreviewUrl ?? workspace?.logo_url ?? ''}
+                                                alt={`${workspace?.name ?? 'Business'} logo`}
+                                                className="max-h-full max-w-full object-contain"
+                                            />
+                                        ) : (
+                                            <Building2 className="h-7 w-7 text-[var(--crm-text-muted)]" />
                                         )}
                                     </div>
-                                    <p className="mt-1 text-[14px] text-[var(--crm-text-muted)]">
-                                        Core organization name and unique tenant slug.
-                                    </p>
-                                    <form
-                                        onSubmit={handleWorkspaceSave}
-                                        className="mt-4 space-y-4"
-                                    >
-                                        <div>
-                                            <label className={labelClass}>
-                                                Organization Name
-                                            </label>
-                                            <input
-                                                type="text"
-                                                required
-                                                disabled={!isAdmin}
-                                                value={workspaceForm.data.name}
-                                                onChange={(e) =>
-                                                    workspaceForm.setData(
-                                                        'name',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                className={`${inputClass} disabled:opacity-60`}
-                                            />
-                                            {workspaceForm.errors.name && (
-                                                <p className="mt-1 text-[13px] text-[#D72C0D] dark:text-rose-400">
-                                                    {workspaceForm.errors.name}
-                                                </p>
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h2 className="text-[18px] font-bold tracking-tight text-[var(--crm-text)]">
+                                                {prefsForm.data.legal_name || workspaceForm.data.name || workspace?.name || 'Business Workspace'}
+                                            </h2>
+                                            {workspace && <PlanBadge plan={workspace.plan} size="md" />}
+                                            {workspace?.logo_url && (
+                                                <Badge variant="emerald" dot>
+                                                    Branded
+                                                </Badge>
                                             )}
                                         </div>
-                                        <div>
-                                            <label className={labelClass}>
-                                                Workspace Slug
-                                            </label>
-                                            <input
-                                                type="text"
-                                                disabled
-                                                value={workspace?.slug ?? ''}
-                                                className="h-10 w-full rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 text-[14px] text-[var(--crm-text-muted)]"
-                                            />
+                                        <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
+                                            {prefsForm.data.tagline ||
+                                                [prefsForm.data.business_type, prefsForm.data.industry, prefsForm.data.country]
+                                                    .filter(Boolean)
+                                                    .join(' · ') ||
+                                                `@${workspace?.slug ?? 'workspace'} · Business Profile, Address, Contacts & Billing Identity`}
+                                        </p>
+                                        <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-[var(--crm-text-muted)]">
+                                            {prefsForm.data.website && (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Globe className="h-3.5 w-3.5" />
+                                                    {prefsForm.data.website}
+                                                </span>
+                                            )}
+                                            {(prefsForm.data.business_email || prefsForm.data.billing_email) && (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Mail className="h-3.5 w-3.5" />
+                                                    {prefsForm.data.business_email || prefsForm.data.billing_email}
+                                                </span>
+                                            )}
+                                            {prefsForm.data.tax_id && (
+                                                <span className="rounded bg-[var(--crm-surface-muted)] px-2 py-0.5 font-medium text-[var(--crm-text)]">
+                                                    TRN / VAT: {prefsForm.data.tax_id}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Inline Logo Actions */}
+                                {isAdmin && (
+                                    <form onSubmit={handleLogoUpload} className="flex flex-wrap items-center gap-2">
+                                        <input
+                                            ref={logoInputRef}
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                            onChange={handleLogoFileChange}
+                                            className="sr-only"
+                                            id="workspace-logo-input"
+                                        />
+                                        <label
+                                            htmlFor="workspace-logo-input"
+                                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                        >
+                                            <Upload className="h-3.5 w-3.5" />
+                                            Choose Logo
+                                        </label>
+                                        {logoForm.data.logo && (
+                                            <button
+                                                type="submit"
+                                                disabled={logoForm.processing}
+                                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                                            >
+                                                <Save className="h-3.5 w-3.5" />
+                                                {logoForm.processing ? 'Uploading...' : 'Upload'}
+                                            </button>
+                                        )}
+                                        {workspace?.logo_url && (
+                                            <button
+                                                type="button"
+                                                disabled={logoRemoving}
+                                                onClick={handleLogoRemove}
+                                                className="inline-flex items-center gap-1 rounded-lg border border-[#F5C2C7] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[#8E1F0B] hover:bg-[#FEE8EB] disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-400"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                                Remove
+                                            </button>
+                                        )}
+                                    </form>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                            {/* Left Column: Workspace Identity + Business Profile, Address & Contacts */}
+                            <div className="space-y-4 lg:col-span-6">
+                                <div className="polaris-card p-5">
+                                    <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                        Workspace &amp; Business Name
+                                    </h3>
+                                    <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
+                                        Primary workspace display name and tenant slug.
+                                    </p>
+                                    <form onSubmit={handleWorkspaceSave} className="mt-4 space-y-3.5">
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div>
+                                                <label className={labelClass}>Business / Workspace Name</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    disabled={!isAdmin}
+                                                    value={workspaceForm.data.name}
+                                                    onChange={(e) => workspaceForm.setData('name', e.target.value)}
+                                                    className={`${inputClass} disabled:opacity-60`}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>Workspace Slug</label>
+                                                <input
+                                                    type="text"
+                                                    disabled
+                                                    value={workspace?.slug ?? ''}
+                                                    className="h-10 w-full rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 text-[14px] text-[var(--crm-text-muted)]"
+                                                />
+                                            </div>
                                         </div>
                                         {isAdmin && (
                                             <button
                                                 type="submit"
                                                 disabled={workspaceForm.processing}
-                                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
                                             >
                                                 <Save className="h-3.5 w-3.5" />
-                                                {workspaceForm.processing
-                                                    ? 'Saving...'
-                                                    : 'Save Workspace'}
+                                                {workspaceForm.processing ? 'Saving...' : 'Save Business Name'}
                                             </button>
                                         )}
                                     </form>
                                 </div>
 
-                                {/* Workspace Custom Logo */}
-                                <div className="polaris-card p-5">
-                                    <div className="flex items-center justify-between">
-                                        <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
-                                            Workspace custom logo
-                                        </h2>
-                                        {workspace?.logo_url && (
-                                            <Badge variant="emerald" dot>
-                                                Custom Logo
-                                            </Badge>
-                                        )}
+                                <form onSubmit={handlePrefsSave} className="polaris-card space-y-4 p-5">
+                                    <div>
+                                        <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                            Business Profile, Address &amp; Contacts
+                                        </h3>
+                                        <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
+                                            Legal entity details, office address, tax registration, and business contacts used on Invoices, Quotes, and Client Portals.
+                                        </p>
                                     </div>
-                                    <p className="mt-1 text-[13px] text-[var(--crm-text-muted)]">
-                                        Upload a workspace mark for the sidebar and branded portals (PNG, JPG, WebP, or SVG up to 2MB).
-                                    </p>
 
-                                    <form
-                                        onSubmit={handleLogoUpload}
-                                        className="mt-4 space-y-4"
-                                    >
-                                        <div className="flex items-center gap-4 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5">
-                                            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] p-1.5">
-                                                {logoPreviewUrl || workspace?.logo_url ? (
-                                                    <img
-                                                        src={
-                                                            logoPreviewUrl ??
-                                                            workspace?.logo_url ??
-                                                            ''
-                                                        }
-                                                        alt={`${workspace?.name ?? 'Workspace'} logo`}
-                                                        className="max-h-full max-w-full object-contain"
-                                                    />
-                                                ) : (
-                                                    <ImageIcon className="h-6 w-6 text-[var(--crm-text-muted)]" />
-                                                )}
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className={labelClass}>Legal Business Name</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="e.g. Modrix Technologies LLC"
+                                                value={prefsForm.data.legal_name ?? ''}
+                                                onChange={(e) => prefsForm.setData('legal_name', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>Business Type</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="e.g. LLC, SaaS Enterprise"
+                                                value={prefsForm.data.business_type ?? ''}
+                                                onChange={(e) => prefsForm.setData('business_type', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>Industry</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="e.g. Software & Cloud"
+                                                value={prefsForm.data.industry ?? ''}
+                                                onChange={(e) => prefsForm.setData('industry', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>VAT / TRN / Tax ID</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="e.g. 100398847100003"
+                                                value={prefsForm.data.tax_id ?? ''}
+                                                onChange={(e) => prefsForm.setData('tax_id', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>Commercial Reg. (CR)</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="CR-2026-001"
+                                                value={prefsForm.data.cr_number ?? ''}
+                                                onChange={(e) => prefsForm.setData('cr_number', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>Trade License Number</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="CN-4029184"
+                                                value={prefsForm.data.license_number ?? ''}
+                                                onChange={(e) => prefsForm.setData('license_number', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className={labelClass}>Business Tagline</label>
+                                        <input
+                                            type="text"
+                                            disabled={!isAdmin}
+                                            placeholder="Short description shown on your business profile"
+                                            value={prefsForm.data.tagline ?? ''}
+                                            onChange={(e) => prefsForm.setData('tagline', e.target.value)}
+                                            className={`${inputClass} disabled:opacity-60`}
+                                        />
+                                    </div>
+
+                                    <div className="border-t border-[var(--crm-border)] pt-3">
+                                        <div className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                            Business Address
+                                        </div>
+                                        <div className="space-y-3">
+                                            <div>
+                                                <label className={labelClass}>Street / Building Address</label>
+                                                <textarea
+                                                    rows={2}
+                                                    disabled={!isAdmin}
+                                                    placeholder="Business Bay, Tower 2, Suite 400"
+                                                    value={prefsForm.data.company_address}
+                                                    onChange={(e) => prefsForm.setData('company_address', e.target.value)}
+                                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none disabled:opacity-60"
+                                                />
                                             </div>
-                                            <div className="min-w-0 flex-1">
-                                                <div className="truncate text-[13px] font-medium text-[var(--crm-text)]">
-                                                    {logoForm.data.logo
-                                                        ? logoForm.data.logo.name
-                                                        : workspace?.logo_url
-                                                          ? 'Active custom logo'
-                                                          : 'No custom logo uploaded'}
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div>
+                                                    <label className={labelClass}>City</label>
+                                                    <input
+                                                        type="text"
+                                                        disabled={!isAdmin}
+                                                        placeholder="Dubai"
+                                                        value={prefsForm.data.city ?? ''}
+                                                        onChange={(e) => prefsForm.setData('city', e.target.value)}
+                                                        className={`${inputClass} disabled:opacity-60`}
+                                                    />
                                                 </div>
-                                                <div className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
-                                                    {logoPreviewUrl
-                                                        ? 'Preview ready — click Upload Logo to save.'
-                                                        : 'Recommended square or horizontal transparent PNG/SVG.'}
+                                                <div>
+                                                    <label className={labelClass}>State / Emirate</label>
+                                                    <input
+                                                        type="text"
+                                                        disabled={!isAdmin}
+                                                        placeholder="Dubai"
+                                                        value={prefsForm.data.state ?? ''}
+                                                        onChange={(e) => prefsForm.setData('state', e.target.value)}
+                                                        className={`${inputClass} disabled:opacity-60`}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className={labelClass}>Country</label>
+                                                    <input
+                                                        type="text"
+                                                        disabled={!isAdmin}
+                                                        placeholder="United Arab Emirates"
+                                                        value={prefsForm.data.country ?? ''}
+                                                        onChange={(e) => prefsForm.setData('country', e.target.value)}
+                                                        className={`${inputClass} disabled:opacity-60`}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className={labelClass}>Postal / ZIP Code</label>
+                                                    <input
+                                                        type="text"
+                                                        disabled={!isAdmin}
+                                                        placeholder="00000"
+                                                        value={prefsForm.data.postal_code ?? ''}
+                                                        onChange={(e) => prefsForm.setData('postal_code', e.target.value)}
+                                                        className={`${inputClass} disabled:opacity-60`}
+                                                    />
                                                 </div>
                                             </div>
                                         </div>
+                                    </div>
 
-                                        {logoForm.errors.logo && (
-                                            <p className="text-[13px] text-[#D72C0D] dark:text-rose-400">
-                                                {logoForm.errors.logo}
-                                            </p>
-                                        )}
-
-                                        {isAdmin ? (
-                                            <div className="flex flex-wrap items-center gap-2">
+                                    <div className="border-t border-[var(--crm-border)] pt-3">
+                                        <div className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                            Business Contacts
+                                        </div>
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div>
+                                                <label className={labelClass}>Primary Business Email</label>
                                                 <input
-                                                    ref={logoInputRef}
-                                                    type="file"
-                                                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                                                    onChange={handleLogoFileChange}
-                                                    className="sr-only"
-                                                    id="workspace-logo-input"
+                                                    type="email"
+                                                    disabled={!isAdmin}
+                                                    placeholder="sales@company.com"
+                                                    value={prefsForm.data.business_email ?? ''}
+                                                    onChange={(e) => prefsForm.setData('business_email', e.target.value)}
+                                                    className={`${inputClass} disabled:opacity-60`}
                                                 />
-                                                <label
-                                                    htmlFor="workspace-logo-input"
-                                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                                                >
-                                                    <Upload className="h-3.5 w-3.5" />
-                                                    Choose Image
-                                                </label>
-
-                                                <button
-                                                    type="submit"
-                                                    disabled={
-                                                        !logoForm.data.logo ||
-                                                        logoForm.processing
-                                                    }
-                                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                                                >
-                                                    <Save className="h-3.5 w-3.5" />
-                                                    {logoForm.processing
-                                                        ? 'Uploading...'
-                                                        : 'Upload Logo'}
-                                                </button>
-
-                                                {workspace?.logo_url && (
-                                                    <button
-                                                        type="button"
-                                                        disabled={logoRemoving}
-                                                        onClick={handleLogoRemove}
-                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C2C7] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[#8E1F0B] hover:bg-[#FEE8EB] disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/15"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                        {logoRemoving
-                                                            ? 'Removing...'
-                                                            : 'Remove Logo'}
-                                                    </button>
-                                                )}
                                             </div>
-                                        ) : (
-                                            <p className="text-[12px] text-[var(--crm-text-muted)]">
-                                                Admin role required to update the workspace logo.
-                                            </p>
-                                        )}
-                                    </form>
-                                </div>
+                                            <div>
+                                                <label className={labelClass}>Billing Email</label>
+                                                <input
+                                                    type="email"
+                                                    disabled={!isAdmin}
+                                                    placeholder="billing@company.com"
+                                                    value={prefsForm.data.billing_email}
+                                                    onChange={(e) => prefsForm.setData('billing_email', e.target.value)}
+                                                    className={`${inputClass} disabled:opacity-60`}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>Support Email</label>
+                                                <input
+                                                    type="email"
+                                                    disabled={!isAdmin}
+                                                    placeholder="support@company.com"
+                                                    value={prefsForm.data.support_email ?? ''}
+                                                    onChange={(e) => prefsForm.setData('support_email', e.target.value)}
+                                                    className={`${inputClass} disabled:opacity-60`}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>Website</label>
+                                                <input
+                                                    type="text"
+                                                    disabled={!isAdmin}
+                                                    placeholder="https://www.company.com"
+                                                    value={prefsForm.data.website ?? ''}
+                                                    onChange={(e) => prefsForm.setData('website', e.target.value)}
+                                                    className={`${inputClass} disabled:opacity-60`}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>Business Phone</label>
+                                                <input
+                                                    type="text"
+                                                    disabled={!isAdmin}
+                                                    placeholder="+971 4 555 0199"
+                                                    value={prefsForm.data.phone ?? ''}
+                                                    onChange={(e) => prefsForm.setData('phone', e.target.value)}
+                                                    className={`${inputClass} disabled:opacity-60`}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className={labelClass}>Mobile / WhatsApp</label>
+                                                <input
+                                                    type="text"
+                                                    disabled={!isAdmin}
+                                                    placeholder="+971 50 555 0199"
+                                                    value={prefsForm.data.mobile ?? ''}
+                                                    onChange={(e) => prefsForm.setData('mobile', e.target.value)}
+                                                    className={`${inputClass} disabled:opacity-60`}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {isAdmin && (
+                                        <div className="flex justify-end pt-1">
+                                            <button
+                                                type="submit"
+                                                disabled={prefsForm.processing}
+                                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                                            >
+                                                <Save className="h-3.5 w-3.5" />
+                                                {prefsForm.processing ? 'Saving...' : 'Save Business Profile'}
+                                            </button>
+                                        </div>
+                                    )}
+                                </form>
                             </div>
 
-                            <div className="polaris-card p-5 lg:col-span-7">
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--crm-border)] pb-3">
+                            {/* Right Column: Banking Details + Regional, Billing & AI Defaults */}
+                            <div className="space-y-4 lg:col-span-6">
+                                <form onSubmit={handlePrefsSave} className="polaris-card space-y-4 p-5">
                                     <div>
-                                        <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
-                                            Regional, billing &amp; AI defaults
-                                        </h2>
-                                        <p className="text-[14px] text-[var(--crm-text-muted)]">
-                                            Shared currency, tax rate, document numbering, and AI Copilot automation defaults.
+                                        <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                            Banking &amp; Payout Details
+                                        </h3>
+                                        <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
+                                            Displayed on Invoices and Quotations when Bank Details are enabled in Module Setup.
                                         </p>
                                     </div>
-                                    {!isAdmin && (
-                                        <span className="text-[13px] text-[var(--crm-text-muted)]">
-                                            Admin role required to edit
-                                        </span>
-                                    )}
-                                </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div>
+                                            <label className={labelClass}>Bank Name</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="Emirates NBD"
+                                                value={prefsForm.data.bank_name ?? ''}
+                                                onChange={(e) => prefsForm.setData('bank_name', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>IBAN</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="AE07 0260 0010..."
+                                                value={prefsForm.data.iban ?? ''}
+                                                onChange={(e) => prefsForm.setData('iban', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>SWIFT / BIC</label>
+                                            <input
+                                                type="text"
+                                                disabled={!isAdmin}
+                                                placeholder="EBILAEAD"
+                                                value={prefsForm.data.swift_code ?? ''}
+                                                onChange={(e) => prefsForm.setData('swift_code', e.target.value)}
+                                                className={`${inputClass} disabled:opacity-60`}
+                                            />
+                                        </div>
+                                    </div>
 
-                                <form
-                                    onSubmit={handlePrefsSave}
-                                    className="mt-4 space-y-4"
-                                >
+                                    <div className="border-t border-[var(--crm-border)] pt-4">
+                                        <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                            Regional, Billing &amp; AI Defaults
+                                        </h3>
+                                        <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
+                                            Shared currency, timezone, tax rate, document numbering, and AI Copilot automation defaults.
+                                        </p>
+                                    </div>
+
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         <div>
-                                            <label className={labelClass}>
-                                                Default Currency
-                                            </label>
+                                            <label className={labelClass}>Default Currency</label>
                                             <select
                                                 disabled={!isAdmin}
                                                 value={prefsForm.data.default_currency}
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'default_currency',
-                                                        e.target.value,
-                                                    )
-                                                }
+                                                onChange={(e) => prefsForm.setData('default_currency', e.target.value)}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             >
                                                 {CURRENCY_OPTIONS.map((c) => (
-                                                    <option
-                                                        key={c.value}
-                                                        value={c.value}
-                                                    >
+                                                    <option key={c.value} value={c.value}>
                                                         {c.label}
                                                     </option>
                                                 ))}
@@ -1548,48 +2078,51 @@ export default function SettingsIndex({
                                         </div>
 
                                         <div>
-                                            <label className={labelClass}>
-                                                Workspace Timezone
-                                            </label>
+                                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                                                <label className="block text-[13px] font-medium text-[var(--crm-text)]">
+                                                    Workspace Timezone
+                                                </label>
+                                                {isAdmin && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                                                            if (detected) prefsForm.setData('timezone', detected);
+                                                        }}
+                                                        className="text-[11.5px] font-medium text-[#102D84] hover:underline"
+                                                    >
+                                                        Use browser timezone
+                                                    </button>
+                                                )}
+                                            </div>
                                             <select
                                                 disabled={!isAdmin}
                                                 value={prefsForm.data.timezone}
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'timezone',
-                                                        e.target.value,
-                                                    )
-                                                }
+                                                onChange={(e) => prefsForm.setData('timezone', e.target.value)}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             >
-                                                {TIMEZONE_OPTIONS.map((tz) => (
-                                                    <option key={tz} value={tz}>
-                                                        {tz}
-                                                    </option>
+                                                {TIMEZONE_GROUPS.map((group) => (
+                                                    <optgroup key={group.region} label={group.region}>
+                                                        {group.zones.map((tz) => (
+                                                            <option key={tz.value} value={tz.value}>
+                                                                {tz.label}
+                                                            </option>
+                                                        ))}
+                                                    </optgroup>
                                                 ))}
                                             </select>
                                         </div>
 
                                         <div>
-                                            <label className={labelClass}>
-                                                Date Format
-                                            </label>
+                                            <label className={labelClass}>Date Format</label>
                                             <select
                                                 disabled={!isAdmin}
                                                 value={prefsForm.data.date_format}
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'date_format',
-                                                        e.target.value,
-                                                    )
-                                                }
+                                                onChange={(e) => prefsForm.setData('date_format', e.target.value)}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             >
                                                 {DATE_FORMAT_OPTIONS.map((df) => (
-                                                    <option
-                                                        key={df.value}
-                                                        value={df.value}
-                                                    >
+                                                    <option key={df.value} value={df.value}>
                                                         {df.label}
                                                     </option>
                                                 ))}
@@ -1597,25 +2130,15 @@ export default function SettingsIndex({
                                         </div>
 
                                         <div>
-                                            <label className={labelClass}>
-                                                Fiscal Year Start
-                                            </label>
+                                            <label className={labelClass}>Fiscal Year Start</label>
                                             <select
                                                 disabled={!isAdmin}
                                                 value={prefsForm.data.fiscal_year_start}
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'fiscal_year_start',
-                                                        Number(e.target.value),
-                                                    )
-                                                }
+                                                onChange={(e) => prefsForm.setData('fiscal_year_start', Number(e.target.value))}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             >
                                                 {FISCAL_MONTHS.map((m) => (
-                                                    <option
-                                                        key={m.value}
-                                                        value={m.value}
-                                                    >
+                                                    <option key={m.value} value={m.value}>
                                                         {m.label}
                                                     </option>
                                                 ))}
@@ -1623,9 +2146,7 @@ export default function SettingsIndex({
                                         </div>
 
                                         <div>
-                                            <label className={labelClass}>
-                                                Default Tax Rate (%)
-                                            </label>
+                                            <label className={labelClass}>Default Tax Rate (%)</label>
                                             <input
                                                 type="number"
                                                 step="0.01"
@@ -1633,119 +2154,47 @@ export default function SettingsIndex({
                                                 max="100"
                                                 disabled={!isAdmin}
                                                 value={prefsForm.data.default_tax_rate}
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'default_tax_rate',
-                                                        Number(e.target.value),
-                                                    )
-                                                }
+                                                onChange={(e) => prefsForm.setData('default_tax_rate', Number(e.target.value))}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             />
                                         </div>
 
                                         <div>
-                                            <label className={labelClass}>
-                                                Invoice Payment Terms (Days)
-                                            </label>
+                                            <label className={labelClass}>Invoice Payment Terms (Days)</label>
                                             <input
                                                 type="number"
                                                 min="0"
                                                 max="365"
                                                 disabled={!isAdmin}
-                                                value={
-                                                    prefsForm.data
-                                                        .invoice_payment_terms
-                                                }
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'invoice_payment_terms',
-                                                        Number(e.target.value),
-                                                    )
-                                                }
+                                                value={prefsForm.data.invoice_payment_terms}
+                                                onChange={(e) => prefsForm.setData('invoice_payment_terms', Number(e.target.value))}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             />
                                         </div>
 
                                         <div>
-                                            <label className={labelClass}>
-                                                Quote Prefix
-                                            </label>
+                                            <label className={labelClass}>Quote Prefix</label>
                                             <input
                                                 type="text"
                                                 maxLength={16}
                                                 disabled={!isAdmin}
                                                 value={prefsForm.data.quote_prefix}
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'quote_prefix',
-                                                        e.target.value,
-                                                    )
-                                                }
+                                                onChange={(e) => prefsForm.setData('quote_prefix', e.target.value)}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             />
                                         </div>
 
                                         <div>
-                                            <label className={labelClass}>
-                                                Invoice Prefix
-                                            </label>
+                                            <label className={labelClass}>Invoice Prefix</label>
                                             <input
                                                 type="text"
                                                 maxLength={16}
                                                 disabled={!isAdmin}
                                                 value={prefsForm.data.invoice_prefix}
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'invoice_prefix',
-                                                        e.target.value,
-                                                    )
-                                                }
+                                                onChange={(e) => prefsForm.setData('invoice_prefix', e.target.value)}
                                                 className={`${inputClass} disabled:opacity-60`}
                                             />
                                         </div>
-                                    </div>
-
-                                    <div>
-                                        <label className={labelClass}>
-                                            Billing Email
-                                        </label>
-                                        <input
-                                            type="email"
-                                            disabled={!isAdmin}
-                                            placeholder="billing@company.com"
-                                            value={prefsForm.data.billing_email}
-                                            onChange={(e) =>
-                                                prefsForm.setData(
-                                                    'billing_email',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            className={`${inputClass} disabled:opacity-60`}
-                                        />
-                                        {prefsForm.errors.billing_email && (
-                                            <p className="mt-1 text-[13px] text-[#D72C0D] dark:text-rose-400">
-                                                {prefsForm.errors.billing_email}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <label className={labelClass}>
-                                            Company Legal Address
-                                        </label>
-                                        <textarea
-                                            rows={2}
-                                            disabled={!isAdmin}
-                                            placeholder="100 Market St, Suite 400, San Francisco, CA"
-                                            value={prefsForm.data.company_address}
-                                            onChange={(e) =>
-                                                prefsForm.setData(
-                                                    'company_address',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)] disabled:opacity-60"
-                                        />
                                     </div>
 
                                     <div className="space-y-2.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5">
@@ -1761,16 +2210,8 @@ export default function SettingsIndex({
                                             <input
                                                 type="checkbox"
                                                 disabled={!isAdmin}
-                                                checked={
-                                                    prefsForm.data
-                                                        .ai_auto_score_deals
-                                                }
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'ai_auto_score_deals',
-                                                        e.target.checked,
-                                                    )
-                                                }
+                                                checked={prefsForm.data.ai_auto_score_deals}
+                                                onChange={(e) => prefsForm.setData('ai_auto_score_deals', e.target.checked)}
                                                 className="mt-1 h-4 w-4 rounded border-[var(--crm-border-strong)] text-[var(--crm-accent)] focus:ring-[var(--crm-accent)]"
                                             />
                                         </label>
@@ -1787,15 +2228,8 @@ export default function SettingsIndex({
                                             <input
                                                 type="checkbox"
                                                 disabled={!isAdmin}
-                                                checked={
-                                                    prefsForm.data.ai_weekly_digest
-                                                }
-                                                onChange={(e) =>
-                                                    prefsForm.setData(
-                                                        'ai_weekly_digest',
-                                                        e.target.checked,
-                                                    )
-                                                }
+                                                checked={prefsForm.data.ai_weekly_digest}
+                                                onChange={(e) => prefsForm.setData('ai_weekly_digest', e.target.checked)}
                                                 className="mt-1 h-4 w-4 rounded border-[var(--crm-border-strong)] text-[var(--crm-accent)] focus:ring-[var(--crm-accent)]"
                                             />
                                         </label>
@@ -1809,9 +2243,7 @@ export default function SettingsIndex({
                                                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
                                             >
                                                 <Save className="h-3.5 w-3.5" />
-                                                {prefsForm.processing
-                                                    ? 'Saving...'
-                                                    : 'Save Defaults'}
+                                                {prefsForm.processing ? 'Saving...' : 'Save Defaults'}
                                             </button>
                                         </div>
                                     )}
@@ -1896,7 +2328,7 @@ export default function SettingsIndex({
                     </div>
                 )}
 
-                {/* Tab: Domains & Cloudflare */}
+                {/* Tab: Domains */}
                 {activeTab === 'domains' && isAdmin && (
                     <DomainSettingsTab
                         workspace={workspace}
@@ -1911,6 +2343,7 @@ export default function SettingsIndex({
                     <PaymentGatewaysTab
                         gateways={paymentGateways}
                         catalog={paymentProviderCatalog}
+                        defaultCurrency={resolvedOrgSettings.default_currency || 'USD'}
                         isAdmin={isAdmin}
                     />
                 )}
@@ -2594,33 +3027,96 @@ export default function SettingsIndex({
                                 Personal profile
                             </h2>
                             <p className="mt-1 text-[14px] text-[var(--crm-text-muted)]">
-                                Update your display name, job title, avatar badge color, and personal timezone.
+                                Update your profile photo, display name, job title, avatar badge color, and personal timezone.
                             </p>
+
+                            <form
+                                onSubmit={handleAvatarUpload}
+                                className="mt-4 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5"
+                            >
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="flex items-center gap-4 min-w-0">
+                                        <div
+                                            className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-[18px] font-semibold text-white ring-1 ring-black/10"
+                                            style={{
+                                                backgroundColor:
+                                                    profileForm.data.avatar_color ||
+                                                    '#6366F1',
+                                            }}
+                                        >
+                                            {avatarPreviewUrl || auth.user?.avatar_url ? (
+                                                <img
+                                                    src={avatarPreviewUrl ?? auth.user?.avatar_url ?? ''}
+                                                    alt={profileForm.data.name || auth.user?.name || 'Profile photo'}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                (profileForm.data.name[0] ?? 'U').toUpperCase()
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate text-[14px] font-semibold text-[var(--crm-text)]">
+                                                {profileForm.data.name || auth.user?.name}
+                                            </div>
+                                            <div className="truncate text-[13px] text-[var(--crm-text-muted)]">
+                                                {auth.user?.email}
+                                            </div>
+                                            <div className="mt-0.5 text-[11.5px] text-[var(--crm-text-muted)]">
+                                                JPG, PNG, WebP or GIF. Max 2MB.
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                        <input
+                                            ref={avatarInputRef}
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp,image/gif"
+                                            onChange={handleAvatarFileChange}
+                                            className="sr-only"
+                                            id="profile-avatar-input"
+                                        />
+                                        <label
+                                            htmlFor="profile-avatar-input"
+                                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                        >
+                                            <Upload className="h-3.5 w-3.5" />
+                                            {auth.user?.avatar_url ? 'Change Photo' : 'Upload Photo'}
+                                        </label>
+                                        {avatarForm.data.avatar && (
+                                            <button
+                                                type="submit"
+                                                disabled={avatarForm.processing}
+                                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                                            >
+                                                <Save className="h-3.5 w-3.5" />
+                                                {avatarForm.processing ? 'Uploading...' : 'Save Photo'}
+                                            </button>
+                                        )}
+                                        {auth.user?.avatar_url && (
+                                            <button
+                                                type="button"
+                                                disabled={avatarRemoving}
+                                                onClick={handleAvatarRemove}
+                                                className="inline-flex items-center gap-1 rounded-lg border border-[#F5C2C7] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[#8E1F0B] hover:bg-[#FEE8EB] disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-400"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                                Remove
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                {avatarForm.errors.avatar && (
+                                    <p className="mt-2 text-[13px] text-[#D72C0D] dark:text-rose-400">
+                                        {avatarForm.errors.avatar}
+                                    </p>
+                                )}
+                            </form>
 
                             <form
                                 onSubmit={handleProfileSave}
                                 className="mt-4 space-y-4"
                             >
-                                <div className="flex items-center gap-4 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5">
-                                    <div
-                                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-[16px] font-semibold text-white"
-                                        style={{
-                                            backgroundColor:
-                                                profileForm.data.avatar_color ||
-                                                '#6366F1',
-                                        }}
-                                    >
-                                        {(profileForm.data.name[0] ?? 'U').toUpperCase()}
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <div className="text-[14px] font-semibold text-[var(--crm-text)]">
-                                            {profileForm.data.name || auth.user?.name}
-                                        </div>
-                                        <div className="text-[13px] text-[var(--crm-text-muted)]">
-                                            {auth.user?.email}
-                                        </div>
-                                    </div>
-                                </div>
 
                                 <div>
                                     <label className={labelClass}>
@@ -2722,9 +3218,25 @@ export default function SettingsIndex({
                                 </div>
 
                                 <div>
-                                    <label className={labelClass}>
-                                        Personal Timezone
-                                    </label>
+                                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                                        <label className="block text-[13px] font-medium text-[var(--crm-text)]">
+                                            Personal Timezone
+                                        </label>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const detected =
+                                                    Intl.DateTimeFormat().resolvedOptions()
+                                                        .timeZone;
+                                                if (detected) {
+                                                    profileForm.setData('timezone', detected);
+                                                }
+                                            }}
+                                            className="text-[11.5px] font-medium text-[#102D84] hover:underline"
+                                        >
+                                            Use browser timezone
+                                        </button>
+                                    </div>
                                     <select
                                         value={profileForm.data.timezone}
                                         onChange={(e) =>
@@ -2735,10 +3247,14 @@ export default function SettingsIndex({
                                         }
                                         className={inputClass}
                                     >
-                                        {TIMEZONE_OPTIONS.map((tz) => (
-                                            <option key={tz} value={tz}>
-                                                {tz}
-                                            </option>
+                                        {TIMEZONE_GROUPS.map((group) => (
+                                            <optgroup key={group.region} label={group.region}>
+                                                {group.zones.map((tz) => (
+                                                    <option key={tz.value} value={tz.value}>
+                                                        {tz.label}
+                                                    </option>
+                                                ))}
+                                            </optgroup>
                                         ))}
                                     </select>
                                     {profileForm.errors.timezone && (
@@ -2865,6 +3381,277 @@ export default function SettingsIndex({
                                     </button>
                                 </div>
                             </form>
+                        </div>
+
+                        {/* Two-Factor Authentication (Authenticator App) */}
+                        <div
+                            id="two-factor"
+                            className="polaris-card p-5 lg:col-span-12"
+                        >
+                            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--crm-border)] pb-4">
+                                <div className="flex items-start gap-3">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#102D84] dark:bg-sky-500/15 dark:text-sky-300">
+                                        <ShieldCheck className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
+                                                Two-Factor Authentication (2FA)
+                                            </h2>
+                                            <span
+                                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                    twoFaEnabled
+                                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                                        : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                                                }`}
+                                            >
+                                                {twoFaEnabled
+                                                    ? 'Active'
+                                                    : 'Not Enabled · Recommended'}
+                                            </span>
+                                        </div>
+                                        <p className="mt-1 text-[13px] text-[var(--crm-text-muted)]">
+                                            Protect your CRM account with a 6-digit TOTP verification code from Google Authenticator, Microsoft Authenticator, Authy, or 1Password.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {!twoFaEnabled && !twoFaSetup && (
+                                    <button
+                                        type="button"
+                                        disabled={twoFaLoading}
+                                        onClick={handlePrepare2fa}
+                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                                    >
+                                        <Shield className="h-3.5 w-3.5" />
+                                        {twoFaLoading
+                                            ? 'Generating...'
+                                            : 'Enable Authenticator 2FA'}
+                                    </button>
+                                )}
+                            </div>
+
+                            {!twoFaEnabled && (
+                                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3">
+                                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--crm-accent)]">
+                                            Step 1
+                                        </div>
+                                        <div className="mt-0.5 text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Install Authenticator App
+                                        </div>
+                                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Download Google Authenticator or Microsoft Authenticator on your phone.
+                                        </p>
+                                    </div>
+                                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3">
+                                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--crm-accent)]">
+                                            Step 2
+                                        </div>
+                                        <div className="mt-0.5 text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Scan QR or Copy Key
+                                        </div>
+                                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Click Enable above, then scan the QR code or enter the setup key manually.
+                                        </p>
+                                    </div>
+                                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3">
+                                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--crm-accent)]">
+                                            Step 3
+                                        </div>
+                                        <div className="mt-0.5 text-[13px] font-semibold text-[var(--crm-text)]">
+                                            Verify &amp; Save Codes
+                                        </div>
+                                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                                            Enter the 6-digit code to activate 2FA and store your backup recovery codes.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {twoFaError && (
+                                <div className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                                    {twoFaError}
+                                </div>
+                            )}
+
+                            {recoveryCodes && recoveryCodes.length > 0 && (
+                                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                                            Save these single-use recovery codes somewhere safe:
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                navigator.clipboard?.writeText(
+                                                    recoveryCodes.join('\n'),
+                                                );
+                                                setCopiedRecoveryCodes(true);
+                                                setTimeout(
+                                                    () =>
+                                                        setCopiedRecoveryCodes(
+                                                            false,
+                                                        ),
+                                                    1800,
+                                                );
+                                            }}
+                                            className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100/50 dark:border-amber-500/40 dark:bg-slate-900 dark:text-amber-200"
+                                        >
+                                            {copiedRecoveryCodes ? (
+                                                <>
+                                                    <Check className="h-3 w-3 text-emerald-600" />
+                                                    Copied All
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Copy className="h-3 w-3" />
+                                                    Copy All Codes
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                    <div className="mt-2.5 grid grid-cols-2 gap-1.5 font-mono text-xs sm:grid-cols-4">
+                                        {recoveryCodes.map((rc) => (
+                                            <span
+                                                key={rc}
+                                                className="rounded bg-white px-2 py-1 text-center font-semibold text-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                                            >
+                                                {rc}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {!twoFaEnabled && twoFaSetup && (
+                                <div className="mt-4 grid grid-cols-1 gap-5 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/35 p-4 md:grid-cols-[200px_1fr]">
+                                    <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--crm-border)] bg-white p-3">
+                                        <img
+                                            src={`https://api.qrserver.com/v1/create-qr-code/?size=168x168&data=${encodeURIComponent(
+                                                twoFaSetup.otpauth_uri,
+                                            )}`}
+                                            alt="2FA QR Code"
+                                            className="h-42 w-42"
+                                        />
+                                    </div>
+                                    <form
+                                        onSubmit={handleConfirm2fa}
+                                        className="flex flex-col justify-between space-y-4 text-xs"
+                                    >
+                                        <div>
+                                            <div className="font-semibold text-[var(--crm-text)]">
+                                                Scan the QR code with your authenticator app, or copy this setup key:
+                                            </div>
+                                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                <code className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3 py-1.5 font-mono text-xs font-semibold tracking-wider text-[var(--crm-accent)]">
+                                                    {twoFaSetup.secret}
+                                                </code>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        navigator.clipboard?.writeText(
+                                                            twoFaSetup.secret,
+                                                        );
+                                                        setCopiedTwoFaSecret(
+                                                            true,
+                                                        );
+                                                        setTimeout(
+                                                            () =>
+                                                                setCopiedTwoFaSecret(
+                                                                    false,
+                                                                ),
+                                                            1800,
+                                                        );
+                                                    }}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                >
+                                                    {copiedTwoFaSecret ? (
+                                                        <>
+                                                            <Check className="h-3 w-3 text-emerald-600" />
+                                                            Copied Key
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Copy className="h-3 w-3" />
+                                                            Copy Key
+                                                        </>
+                                                    )}
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-1.5 block font-semibold text-[var(--crm-text)]">
+                                                Enter the 6-digit verification code to confirm:
+                                            </label>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <input
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    maxLength={6}
+                                                    required
+                                                    value={twoFaCode}
+                                                    onChange={(e) =>
+                                                        setTwoFaCode(
+                                                            e.target.value
+                                                                .replace(/\D/g, '')
+                                                                .slice(0, 6),
+                                                        )
+                                                    }
+                                                    placeholder="123456"
+                                                    className="w-40 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-center font-mono text-sm tracking-[0.25em]"
+                                                />
+                                                <button
+                                                    type="submit"
+                                                    disabled={
+                                                        twoFaLoading ||
+                                                        twoFaCode.length !== 6
+                                                    }
+                                                    className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                                >
+                                                    {twoFaLoading
+                                                        ? 'Verifying...'
+                                                        : 'Confirm & Activate'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setTwoFaSetup(null)
+                                                    }
+                                                    className="rounded-lg border border-[var(--crm-border-strong)] px-3.5 py-2 font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                >
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            )}
+
+                            {twoFaEnabled && (
+                                <form
+                                    onSubmit={handleDisable2fa}
+                                    className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--crm-border)] pt-4"
+                                >
+                                    <input
+                                        type="password"
+                                        required
+                                        value={disablePassword}
+                                        onChange={(e) =>
+                                            setDisablePassword(e.target.value)
+                                        }
+                                        placeholder="Enter current password to disable 2FA"
+                                        className="w-64 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-xs"
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+                                    >
+                                        Disable 2FA
+                                    </button>
+                                </form>
+                            )}
                         </div>
                     </div>
                 )}
@@ -3370,14 +4157,22 @@ export default function SettingsIndex({
                                                 <td className="px-3 py-2.5 pl-4">
                                                     <div className="flex items-center gap-2.5">
                                                         <div
-                                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold text-white"
+                                                            className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-semibold text-white"
                                                             style={{
                                                                 backgroundColor:
                                                                     member.avatar_color ||
                                                                     '#008060',
                                                             }}
                                                         >
-                                                            {member.name[0]?.toUpperCase()}
+                                                            {member.avatar_url ? (
+                                                                <img
+                                                                    src={member.avatar_url}
+                                                                    alt={member.name}
+                                                                    className="h-full w-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                member.name[0]?.toUpperCase()
+                                                            )}
                                                         </div>
                                                         <div>
                                                             <div className="font-medium text-[var(--crm-text)]">
@@ -4061,6 +4856,11 @@ export default function SettingsIndex({
                             placeholder="taylor@company.io"
                             className={inputClass}
                         />
+                        {inviteForm.errors.email && (
+                            <p className="mt-1 text-[11.5px] text-[#D72C0D] dark:text-rose-400">
+                                {inviteForm.errors.email}
+                            </p>
+                        )}
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div>
@@ -4092,6 +4892,45 @@ export default function SettingsIndex({
                                 <option value="viewer">Viewer</option>
                             </select>
                         </div>
+                    </div>
+                    <div>
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <label className="block text-[13px] font-medium text-[var(--crm-text)]">
+                                Initial Password{' '}
+                                <span className="font-normal text-[var(--crm-text-muted)]">
+                                    (Optional)
+                                </span>
+                            </label>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setShowInvitePassword((v) => !v)
+                                }
+                                className="text-[11.5px] font-medium text-[var(--crm-accent)] hover:underline"
+                            >
+                                {showInvitePassword ? 'Hide' : 'Show'}
+                            </button>
+                        </div>
+                        <input
+                            type={showInvitePassword ? 'text' : 'password'}
+                            minLength={8}
+                            autoComplete="new-password"
+                            value={inviteForm.data.password}
+                            onChange={(e) =>
+                                inviteForm.setData('password', e.target.value)
+                            }
+                            placeholder="Leave blank to auto-generate (min. 8 chars)"
+                            className={inputClass}
+                        />
+                        {inviteForm.errors.password ? (
+                            <p className="mt-1 text-[11.5px] text-[#D72C0D] dark:text-rose-400">
+                                {inviteForm.errors.password}
+                            </p>
+                        ) : (
+                            <p className="mt-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                Optional for new accounts — set a password to let this user sign in immediately. Ignored if the email already has an account.
+                            </p>
+                        )}
                     </div>
                     <div className="flex justify-end gap-2 pt-2">
                         <button

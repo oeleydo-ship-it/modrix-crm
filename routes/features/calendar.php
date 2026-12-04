@@ -14,6 +14,7 @@ Route::middleware(['auth', 'org'])->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
     Route::middleware('org.role:member')->group(function () {
+        Route::post('/calendar/online-meetings', [CalendarController::class, 'scheduleOnlineMeeting'])->name('calendar.online-meetings.store');
         Route::post('/events', [CalendarController::class, 'store'])->name('events.store');
         Route::match(['put', 'patch'], '/events/{event}', [CalendarController::class, 'update'])->name('events.update');
         Route::patch('/events/{event}/move', [CalendarController::class, 'move'])->name('events.move');

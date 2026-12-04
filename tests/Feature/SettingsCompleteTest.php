@@ -7,7 +7,9 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -351,5 +353,95 @@ class SettingsCompleteTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertSessionHas('current_org_id', $this->starter->id);
+    }
+
+    public function test_user_can_upload_replace_and_remove_profile_photo(): void
+    {
+        Storage::fake('public');
+
+        $firstImage = UploadedFile::fake()->image('avatar1.png', 200, 200);
+
+        $this->actingAs($this->member)
+            ->withSession(['current_org_id' => $this->acme->id])
+            ->from('/settings')
+            ->post('/settings/profile/avatar', [
+                'avatar' => $firstImage,
+            ])
+            ->assertRedirect('/settings')
+            ->assertSessionHas('success', 'Profile photo updated.');
+
+        $this->member->refresh();
+        $this->assertNotNull($this->member->avatar_path);
+        $this->assertStringStartsWith('avatars/user-'.$this->member->id.'-', $this->member->avatar_path);
+        $this->assertSame('/storage/'.$this->member->avatar_path, $this->member->avatar_url);
+        Storage::disk('public')->assertExists($this->member->avatar_path);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'org_id' => $this->acme->id,
+            'actor_id' => $this->member->id,
+            'action' => 'user.avatar_updated',
+            'resource_type' => 'user',
+            'resource_id' => $this->member->id,
+        ]);
+
+        // Shared auth.user.avatar_url is reflected in Inertia props
+        $this->actingAs($this->member)
+            ->withSession(['current_org_id' => $this->acme->id])
+            ->get('/settings')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.avatar_url', $this->member->avatar_url)
+            );
+
+        // Replacing removes previous file
+        $firstPath = $this->member->avatar_path;
+        $secondImage = UploadedFile::fake()->image('avatar2.jpg', 200, 200);
+
+        $this->actingAs($this->member)
+            ->withSession(['current_org_id' => $this->acme->id])
+            ->from('/settings')
+            ->post('/settings/profile/avatar', [
+                'avatar' => $secondImage,
+            ])
+            ->assertRedirect('/settings')
+            ->assertSessionHas('success', 'Profile photo updated.');
+
+        $this->member->refresh();
+        $this->assertNotSame($firstPath, $this->member->avatar_path);
+        Storage::disk('public')->assertMissing($firstPath);
+        Storage::disk('public')->assertExists($this->member->avatar_path);
+
+        // Invalid non-image file is rejected
+        $badFile = UploadedFile::fake()->create('script.txt', 10, 'text/plain');
+        $this->actingAs($this->member)
+            ->withSession(['current_org_id' => $this->acme->id])
+            ->from('/settings')
+            ->post('/settings/profile/avatar', [
+                'avatar' => $badFile,
+            ])
+            ->assertRedirect('/settings')
+            ->assertSessionHasErrors(['avatar']);
+
+        // Removing deletes file and clears avatar_path / avatar_url
+        $secondPath = $this->member->avatar_path;
+        $this->actingAs($this->member)
+            ->withSession(['current_org_id' => $this->acme->id])
+            ->from('/settings')
+            ->delete('/settings/profile/avatar')
+            ->assertRedirect('/settings')
+            ->assertSessionHas('success', 'Profile photo removed.');
+
+        $this->member->refresh();
+        $this->assertNull($this->member->avatar_path);
+        $this->assertNull($this->member->avatar_url);
+        Storage::disk('public')->assertMissing($secondPath);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'org_id' => $this->acme->id,
+            'actor_id' => $this->member->id,
+            'action' => 'user.avatar_removed',
+            'resource_type' => 'user',
+            'resource_id' => $this->member->id,
+        ]);
     }
 }

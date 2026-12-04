@@ -1,5 +1,38 @@
 import type { PlatformBranding } from './superadmin';
 import type { ModuleSetupConfig } from './setup';
+import type { FileAttachmentRecord } from './perfex';
+import type {
+    PropertyAgreement,
+    PropertyDocumentRecord,
+    PropertyMaintenanceRecord,
+    PropertyOfferRecord,
+    PropertyOwnerRecord,
+    PropertyPaymentRecord,
+    RentalFrequency,
+} from './properties';
+
+export type {
+    FurnishedStatus,
+    PropertyAgreement,
+    PropertyAgreementStatus,
+    PropertyCondition,
+    PropertyDocumentCategory,
+    PropertyDocumentRecord,
+    PropertyListingType,
+    PropertyMaintenancePriority,
+    PropertyMaintenanceRecord,
+    PropertyMaintenanceStatus,
+    PropertyOfferRecord,
+    PropertyOfferStatus,
+    PropertyOwnerRecord,
+    PropertyPaymentRecord,
+    PropertyPaymentStatus,
+    PropertySaleStatus,
+    PropertySetupConfig,
+    PropertyStatus,
+    PropertyType,
+    RentalFrequency,
+} from './properties';
 
 export type OrgRole = 'owner' | 'admin' | 'member' | 'viewer';
 
@@ -21,9 +54,19 @@ export type AiMessageRole = 'user' | 'assistant' | 'system';
 
 export type AdminThemeMode = 'light' | 'dark';
 
-export type AdminThemeRadius = '6' | '10' | '12' | '14';
+export type AdminThemeRadius = '6' | '8' | '10' | '12' | '14';
 
 export type AdminThemeDensity = 'compact' | 'comfortable';
+
+export type AdminThemeFontFamily =
+    | 'inter'
+    | 'plus_jakarta'
+    | 'dm_sans'
+    | 'system'
+    | 'ibm_plex'
+    | 'jetbrains_mono';
+
+export type AdminThemeFontSize = '13' | '14' | '15' | '16';
 
 export interface AdminTheme {
     preset: string;
@@ -36,6 +79,8 @@ export interface AdminTheme {
     accentColor: string;
     radius: AdminThemeRadius;
     density: AdminThemeDensity;
+    fontFamily?: AdminThemeFontFamily;
+    fontSize?: AdminThemeFontSize;
 }
 
 export interface OrgSettings {
@@ -49,8 +94,32 @@ export interface OrgSettings {
     invoice_payment_terms: number;
     company_address: string;
     billing_email: string;
+    legal_name?: string;
+    tagline?: string;
+    industry?: string;
+    business_type?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    postal_code?: string;
+    business_email?: string;
+    support_email?: string;
+    phone?: string;
+    mobile?: string;
+    website?: string;
+    tax_id?: string;
+    cr_number?: string;
+    license_number?: string;
+    bank_name?: string;
+    iban?: string;
+    swift_code?: string;
     ai_auto_score_deals: boolean;
     ai_weekly_digest: boolean;
+    onboarding_completed?: boolean;
+    onboarding_completed_at?: string;
+    onboarding_focus_areas?: string[];
+    onboarding_display_mode?: 'tailored' | 'all';
+    onboarding_guide_dismissed?: boolean;
 }
 
 export interface NotificationPrefs {
@@ -67,6 +136,7 @@ export interface User {
     name: string;
     email: string;
     avatar_color: string;
+    avatar_url?: string | null;
     title: string | null;
     is_superadmin?: boolean;
     status?: string;
@@ -113,6 +183,7 @@ export interface Company {
     phone?: string | null;
     email?: string | null;
     industry: string | null;
+    company_type?: string | null;
     size: string | null;
     arr: number | string;
     location: string | null;
@@ -133,6 +204,7 @@ export interface Company {
     contacts?: Contact[];
     deals?: Deal[];
     projects?: Project[];
+    properties?: Property[];
 }
 
 export interface Contact {
@@ -146,6 +218,7 @@ export interface Contact {
     email: string | null;
     phone: string | null;
     role_title: string | null;
+    property_role?: string | null;
     lead_score: number;
     lead_status: LeadStatus;
     source?: string | null;
@@ -172,6 +245,118 @@ export interface Contact {
     }>;
     deals?: Deal[];
     activities?: Activity[];
+    owned_properties?: Property[];
+    rented_properties?: Property[];
+}
+
+export interface PropertyActivity {
+    id: number;
+    org_id: number;
+    property_id: number;
+    user_id: number | null;
+    contact_id: number | null;
+    activity_type: 'viewing' | 'inspection' | 'maintenance' | 'valuation' | 'handover';
+    status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+    title: string;
+    scheduled_at: string | null;
+    cost: number | string | null;
+    notes: string | null;
+    created_at?: string;
+    user?: Pick<User, 'id' | 'name' | 'avatar_color'> | null;
+    contact?: Pick<Contact, 'id' | 'name' | 'email'> | null;
+}
+
+export interface Property {
+    id: number;
+    org_id: number;
+    code: string;
+    name: string;
+    photo_path?: string | null;
+    photos?: string[] | null;
+    photo_url?: string | null;
+    photo_urls?: Array<{ path: string; url: string }>;
+    floor_plan_path?: string | null;
+    floor_plan_url?: string | null;
+    property_type: 'residential' | 'commercial' | 'industrial' | 'retail' | 'mixed_use' | 'land';
+    listing_type: 'lease' | 'sale' | 'both' | 'managed';
+    is_for_sale?: boolean;
+    is_for_rent?: boolean;
+    is_for_lease?: boolean;
+    status: 'available' | 'leased' | 'under_offer' | 'sold' | 'maintenance';
+    sale_status?: 'not_listed' | 'active' | 'under_offer' | 'under_contract' | 'sold' | 'off_market' | null;
+    property_condition?: 'new' | 'excellent' | 'good' | 'fair' | 'needs_renovation' | string | null;
+    building_name?: string | null;
+    floor_number?: string | number | null;
+    unit_number: string | null;
+    street?: string | null;
+    area_community?: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    country: string | null;
+    postal_code: string | null;
+    google_maps_url?: string | null;
+    bedrooms: number | null;
+    bathrooms: number | string | null;
+    area_sqft: number | null;
+    year_built?: number | null;
+    parking_spaces?: number | null;
+    furnished_status?: 'unfurnished' | 'semi_furnished' | 'furnished' | null;
+    permit_number?: string | null;
+    amenities?: string[] | null;
+    asking_price: number | string | null;
+    commission_rate?: number | string | null;
+    sold_price?: number | string | null;
+    listed_at?: string | null;
+    listing_expiry_date?: string | null;
+    sold_at?: string | null;
+    monthly_rent: number | string | null;
+    rental_frequency?: RentalFrequency | null;
+    minimum_rental_period?: string | number | null;
+    available_from?: string | null;
+    lease_amount?: number | string | null;
+    lease_frequency?: RentalFrequency | null;
+    lease_duration_months?: number | null;
+    renewal_options?: string | null;
+    security_deposit?: number | string | null;
+    service_charge_annual?: number | string | null;
+    currency: string;
+    owner_company_id: number | null;
+    owner_contact_id: number | null;
+    tenant_contact_id: number | null;
+    buyer_contact_id?: number | null;
+    agent_user_id?: number | null;
+    current_agreement_id?: number | null;
+    rented_at?: string | null;
+    lease_start_date: string | null;
+    lease_end_date: string | null;
+    next_renewal_date?: string | null;
+    archived_at?: string | null;
+    notes: string | null;
+    deals_count?: number;
+    activities_count?: number;
+    agreements_count?: number;
+    payments_count?: number;
+    maintenances_count?: number;
+    offers_count?: number;
+    documents_count?: number;
+    days_until_expiry?: number | null;
+    created_at?: string;
+    updated_at?: string;
+    owner_company?: Pick<Company, 'id' | 'name' | 'company_type' | 'phone' | 'email'> | null;
+    owner_contact?: Pick<Contact, 'id' | 'name' | 'email' | 'phone' | 'property_role'> | null;
+    tenant_contact?: Pick<Contact, 'id' | 'name' | 'email' | 'phone' | 'property_role'> | null;
+    buyer_contact?: Pick<Contact, 'id' | 'name' | 'email' | 'phone' | 'property_role'> | null;
+    agent?: Pick<User, 'id' | 'name' | 'email' | 'avatar_color'> | null;
+    current_agreement?: PropertyAgreement | null;
+    owners?: PropertyOwnerRecord[];
+    agreements?: PropertyAgreement[];
+    payments?: PropertyPaymentRecord[];
+    maintenances?: PropertyMaintenanceRecord[];
+    offers?: PropertyOfferRecord[];
+    documents?: PropertyDocumentRecord[];
+    deals?: Deal[];
+    activities?: PropertyActivity[];
 }
 
 export interface Deal {
@@ -179,8 +364,10 @@ export interface Deal {
     org_id: number;
     company_id: number | null;
     contact_id: number | null;
+    property_id?: number | null;
     owner_id: number | null;
     title: string;
+    deal_type?: string | null;
     value: number | string;
     stage: DealStage;
     probability: number;
@@ -188,10 +375,12 @@ export interface Deal {
     ai_win_score: number | null;
     expected_close_date: string | null;
     notes: string | null;
+    activities_count?: number;
     created_at?: string;
     updated_at?: string;
     company?: Company | null;
     contact?: Contact | null;
+    property?: Pick<Property, 'id' | 'code' | 'name' | 'status' | 'property_type' | 'city' | 'monthly_rent' | 'asking_price'> | null;
     owner?: User | null;
     projects?: Project[];
     activities?: Activity[];
@@ -200,6 +389,7 @@ export interface Deal {
 export interface Project {
     id: number;
     org_id: number;
+    number?: string | null;
     company_id: number | null;
     deal_id: number | null;
     owner_id: number | null;
@@ -230,6 +420,8 @@ export interface Milestone {
     title: string;
     due_date: string | null;
     completed: boolean;
+    amount?: number | string | null;
+    invoice_id?: number | null;
     created_at?: string;
     updated_at?: string;
     project?: Project;
@@ -250,6 +442,10 @@ export interface Task {
     due_date: string | null;
     estimated_hours: number | string;
     logged_hours: number | string;
+    is_billable?: boolean;
+    hourly_rate?: number | string | null;
+    fixed_amount?: number | string | null;
+    invoice_id?: number | null;
     tags: string[] | null;
     position: number;
     created_at?: string;
@@ -261,6 +457,7 @@ export interface Task {
     assignee?: User | null;
     comments?: TaskComment[];
     time_entries?: TimeEntry[];
+    files?: FileAttachmentRecord[];
 }
 
 export interface TaskComment {
@@ -281,7 +478,10 @@ export interface TimeEntry {
     task_id: number | null;
     project_id: number;
     user_id: number | null;
+    invoice_id?: number | null;
     hours: number | string;
+    is_billable?: boolean;
+    hourly_rate?: number | string | null;
     note: string | null;
     logged_at: string;
     created_at?: string;
@@ -403,6 +603,7 @@ export type PageProps<
 > = T & {
     auth: {
         user: User | null;
+        impersonating?: boolean;
     };
     currentOrg: Organization | null;
     organizations: Organization[];

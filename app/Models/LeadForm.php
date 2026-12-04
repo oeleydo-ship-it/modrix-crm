@@ -17,21 +17,27 @@ class LeadForm extends Model
         'headline',
         'description',
         'fields',
+        'settings',
         'default_lead_status',
         'create_deal',
         'default_deal_stage',
         'assign_to_id',
         'active',
         'submissions_count',
+        'views_count',
+        'last_submitted_at',
     ];
 
     protected function casts(): array
     {
         return [
             'fields' => 'array',
+            'settings' => 'array',
             'create_deal' => 'boolean',
             'active' => 'boolean',
             'submissions_count' => 'integer',
+            'views_count' => 'integer',
+            'last_submitted_at' => 'datetime',
         ];
     }
 

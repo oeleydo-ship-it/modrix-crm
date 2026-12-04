@@ -34,6 +34,8 @@ class WorkspacePaymentGatewayService
                 'label' => 'Stripe',
                 'description' => 'Accept cards, Apple Pay, Google Pay, and ACH via Stripe Checkout.',
                 'supports_live_checkout' => true,
+                'supports_all_currencies' => false,
+                'supported_currencies' => ['USD', 'EUR', 'GBP', 'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'CAD', 'AUD', 'SGD', 'INR', 'JPY', 'CHF', 'NZD', 'HKD', 'PHP', 'MYR', 'THB', 'IDR', 'ZAR', 'BRL', 'MXN', 'SEK', 'NOK', 'DKK', 'PLN', 'TRY', 'CNY', 'KRW'],
                 'public_fields' => [
                     ['key' => 'publishable_key', 'label' => 'Publishable Key', 'placeholder' => 'pk_test_... or pk_live_...'],
                 ],
@@ -45,6 +47,8 @@ class WorkspacePaymentGatewayService
                 'label' => 'PayPal',
                 'description' => 'Collect invoice payments via PayPal Checkout Orders API.',
                 'supports_live_checkout' => true,
+                'supports_all_currencies' => false,
+                'supported_currencies' => ['AUD', 'BRL', 'CAD', 'CNY', 'CZK', 'DKK', 'EUR', 'HKD', 'HUF', 'ILS', 'JPY', 'MYR', 'MXN', 'TWD', 'NZD', 'NOK', 'PHP', 'PLN', 'GBP', 'RUB', 'SGD', 'SEK', 'CHF', 'THB', 'USD'],
                 'public_fields' => [
                     ['key' => 'client_id', 'label' => 'Client ID', 'placeholder' => 'AYSq3RDGsmBLJE-OTTk...'],
                 ],
@@ -56,6 +60,8 @@ class WorkspacePaymentGatewayService
                 'label' => 'Razorpay',
                 'description' => 'Accept UPI, cards, netbanking, and wallets via Razorpay Payment Links.',
                 'supports_live_checkout' => true,
+                'supports_all_currencies' => false,
+                'supported_currencies' => ['INR', 'USD', 'EUR', 'GBP', 'SGD', 'AED', 'AUD', 'CAD', 'CHF', 'HKD', 'JPY', 'MYR', 'NZD', 'QAR', 'SAR', 'THB', 'ZAR'],
                 'public_fields' => [
                     ['key' => 'key_id', 'label' => 'Key ID', 'placeholder' => 'rzp_test_... or rzp_live_...'],
                 ],
@@ -67,6 +73,8 @@ class WorkspacePaymentGatewayService
                 'label' => 'Square',
                 'description' => 'Accept card payments and digital wallets via Square Payment Links.',
                 'supports_live_checkout' => true,
+                'supports_all_currencies' => false,
+                'supported_currencies' => ['USD', 'CAD', 'GBP', 'EUR', 'AUD', 'JPY'],
                 'public_fields' => [
                     ['key' => 'application_id', 'label' => 'Application ID', 'placeholder' => 'sq0idp-...'],
                     ['key' => 'location_id', 'label' => 'Location ID', 'placeholder' => 'L...'],
@@ -79,6 +87,8 @@ class WorkspacePaymentGatewayService
                 'label' => 'Paddle',
                 'description' => 'Global SaaS & B2B invoicing checkout with tax handling via Paddle.',
                 'supports_live_checkout' => true,
+                'supports_all_currencies' => false,
+                'supported_currencies' => ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'HKD', 'SGD', 'SEK', 'NOK', 'DKK', 'PLN', 'NZD', 'BRL', 'INR', 'KRW', 'MXN', 'ZAR', 'TRY', 'CZK', 'HUF', 'ILS', 'TWD', 'THB'],
                 'public_fields' => [
                     ['key' => 'vendor_id', 'label' => 'Vendor / Seller ID', 'placeholder' => '123456'],
                 ],
@@ -90,6 +100,8 @@ class WorkspacePaymentGatewayService
                 'label' => 'Bank Transfer / Manual',
                 'description' => 'Share wire/ACH/IBAN bank instructions on invoices and collect reference confirmations.',
                 'supports_live_checkout' => false,
+                'supports_all_currencies' => true,
+                'supported_currencies' => [],
                 'public_fields' => [
                     ['key' => 'account_label', 'label' => 'Account / Bank Name', 'placeholder' => 'Mercury Business Checking'],
                     ['key' => 'instructions', 'label' => 'Payment Instructions', 'type' => 'textarea', 'placeholder' => "Bank: ...\nRouting: ...\nAccount: ..."],
@@ -138,7 +150,8 @@ class WorkspacePaymentGatewayService
                     ->update(['is_default' => false]);
             }
 
-            $currencies = $data['supported_currencies'] ?? ($existing?->supported_currencies ?? ['USD']);
+            $orgDefaultCurrency = strtoupper((string) ($org->resolvedSettings()['default_currency'] ?? $org->currency ?? 'USD'));
+            $currencies = $data['supported_currencies'] ?? ($existing?->supported_currencies ?? [$orgDefaultCurrency]);
             if (is_string($currencies)) {
                 $currencies = array_values(array_filter(array_map(
                     fn ($c) => strtoupper(trim($c)),
@@ -154,7 +167,7 @@ class WorkspacePaymentGatewayService
                 'is_enabled' => $isEnabled,
                 'is_default' => $isDefault,
                 'credentials' => $mergedCreds,
-                'supported_currencies' => ! empty($currencies) ? $currencies : ['USD'],
+                'supported_currencies' => ! empty($currencies) ? $currencies : [$orgDefaultCurrency],
             ];
 
             if ($existing) {
@@ -221,7 +234,8 @@ class WorkspacePaymentGatewayService
 
         $token = $invoice->ensurePaymentToken();
         $sessionRef = 'pay_'.Str::random(24);
-        $currency = strtoupper($invoice->currency ?: 'USD');
+        $orgDefaultCurrency = strtoupper((string) ($invoice->organization?->resolvedSettings()['default_currency'] ?? $invoice->organization?->currency ?? 'USD'));
+        $currency = strtoupper($invoice->currency ?: $orgDefaultCurrency);
         $successUrl = rtrim($callbackBaseUrl, '/')."/pay/invoice/{$token}/callback?session={$sessionRef}&status=success";
         $cancelUrl = rtrim($callbackBaseUrl, '/')."/pay/invoice/{$token}?cancelled=1&session={$sessionRef}";
 

@@ -13,12 +13,16 @@ class FileAttachment extends Model
     public const ATTACHABLE_TYPES = [
         'workspace',
         'company',
+        'contact',
         'project',
         'deal',
         'contract',
         'ticket',
         'expense',
         'invoice',
+        'quote',
+        'property',
+        'task',
     ];
 
     public const CATEGORIES = [

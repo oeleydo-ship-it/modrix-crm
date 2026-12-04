@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\Organization;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\Ticket;
 use App\Models\TicketReply;
+use App\Models\TicketTimeEntry;
+use App\Models\TicketWatcher;
 use App\Services\AiService;
 use App\Services\AuditService;
 use App\Services\NotificationService;
@@ -18,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -40,6 +44,7 @@ class TicketController extends Controller
         $status = trim((string) $request->query('status', ''));
         $priority = trim((string) $request->query('priority', ''));
         $category = trim((string) $request->query('category', ''));
+        $mine = $request->boolean('mine') || $request->query('mine') === '1';
 
         $tickets = Ticket::query()
             ->with([
@@ -63,6 +68,7 @@ class TicketController extends Controller
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->when($priority !== '', fn ($q) => $q->where('priority', $priority))
             ->when($category !== '', fn ($q) => $q->where('category', $category))
+            ->when($mine && $request->user(), fn ($q) => $q->where('assignee_id', $request->user()->id))
             ->latest('id')
             ->get();
 
@@ -109,6 +115,7 @@ class TicketController extends Controller
                 'status' => $status,
                 'priority' => $priority,
                 'category' => $category,
+                'mine' => $mine,
             ],
         ]);
     }
@@ -126,6 +133,8 @@ class TicketController extends Controller
             'resolvedBy:id,name,avatar_color',
             'replies.author:id,name,email,avatar_color,title',
             'replies.contact:id,name,email',
+            'timeEntries.user:id,name,avatar_color',
+            'watchers.user:id,name,email,avatar_color',
         ]);
 
         $companies = Company::query()->orderBy('name')->get(['id', 'name']);
@@ -139,12 +148,17 @@ class TicketController extends Controller
             'users.title',
         ]);
 
+        if (empty($ticket->csat_token)) {
+            $ticket->updateQuietly(['csat_token' => Str::random(40)]);
+        }
+
         return Inertia::render('Tickets/Show', [
             'ticket' => $ticket,
             'companies' => $companies,
             'contacts' => $contacts,
             'projects' => $projects,
             'members' => $members,
+            'csatSurveyUrl' => url("/csat/{$ticket->csat_token}"),
         ]);
     }
 
@@ -535,6 +549,212 @@ class TicketController extends Controller
             'draft' => $result['assistantMessage']->content,
             'aiQuota' => $result['aiQuota'],
         ]);
+    }
+
+    public function storeTimeEntry(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        $validated = $request->validate([
+            'seconds' => ['required', 'integer', 'min:1', 'max:86400'],
+            'is_billable' => ['boolean'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        TicketTimeEntry::create([
+            'org_id' => $org->id,
+            'ticket_id' => $ticket->id,
+            'user_id' => $request->user()?->id,
+            'seconds' => (int) $validated['seconds'],
+            'is_billable' => (bool) ($validated['is_billable'] ?? true),
+            'note' => trim((string) ($validated['note'] ?? '')) ?: "Support work on {$ticket->number}",
+            'logged_at' => now(),
+        ]);
+
+        $this->audit->log($org, 'ticket.time_logged', $ticket, [
+            'seconds' => (int) $validated['seconds'],
+            'is_billable' => (bool) ($validated['is_billable'] ?? true),
+        ]);
+
+        return back()->with('success', 'Time entry logged.');
+    }
+
+    public function destroyTimeEntry(Ticket $ticket, TicketTimeEntry $entry): RedirectResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org || $entry->ticket_id !== $ticket->id, 404);
+
+        $entry->delete();
+
+        return back()->with('success', 'Time entry removed.');
+    }
+
+    public function storeWatcher(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        $validated = $request->validate([
+            'user_id' => [
+                'required',
+                'integer',
+                Rule::exists('organization_user', 'user_id')->where('org_id', $org->id),
+            ],
+        ]);
+
+        TicketWatcher::firstOrCreate([
+            'org_id' => $org->id,
+            'ticket_id' => $ticket->id,
+            'user_id' => (int) $validated['user_id'],
+        ]);
+
+        return back()->with('success', 'Watcher added.');
+    }
+
+    public function destroyWatcher(Ticket $ticket, int $user): RedirectResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        TicketWatcher::query()
+            ->where('org_id', $org->id)
+            ->where('ticket_id', $ticket->id)
+            ->where('user_id', $user)
+            ->delete();
+
+        return back()->with('success', 'Watcher removed.');
+    }
+
+    public function rateCsat(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        $validated = $request->validate([
+            'csat_score' => ['required', 'integer', 'min:1', 'max:5'],
+            'csat_comment' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $ticket->update([
+            'csat_score' => (int) $validated['csat_score'],
+            'csat_comment' => isset($validated['csat_comment']) ? trim((string) $validated['csat_comment']) : $ticket->csat_comment,
+        ]);
+
+        $this->audit->log($org, 'ticket.csat_rated', $ticket, [
+            'csat_score' => (int) $validated['csat_score'],
+        ]);
+
+        return back()->with('success', 'CSAT rating saved.');
+    }
+
+    public function publicCsatShow(string $token): Response
+    {
+        $ticket = Ticket::withoutGlobalScopes()
+            ->with(['company:id,name', 'contact:id,name'])
+            ->where('csat_token', $token)
+            ->firstOrFail();
+
+        $org = Organization::query()->findOrFail($ticket->org_id);
+
+        return Inertia::render('Tickets/PublicCsat', [
+            'ticket' => [
+                'id' => $ticket->id,
+                'number' => $ticket->number,
+                'subject' => $ticket->subject,
+                'status' => $ticket->status,
+                'csat_score' => $ticket->csat_score,
+                'csat_comment' => $ticket->csat_comment,
+                'csat_token' => $ticket->csat_token,
+                'company' => $ticket->company,
+                'contact' => $ticket->contact,
+            ],
+            'orgName' => $org->name,
+        ]);
+    }
+
+    public function publicCsatSubmit(Request $request, string $token): RedirectResponse
+    {
+        $ticket = Ticket::withoutGlobalScopes()
+            ->where('csat_token', $token)
+            ->firstOrFail();
+
+        $validated = $request->validate([
+            'csat_score' => ['required', 'integer', 'min:1', 'max:5'],
+            'csat_comment' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $ticket->update([
+            'csat_score' => (int) $validated['csat_score'],
+            'csat_comment' => isset($validated['csat_comment']) && trim((string) $validated['csat_comment']) !== ''
+                ? trim((string) $validated['csat_comment'])
+                : null,
+        ]);
+
+        $org = Organization::query()->find($ticket->org_id);
+        if ($org) {
+            $this->audit->log($org, 'ticket.csat_submitted', $ticket, [
+                'csat_score' => (int) $validated['csat_score'],
+                'source' => 'public_survey',
+            ]);
+        }
+
+        if ($ticket->assignee_id) {
+            $this->notifications->notify(
+                (int) $ticket->assignee_id,
+                'ticket.csat_submitted',
+                "CSAT Rating ({$ticket->csat_score}/5) on {$ticket->number}",
+                $ticket->csat_comment ?: "Customer rated ticket {$ticket->number}: {$ticket->csat_score} stars.",
+                "/tickets/{$ticket->id}",
+                $ticket->org_id
+            );
+        }
+
+        return back()->with('success', 'Thank you for rating our support!');
+    }
+
+    public function escalate(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        $nextLevel = min(3, ((int) $ticket->escalation_level) + 1);
+        $ticket->update([
+            'escalation_level' => $nextLevel,
+            'escalated_at' => now(),
+            'priority' => 'urgent',
+        ]);
+
+        $this->audit->log($org, 'ticket.escalated', $ticket, [
+            'escalation_level' => $nextLevel,
+        ]);
+
+        return back()->with('success', "Ticket escalated to Tier {$nextLevel}.");
+    }
+
+    public function toggleSlaPause(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $org = TenantContext::organization();
+        abort_if(! $org, 403, 'No active organization.');
+
+        if ($ticket->sla_paused_at) {
+            $pausedSeconds = max(0, (int) now()->diffInSeconds($ticket->sla_paused_at, true));
+            $nextDue = $ticket->sla_due_at ? $ticket->sla_due_at->copy()->addSeconds($pausedSeconds) : null;
+
+            $ticket->update([
+                'sla_paused_at' => null,
+                'sla_paused_seconds' => ((int) $ticket->sla_paused_seconds) + $pausedSeconds,
+                'sla_due_at' => $nextDue,
+            ]);
+
+            return back()->with('success', 'SLA timer resumed.');
+        }
+
+        $ticket->update([
+            'sla_paused_at' => now(),
+        ]);
+
+        return back()->with('success', 'SLA timer paused.');
     }
 
     private function validateTicket(Request $request, int $orgId, bool $isCreate): array

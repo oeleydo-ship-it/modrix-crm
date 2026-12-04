@@ -14,6 +14,7 @@ class Task extends Model
     protected $fillable = [
         'org_id',
         'project_id',
+        'contact_id',
         'milestone_id',
         'parent_task_id',
         'assignee_id',
@@ -24,6 +25,10 @@ class Task extends Model
         'due_date',
         'estimated_hours',
         'logged_hours',
+        'is_billable',
+        'hourly_rate',
+        'fixed_amount',
+        'invoice_id',
         'tags',
         'position',
     ];
@@ -34,6 +39,9 @@ class Task extends Model
             'due_date' => 'date',
             'estimated_hours' => 'decimal:2',
             'logged_hours' => 'decimal:2',
+            'is_billable' => 'boolean',
+            'hourly_rate' => 'decimal:2',
+            'fixed_amount' => 'decimal:2',
             'tags' => 'array',
             'position' => 'integer',
         ];
@@ -42,6 +50,11 @@ class Task extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
     }
 
     public function milestone(): BelongsTo
@@ -72,5 +85,12 @@ class Task extends Model
     public function timeEntries(): HasMany
     {
         return $this->hasMany(TimeEntry::class);
+    }
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(FileAttachment::class, 'attachable_id')
+            ->where('attachable_type', 'task')
+            ->latest('id');
     }
 }

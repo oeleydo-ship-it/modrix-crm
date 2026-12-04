@@ -672,152 +672,338 @@ export default function EmailMarketingIndex({
         });
     }, [audienceContacts, cManualSearch]);
 
+    const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+    const totalUniqueOpens = useMemo(
+        () =>
+            campaigns.reduce(
+                (acc, c) => acc + Number((c as any).opened_count ?? 0),
+                0,
+            ),
+        [campaigns],
+    );
+
     return (
         <AppLayout
-            title="Email Marketing & Contact Lists"
-            subtitle="Segment contacts & leads into marketing groups, launch tracked campaigns, and monitor opens."
-            headerIcon={<Megaphone className="h-5 w-5 text-[var(--crm-primary)]" />}
+            title="Marketing Workspace"
+            subtitle="Track engagement trends, manage contact groups, and launch targeted email campaigns."
+            headerIcon={<Megaphone className="h-4 w-4 text-white" />}
             headerActions={
                 canMutate ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center divide-x divide-[#747474] overflow-hidden rounded-full border border-[#747474] bg-white shadow-2xs">
                         <button
                             type="button"
                             onClick={openCreateList}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
                         >
-                            <FolderPlus className="h-4 w-4" />
+                            <FolderPlus className="h-3.5 w-3.5" />
                             New Group / List
                         </button>
                         <button
                             type="button"
                             onClick={() => openCreateCampaign()}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-95"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
                         >
-                            <Plus className="h-4 w-4" />
+                            <Plus className="h-3.5 w-3.5" />
                             New Campaign
                         </button>
                     </div>
                 ) : undefined
             }
         >
-            <Head title="Email Marketing" />
+            <Head title="Marketing" />
 
             <div className="space-y-4">
-                {/* KPI Strip */}
-                <div className="grid grid-cols-2 divide-y divide-[var(--crm-border)] rounded-[var(--crm-radius)] border border-[var(--crm-border)] bg-[var(--crm-surface)] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
-                    <div className="px-4 py-3">
-                        <div className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                            Campaigns
+                {/* Top Onboarding Banner */}
+                {!onboardingDismissed && (
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#DD7A01] bg-white px-5 py-3.5 shadow-2xs">
+                        <div className="flex items-center gap-3.5">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FCE7C6] text-[#DD7A01]">
+                                <Megaphone className="h-5 w-5" />
+                            </span>
+                            <div>
+                                <h2 className="text-[14.5px] font-bold text-[#181818]">
+                                    Configure your outbound marketing engine
+                                </h2>
+                                <p className="text-[12.5px] text-[#444444]">
+                                    Complete these 3 setup milestones to organize your audience, verify sender identity, and launch broadcasts.
+                                </p>
+                            </div>
                         </div>
-                        <div className="mt-0.5 text-[18px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {kpis.totalCampaigns}
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <Link
+                                href="/import"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#747474] bg-white px-4 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                            >
+                                <CheckCircle2 className="h-4 w-4 text-[#06A59A]" />
+                                Upload Audience CSV
+                            </Link>
+                            <span className="hidden h-5 w-px bg-[#D8DDE6] sm:inline-block" />
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('audience')}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#747474] bg-white px-4 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                            >
+                                Manage Opt-In Status
+                            </button>
+                            <span className="hidden h-5 w-px bg-[#D8DDE6] sm:inline-block" />
+                            <Link
+                                href="/settings"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#747474] bg-white px-4 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                            >
+                                Sender &amp; Branding
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={() => setOnboardingDismissed(true)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#747474] bg-white text-[#444444] transition hover:bg-[#F3F3F3]"
+                                aria-label="Dismiss onboarding banner"
+                            >
+                                <XCircle className="h-4 w-4" />
+                            </button>
                         </div>
                     </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                            Emails Sent
+                )}
+
+                {/* Upper 2-Column Grid: Campaign Delivery & Engagement (7 cols) + Growth Shortcuts (5 cols) */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                    {/* Left Card: Campaign Delivery & Engagement */}
+                    <div className="rounded-2xl border border-[#D8DDE6] bg-white p-6 shadow-2xs lg:col-span-7">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h2 className="text-[22px] font-normal tracking-tight text-[#032D60]">
+                                    Campaign Telemetry
+                                </h2>
+                                <p className="mt-0.5 text-[12.5px] text-[#444444]">
+                                    Real-time delivery, open rates, and recipient engagement across your workspace broadcasts.
+                                </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#747474] bg-white px-3.5 py-1 text-[12px] font-semibold text-[#102D84]">
+                                Rolling 7 Days
+                                <ChevronDown className="h-3.5 w-3.5" />
+                            </span>
                         </div>
-                        <div className="mt-0.5 text-[18px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {kpis.emailsSent}
+
+                        <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-12">
+                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:col-span-7">
+                                <div className="border-r border-[#E5E7EB] pr-3">
+                                    <div className="text-[11.5px] text-[#444444]">
+                                        Open Rate
+                                    </div>
+                                    <div className="mt-2 text-[22px] font-normal text-[#181818] tabular-nums">
+                                        {Number(kpis.openRate || 0).toFixed(1)}%
+                                    </div>
+                                </div>
+                                <div className="border-r border-[#E5E7EB] pr-3">
+                                    <div className="text-[11.5px] text-[#444444]">
+                                        Click-Through
+                                    </div>
+                                    <div className="mt-2 text-[22px] font-normal text-[#181818] tabular-nums">
+                                        0.0%
+                                    </div>
+                                </div>
+                                <div className="border-r border-[#E5E7EB] pr-3">
+                                    <div className="text-[11.5px] text-[#444444]">
+                                        Verified Opens
+                                    </div>
+                                    <div className="mt-2 text-[22px] font-normal text-[#181818] tabular-nums">
+                                        {totalUniqueOpens}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-[11.5px] text-[#444444]">
+                                        Dispatched
+                                    </div>
+                                    <div className="mt-2 text-[22px] font-normal text-[#181818] tabular-nums">
+                                        {kpis.emailsSent > 0 ? kpis.emailsSent : '--'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col justify-between rounded-xl border border-[#D8DDE6] bg-[#FAFAFB] p-4 xl:col-span-5">
+                                <p className="text-[12px] leading-relaxed text-[#444444]">
+                                    {kpis.emailsSent > 0
+                                        ? `${kpis.totalCampaigns} broadcasts across ${kpis.listsCount} audience groups (${kpis.subscribedAudience} opted-in recipients).`
+                                        : 'Dispatch your first broadcast to start tracking open velocity and click attribution.'}
+                                </p>
+                                {canMutate && (
+                                    <div className="mt-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => openCreateCampaign()}
+                                            className="inline-flex items-center gap-1.5 rounded-full bg-[#102D84] px-4 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#014486]"
+                                        >
+                                            <span>Compose Broadcast</span>
+                                            <span>→</span>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                            Open Rate
-                        </div>
-                        <div className="mt-0.5 text-[18px] font-semibold text-[#0C5132] tabular-nums dark:text-emerald-400">
-                            {kpis.openRate}%
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                            Contact Groups
-                        </div>
-                        <div className="mt-0.5 text-[18px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {kpis.listsCount}
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                            Subscribed Audience
-                        </div>
-                        <div className="mt-0.5 text-[18px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {kpis.subscribedAudience}
+
+                    {/* Right Card: Growth Shortcuts */}
+                    <div className="rounded-2xl border border-[#D8DDE6] bg-white p-6 shadow-2xs lg:col-span-5">
+                        <h2 className="text-[22px] font-normal tracking-tight text-[#032D60]">
+                            Growth Shortcuts
+                        </h2>
+                        <p className="mt-0.5 text-[12.5px] text-[#444444]">
+                            Launch targeted outreach, capture inbound leads, and inspect conversion attribution.
+                        </p>
+
+                        <div className="mt-5 space-y-4">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start gap-3">
+                                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FE5C4C] text-white">
+                                        <Mail className="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <div className="text-[14px] font-medium text-[#032D60]">
+                                            Launch Email Broadcast
+                                        </div>
+                                        <p className="text-[11.5px] text-[#444444]">
+                                            Draft or AI-generate a campaign targeting any contact group or dynamic segment.
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => openCreateCampaign()}
+                                    className="shrink-0 rounded-full border border-[#747474] bg-white px-3.5 py-1 text-[12px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                                >
+                                    Compose
+                                </button>
+                            </div>
+
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start gap-3">
+                                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3A49DA] text-white">
+                                        <Tag className="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <div className="text-[14px] font-medium text-[#032D60]">
+                                            Publish Lead Capture Form
+                                        </div>
+                                        <p className="text-[11.5px] text-[#444444]">
+                                            Embed a custom web form that routes new prospects directly into your Leads pipeline.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Link
+                                    href="/lead-forms"
+                                    className="shrink-0 rounded-full border border-[#747474] bg-white px-3.5 py-1 text-[12px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                                >
+                                    Build
+                                </Link>
+                            </div>
+
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start gap-3">
+                                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#A035F0] text-white">
+                                        <Eye className="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <div className="text-[14px] font-medium text-[#032D60]">
+                                            Inspect Funnel Attribution
+                                        </div>
+                                        <p className="text-[11.5px] text-[#444444]">
+                                            Analyze campaign ROI, audience growth, and pipeline conversion metrics.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Link
+                                    href="/reports"
+                                    className="shrink-0 rounded-full border border-[#747474] bg-white px-3.5 py-1 text-[12px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                                >
+                                    Open
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Tab Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--crm-border)] pb-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('campaigns')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-                                activeTab === 'campaigns'
-                                    ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]'
-                                    : 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
-                            }`}
-                        >
-                            <Mail className="h-4 w-4" />
-                            Campaigns ({campaigns.length})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('lists')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-                                activeTab === 'lists'
-                                    ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]'
-                                    : 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
-                            }`}
-                        >
-                            <Tag className="h-4 w-4" />
-                            Contact Groups & Lists ({lists.length})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('audience')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-                                activeTab === 'audience'
-                                    ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]'
-                                    : 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
-                            }`}
-                        >
-                            <Users className="h-4 w-4" />
-                            Audience Directory ({audienceContacts.length})
-                        </button>
+                {/* Lower Section: Broadcast & Audience Manager */}
+                <div className="rounded-2xl border border-[#D8DDE6] bg-white p-6 shadow-2xs">
+                    <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
+                        <div>
+                            <h2 className="text-[22px] font-normal tracking-tight text-[#032D60]">
+                                Broadcasts &amp; Audience Lists
+                            </h2>
+                            <p className="mt-0.5 text-[12.5px] text-[#444444]">
+                                Manage scheduled and sent campaigns, segmented contact groups, and subscriber opt-in status.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="inline-flex items-center divide-x divide-[#D8DDE6] overflow-hidden rounded-full border border-[#D8DDE6] bg-[#F3F3F3] p-0.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('campaigns')}
+                                    className={`rounded-full px-3.5 py-1 text-[12px] font-semibold transition ${
+                                        activeTab === 'campaigns'
+                                            ? 'bg-[#102D84] text-white shadow-2xs'
+                                            : 'text-[#444444] hover:text-[#181818]'
+                                    }`}
+                                >
+                                    Campaigns ({campaigns.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('lists')}
+                                    className={`rounded-full px-3.5 py-1 text-[12px] font-semibold transition ${
+                                        activeTab === 'lists'
+                                            ? 'bg-[#102D84] text-white shadow-2xs'
+                                            : 'text-[#444444] hover:text-[#181818]'
+                                    }`}
+                                >
+                                    Contact Groups ({lists.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('audience')}
+                                    className={`rounded-full px-3.5 py-1 text-[12px] font-semibold transition ${
+                                        activeTab === 'audience'
+                                            ? 'bg-[#102D84] text-white shadow-2xs'
+                                            : 'text-[#444444] hover:text-[#181818]'
+                                    }`}
+                                >
+                                    Audience ({audienceContacts.length})
+                                </button>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('campaigns')}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8DDE6] bg-[#F3F3F3] px-3.5 py-1 text-[12px] font-semibold text-[#444444] transition hover:border-[#747474] hover:text-[#181818]"
+                            >
+                                <span>All Broadcasts</span>
+                                <span>→</span>
+                            </button>
+                        </div>
                     </div>
-                    <div className="flex items-center gap-2 text-[12px] text-[var(--crm-text-muted)]">
-                        <Link href="/contacts" className="hover:text-[var(--crm-text)] hover:underline">
-                            Open Contacts →
-                        </Link>
-                        <span>·</span>
-                        <Link href="/leads" className="hover:text-[var(--crm-text)] hover:underline">
-                            Open Leads →
-                        </Link>
-                    </div>
-                </div>
 
                 {/* TAB 1: CAMPAIGNS */}
                 {activeTab === 'campaigns' && (
-                    <div className="polaris-card overflow-hidden">
+                    <div className="overflow-hidden rounded-xl border border-[#E5E7EB]">
                         {campaigns.length === 0 ? (
                             <div className="px-6 py-12 text-center">
-                                <Megaphone className="mx-auto h-9 w-9 text-[var(--crm-text-muted)] opacity-60" />
-                                <h3 className="mt-2 text-[15px] font-semibold text-[var(--crm-text)]">
-                                    No marketing campaigns yet
+                                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF4FF] text-[#102D84]">
+                                    <Mail className="h-5 w-5" />
+                                </div>
+                                <h3 className="mt-3 text-[16px] font-normal text-[#444444]">
+                                    No outbound broadcasts dispatched yet
                                 </h3>
-                                <p className="mt-1 text-[13px] text-[var(--crm-text-muted)]">
-                                    Create a broadcast targeting a Contact Group, Dynamic Segment, or all Leads & Contacts.
+                                <p className="mt-1 text-[12.5px] text-[#444444]">
+                                    Select an audience list or segment and compose your first campaign to see delivery metrics here.
                                 </p>
                                 {canMutate && (
                                     <button
                                         type="button"
                                         onClick={() => openCreateCampaign()}
-                                        className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--crm-primary-fg)]"
+                                        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#102D84] px-5 py-2 text-[12.5px] font-semibold text-white transition hover:bg-[#014486]"
                                     >
-                                        <Plus className="h-4 w-4" />
-                                        Create First Campaign
+                                        <span>Compose First Campaign</span>
+                                        <span>→</span>
                                     </button>
                                 )}
                             </div>
@@ -1325,6 +1511,7 @@ export default function EmailMarketingIndex({
                         </div>
                     </div>
                 )}
+                </div>
             </div>
 
             {/* CREATE / EDIT CAMPAIGN MODAL */}

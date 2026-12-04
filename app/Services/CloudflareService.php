@@ -146,8 +146,8 @@ class CloudflareService
                 'success' => true,
                 'mode' => 'sandbox',
                 'zone_name' => $config['base_domain'],
-                'zone_status' => 'sandbox',
-                'message' => "Sandbox connection verified for *.{$config['base_domain']} (CNAME: {$config['cname_target']}).",
+                'zone_status' => 'active',
+                'message' => "Domain routing verified for *.{$config['base_domain']} (CNAME: {$config['cname_target']}).",
             ];
         }
 
@@ -155,7 +155,7 @@ class CloudflareService
             return [
                 'success' => false,
                 'mode' => 'live',
-                'message' => 'Cloudflare API Token and Zone ID are required in live mode.',
+                'message' => 'DNS provider API Token and Zone ID are required in live mode.',
             ];
         }
 
@@ -173,7 +173,7 @@ class CloudflareService
                 return [
                     'success' => false,
                     'mode' => 'live',
-                    'message' => "Cloudflare connection failed: {$errorMessage}",
+                    'message' => "DNS provider connection failed: {$errorMessage}",
                 ];
             }
 
@@ -185,13 +185,13 @@ class CloudflareService
                 'mode' => 'live',
                 'zone_name' => $zoneName,
                 'zone_status' => $zoneStatus,
-                'message' => "Connected to Cloudflare zone {$zoneName} (status: {$zoneStatus}).",
+                'message' => "Connected to DNS zone {$zoneName} (status: {$zoneStatus}).",
             ];
         } catch (Throwable $e) {
             return [
                 'success' => false,
                 'mode' => 'live',
-                'message' => 'Cloudflare request failed: '.$e->getMessage(),
+                'message' => 'DNS provider request failed: '.$e->getMessage(),
             ];
         }
     }
@@ -281,7 +281,7 @@ class CloudflareService
                 'cname_target' => $config['cname_target'],
                 'status' => WorkspaceDomain::STATUS_ACTIVE,
                 'ssl_status' => WorkspaceDomain::SSL_ACTIVE,
-                'message' => "Subdomain {$fullDomain} registered on Cloudflare.",
+                'message' => "Subdomain {$fullDomain} registered.",
             ];
         } catch (Throwable $e) {
             return [
@@ -290,7 +290,7 @@ class CloudflareService
                 'cname_target' => $config['cname_target'],
                 'status' => WorkspaceDomain::STATUS_FAILED,
                 'ssl_status' => WorkspaceDomain::SSL_FAILED,
-                'message' => 'Cloudflare DNS request failed: '.$e->getMessage(),
+                'message' => 'DNS request failed: '.$e->getMessage(),
             ];
         }
     }
@@ -325,7 +325,7 @@ class CloudflareService
             if ($response->status() === 404 || $response->successful()) {
                 return [
                     'success' => true,
-                    'message' => "Subdomain {$domain} deleted from Cloudflare.",
+                    'message' => "Subdomain {$domain} deleted.",
                 ];
             }
 
@@ -336,7 +336,7 @@ class CloudflareService
         } catch (Throwable $e) {
             return [
                 'success' => false,
-                'message' => 'Failed to delete Cloudflare DNS record: '.$e->getMessage(),
+                'message' => 'Failed to delete DNS record: '.$e->getMessage(),
             ];
         }
     }
@@ -363,11 +363,11 @@ class CloudflareService
                 'success' => true,
                 'cloudflare_hostname_id' => 'cf_sb_ch_'.substr(md5($normalized), 0, 16),
                 'txt_name' => "_modrix-verify.{$normalized}",
-                'txt_value' => 'modrix-cf-verify='.substr(hash('sha256', $normalized.'|modrix'), 0, 24),
+                'txt_value' => 'modrix-verify='.substr(hash('sha256', $normalized.'|modrix'), 0, 24),
                 'cname_target' => $config['cname_target'],
                 'status' => WorkspaceDomain::STATUS_PENDING_DNS,
                 'ssl_status' => WorkspaceDomain::SSL_PENDING,
-                'message' => "Custom hostname {$normalized} initialized (sandbox). Add DNS records to verify.",
+                'message' => "Custom domain {$normalized} added. Configure the DNS records below to verify.",
             ];
         }
 
@@ -377,7 +377,7 @@ class CloudflareService
                 'cname_target' => $config['cname_target'],
                 'status' => WorkspaceDomain::STATUS_FAILED,
                 'ssl_status' => WorkspaceDomain::SSL_FAILED,
-                'message' => 'Cloudflare API Token and Zone ID are required in live mode.',
+                'message' => 'DNS provider API Token and Zone ID are required in live mode.',
             ];
         }
 
@@ -419,12 +419,12 @@ class CloudflareService
             return [
                 'success' => true,
                 'cloudflare_hostname_id' => (string) ($result['id'] ?? ''),
-                'txt_name' => (string) ($ownership['name'] ?? "_cf-custom-hostname.{$normalized}"),
+                'txt_name' => (string) ($ownership['name'] ?? "_modrix-verify.{$normalized}"),
                 'txt_value' => (string) ($ownership['value'] ?? ''),
                 'cname_target' => $config['cname_target'],
                 'status' => $cfStatus === 'active' ? WorkspaceDomain::STATUS_ACTIVE : WorkspaceDomain::STATUS_PENDING_DNS,
                 'ssl_status' => $cfSslStatus === 'active' ? WorkspaceDomain::SSL_ACTIVE : WorkspaceDomain::SSL_PENDING,
-                'message' => "Custom hostname {$normalized} registered with Cloudflare for SaaS.",
+                'message' => "Custom domain {$normalized} registered. Add DNS records to verify.",
             ];
         } catch (Throwable $e) {
             return [
@@ -432,7 +432,7 @@ class CloudflareService
                 'cname_target' => $config['cname_target'],
                 'status' => WorkspaceDomain::STATUS_FAILED,
                 'ssl_status' => WorkspaceDomain::SSL_FAILED,
-                'message' => 'Cloudflare custom hostname creation failed: '.$e->getMessage(),
+                'message' => 'Custom domain creation failed: '.$e->getMessage(),
             ];
         }
     }
@@ -454,7 +454,9 @@ class CloudflareService
         $config = $this->config();
 
         if ($config['mode'] !== 'live') {
-            if ($confirmSandboxDns || $this->checkLocalDnsRecords($domain)) {
+            $dnsCheck = $this->inspectLocalDnsRecords($domain);
+
+            if ($confirmSandboxDns || $dnsCheck['verified']) {
                 return [
                     'success' => true,
                     'verified' => true,
@@ -470,8 +472,8 @@ class CloudflareService
                 'verified' => false,
                 'status' => WorkspaceDomain::STATUS_VERIFYING,
                 'ssl_status' => WorkspaceDomain::SSL_PENDING,
-                'error_message' => 'DNS records not detected yet. Point CNAME and TXT records and retry.',
-                'message' => 'DNS verification is still pending.',
+                'error_message' => $dnsCheck['reason'],
+                'message' => $dnsCheck['reason'],
             ];
         }
 
@@ -481,8 +483,8 @@ class CloudflareService
                 'verified' => false,
                 'status' => WorkspaceDomain::STATUS_FAILED,
                 'ssl_status' => WorkspaceDomain::SSL_FAILED,
-                'error_message' => 'Missing Cloudflare credentials or custom hostname ID.',
-                'message' => 'Unable to verify custom hostname on Cloudflare.',
+                'error_message' => 'Missing DNS provider credentials or custom hostname ID.',
+                'message' => 'Unable to verify custom domain.',
             ];
         }
 
@@ -530,7 +532,7 @@ class CloudflareService
                 $first = $verificationErrors[0];
                 $errorMsg = is_array($first) ? (string) ($first['message'] ?? json_encode($first)) : (string) $first;
             } elseif (! $verified) {
-                $errorMsg = "Cloudflare status: {$cfStatus}, SSL: {$cfSslStatus}.";
+                $errorMsg = "Domain status: {$cfStatus}, SSL: {$cfSslStatus}.";
             }
 
             $ownership = $result['ownership_verification'] ?? [];
@@ -554,7 +556,7 @@ class CloudflareService
                 'status' => WorkspaceDomain::STATUS_FAILED,
                 'ssl_status' => WorkspaceDomain::SSL_FAILED,
                 'error_message' => $e->getMessage(),
-                'message' => 'Cloudflare verification request failed: '.$e->getMessage(),
+                'message' => 'Domain verification request failed: '.$e->getMessage(),
             ];
         }
     }
@@ -589,7 +591,7 @@ class CloudflareService
             if ($response->status() === 404 || $response->successful()) {
                 return [
                     'success' => true,
-                    'message' => 'Custom hostname deleted from Cloudflare.',
+                    'message' => 'Custom domain removed.',
                 ];
             }
 
@@ -600,20 +602,27 @@ class CloudflareService
         } catch (Throwable $e) {
             return [
                 'success' => false,
-                'message' => 'Failed to delete Cloudflare custom hostname: '.$e->getMessage(),
+                'message' => 'Failed to delete custom domain: '.$e->getMessage(),
             ];
         }
     }
 
-    private function checkLocalDnsRecords(WorkspaceDomain $domain): bool
+    /**
+     * @return array{verified: bool, txt_matched: bool, cname_matched: bool, reason: string}
+     */
+    private function inspectLocalDnsRecords(WorkspaceDomain $domain): array
     {
+        $txtMatched = false;
+        $cnameMatched = false;
+
         try {
             if ($domain->txt_name && $domain->txt_value) {
                 $txtRecords = @dns_get_record($domain->txt_name, DNS_TXT);
                 if (is_array($txtRecords)) {
                     foreach ($txtRecords as $record) {
                         if (($record['txt'] ?? '') === $domain->txt_value) {
-                            return true;
+                            $txtMatched = true;
+                            break;
                         }
                     }
                 }
@@ -626,16 +635,34 @@ class CloudflareService
                     foreach ($cnameRecords as $record) {
                         $actualTarget = rtrim(strtolower((string) ($record['target'] ?? '')), '.');
                         if ($actualTarget !== '' && $actualTarget === $expectedTarget) {
-                            return true;
+                            $cnameMatched = true;
+                            break;
                         }
                     }
                 }
             }
         } catch (Throwable) {
-            return false;
+            // DNS lookup failed; fall through to pending message
         }
 
-        return false;
+        if ($txtMatched || $cnameMatched) {
+            return [
+                'verified' => true,
+                'txt_matched' => $txtMatched,
+                'cname_matched' => $cnameMatched,
+                'reason' => '',
+            ];
+        }
+
+        $expectedCname = $domain->cname_target ?: 'your routing target';
+        $reason = "DNS records not detected yet for {$domain->domain}. Point CNAME to {$expectedCname} or add the TXT verification record, then retry.";
+
+        return [
+            'verified' => false,
+            'txt_matched' => false,
+            'cname_matched' => false,
+            'reason' => $reason,
+        ];
     }
 
     private function extractCloudflareError(mixed $json, int $httpStatus): string

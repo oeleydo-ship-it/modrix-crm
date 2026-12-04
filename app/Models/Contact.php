@@ -22,6 +22,7 @@ class Contact extends Model
         'email',
         'phone',
         'role_title',
+        'property_role',
         'lead_score',
         'lead_status',
         'source',
@@ -91,5 +92,15 @@ class Contact extends Model
         return $this->belongsToMany(ContactList::class, 'contact_list_members', 'contact_id', 'contact_list_id')
             ->withPivot(['org_id', 'subscribed', 'added_at'])
             ->withTimestamps();
+    }
+
+    public function ownedProperties(): HasMany
+    {
+        return $this->hasMany(Property::class, 'owner_contact_id');
+    }
+
+    public function rentedProperties(): HasMany
+    {
+        return $this->hasMany(Property::class, 'tenant_contact_id');
     }
 }

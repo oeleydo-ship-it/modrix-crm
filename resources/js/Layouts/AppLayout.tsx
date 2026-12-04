@@ -3,11 +3,14 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import {
     AlertCircle,
+    ArrowLeft,
+    ArrowRight,
     BarChart3,
     BookOpen,
     Briefcase,
     Building2,
     CalendarDays,
+    Check,
     CheckCircle2,
     CheckSquare,
     ChevronDown,
@@ -22,14 +25,17 @@ import {
     FolderOpen,
     Globe,
     Home,
+    LayoutTemplate,
     LifeBuoy,
     LogOut,
     Mail,
     Megaphone,
     Menu,
+    MessageSquare,
     MousePointerClick,
     Package,
     Palette,
+    Phone,
     Plus,
     Receipt,
     Repeat,
@@ -42,6 +48,7 @@ import {
     Sparkles,
     Target,
     Upload,
+    User as UserIcon,
     UserPlus,
     Users,
     Wallet,
@@ -71,9 +78,18 @@ import type {
 } from '@/types';
 
 export interface CopilotContext {
-    type: 'contact' | 'deal' | 'project';
+    type:
+        | 'contact'
+        | 'company'
+        | 'lead'
+        | 'deal'
+        | 'project'
+        | 'task'
+        | 'invoice'
+        | 'quote';
     id: number;
     label: string;
+    autoSummarize?: boolean;
 }
 
 export function openAiCopilot(context?: CopilotContext | null) {
@@ -106,76 +122,304 @@ export interface AppLayoutProps {
     children: React.ReactNode;
 }
 
+interface NavDropdownLink {
+    label: string;
+    href: string;
+    exact?: boolean;
+    moduleKey?: string;
+    description?: string;
+}
+
 interface NavItem {
     label: string;
     href: string;
     icon: React.ComponentType<{ className?: string }>;
     exact?: boolean;
     moduleKey?: string;
+    children?: NavDropdownLink[];
 }
 
-interface NavGroup {
-    label?: string;
+interface AppSuite {
+    id: string;
+    label: string;
+    headerTitle: string;
+    defaultHref: string;
+    icon: React.ComponentType<{ className?: string }>;
     items: NavItem[];
 }
 
-const navGroups: NavGroup[] = [
+const APP_SUITES: AppSuite[] = [
     {
+        id: 'home',
+        label: 'Home',
+        headerTitle: 'Home',
+        defaultHref: '/',
+        icon: Home,
         items: [
-            { label: 'Home', href: '/', icon: Home, exact: true },
-            { label: 'Leads', href: '/leads', icon: UserPlus, moduleKey: 'contacts' },
-            { label: 'Contacts', href: '/contacts', icon: Users, moduleKey: 'contacts' },
-            { label: 'Companies', href: '/companies', icon: Building2, moduleKey: 'companies' },
-            { label: 'Deals', href: '/deals', icon: Briefcase, moduleKey: 'deals' },
-        ],
-    },
-    {
-        label: 'Sales & Billing',
-        items: [
-            { label: 'Products', href: '/products', icon: Package, moduleKey: 'products' },
-            { label: 'Quotes', href: '/quotes', icon: FileText, moduleKey: 'quotes' },
-            { label: 'Invoices', href: '/invoices', icon: Receipt, moduleKey: 'invoices' },
-            { label: 'Credit Notes', href: '/credit-notes', icon: FileMinus, moduleKey: 'credit_notes' },
-            { label: 'Expenses', href: '/expenses', icon: Wallet, moduleKey: 'expenses' },
-            { label: 'Subscriptions', href: '/subscriptions', icon: Repeat, moduleKey: 'subscriptions' },
-            { label: 'Contracts', href: '/contracts', icon: FileSignature, moduleKey: 'contracts' },
-            { label: 'Goals', href: '/goals', icon: Target, moduleKey: 'goals' },
-        ],
-    },
-    {
-        label: 'Delivery',
-        items: [
-            { label: 'Projects', href: '/projects', icon: FolderKanban, moduleKey: 'projects' },
+            { label: 'Overview', href: '/', icon: Home, exact: true },
+            {
+                label: 'Calendar',
+                href: '/calendar',
+                icon: CalendarDays,
+                moduleKey: 'calendar',
+                children: [
+                    { label: 'Calendar Schedule', href: '/calendar', moduleKey: 'calendar' },
+                    { label: 'Booking Links', href: '/booking-pages', moduleKey: 'calendar' },
+                ],
+            },
             { label: 'My Tasks', href: '/tasks', icon: CheckSquare, moduleKey: 'tasks' },
-            { label: 'Media Library', href: '/media', icon: FolderOpen, moduleKey: 'media' },
-            { label: 'Calendar', href: '/calendar', icon: CalendarDays, moduleKey: 'calendar' },
-            { label: 'Tickets', href: '/tickets', icon: LifeBuoy, moduleKey: 'tickets' },
+            { label: 'Reports', href: '/reports', icon: BarChart3, moduleKey: 'reports' },
+            { label: 'AI Insights', href: '/ai/insights', icon: Sparkles, moduleKey: 'ai_insights' },
+        ],
+    },
+    {
+        id: 'contacts',
+        label: 'Contacts',
+        headerTitle: 'Contacts',
+        defaultHref: '/contacts',
+        icon: Users,
+        items: [
+            { label: 'Contacts', href: '/contacts', icon: Users, moduleKey: 'contacts' },
+            { label: 'Leads', href: '/leads', icon: UserPlus, moduleKey: 'contacts' },
+            { label: 'Lead Forms', href: '/lead-forms', icon: ClipboardList, moduleKey: 'lead_forms' },
+            {
+                label: 'Calendar',
+                href: '/calendar',
+                icon: CalendarDays,
+                moduleKey: 'calendar',
+                children: [
+                    { label: 'Calendar Schedule', href: '/calendar', moduleKey: 'calendar' },
+                    { label: 'Booking Links', href: '/booking-pages', moduleKey: 'calendar' },
+                ],
+            },
+            { label: 'Segments', href: '/segments', icon: Filter, moduleKey: 'segments' },
+            { label: 'Import CSV', href: '/import', icon: Upload, moduleKey: 'import' },
+        ],
+    },
+    {
+        id: 'companies',
+        label: 'Companies',
+        headerTitle: 'Companies',
+        defaultHref: '/companies',
+        icon: Building2,
+        items: [
+            { label: 'Companies', href: '/companies', icon: Building2, moduleKey: 'companies' },
+            { label: 'Contracts', href: '/contracts', icon: FileSignature, moduleKey: 'contracts' },
             { label: 'Client Portals', href: '/client-portals', icon: Globe, moduleKey: 'client_portals' },
         ],
     },
     {
-        label: 'Marketing',
+        id: 'properties',
+        label: 'Properties',
+        headerTitle: 'Properties',
+        defaultHref: '/properties',
+        icon: Building2,
         items: [
-            { label: 'Automations', href: '/automations', icon: Zap, moduleKey: 'automations' },
-            { label: 'Lead Forms', href: '/lead-forms', icon: ClipboardList, moduleKey: 'lead_forms' },
-            { label: 'Email Marketing', href: '/email-marketing', icon: Megaphone, moduleKey: 'email_marketing' },
-            { label: 'Ads Manager', href: '/ads', icon: MousePointerClick, moduleKey: 'ads' },
-            { label: 'Sequences', href: '/sequences', icon: Send, moduleKey: 'sequences' },
-            { label: 'Segments', href: '/segments', icon: Filter, moduleKey: 'segments' },
-            { label: 'Templates', href: '/email-templates', icon: Mail, moduleKey: 'email_templates' },
+            { label: 'All Properties', href: '/properties', icon: Building2, moduleKey: 'properties', exact: true },
+            { label: 'For Sale', href: '/properties?section=for_sale', icon: Building2, moduleKey: 'properties' },
+            { label: 'For Rent', href: '/properties?section=for_rent', icon: Building2, moduleKey: 'properties' },
+            { label: 'For Lease', href: '/properties?section=for_lease', icon: Building2, moduleKey: 'properties' },
+            { label: 'Occupied', href: '/properties?section=occupied', icon: Building2, moduleKey: 'properties' },
+            { label: 'Available', href: '/properties?section=available', icon: Building2, moduleKey: 'properties' },
         ],
     },
     {
-        label: 'Analytics & Tools',
+        id: 'sales',
+        label: 'Sales',
+        headerTitle: 'Sales & Billing',
+        defaultHref: '/deals',
+        icon: BarChart3,
         items: [
+            { label: 'Deals', href: '/deals', icon: Briefcase, moduleKey: 'deals' },
+            { label: 'Leads', href: '/leads', icon: UserPlus, moduleKey: 'contacts' },
+            {
+                label: 'Billing',
+                href: '/invoices',
+                icon: Receipt,
+                moduleKey: 'invoices',
+                children: [
+                    { label: 'Invoices', href: '/invoices', moduleKey: 'invoices' },
+                    { label: 'Quotes', href: '/quotes', moduleKey: 'quotes' },
+                    { label: 'Subscriptions', href: '/subscriptions', moduleKey: 'subscriptions' },
+                    { label: 'Credit Notes', href: '/credit-notes', moduleKey: 'credit_notes' },
+                    { label: 'Expenses', href: '/expenses', moduleKey: 'expenses' },
+                ],
+            },
+            { label: 'Products', href: '/products', icon: Package, moduleKey: 'products' },
+            {
+                label: 'Goals & Playbooks',
+                href: '/goals',
+                icon: Target,
+                moduleKey: 'goals',
+                children: [
+                    { label: 'Revenue & Team Goals', href: '/goals', moduleKey: 'goals' },
+                    { label: 'Sales Playbooks', href: '/playbooks', moduleKey: 'playbooks' },
+                ],
+            },
             { label: 'Reports', href: '/reports', icon: BarChart3, moduleKey: 'reports' },
-            { label: 'Import', href: '/import', icon: Upload, moduleKey: 'import' },
-            { label: 'Playbooks', href: '/playbooks', icon: BookOpen, moduleKey: 'playbooks' },
+        ],
+    },
+    {
+        id: 'delivery',
+        label: 'Delivery',
+        headerTitle: 'Delivery & Support',
+        defaultHref: '/projects',
+        icon: FolderKanban,
+        items: [
+            { label: 'Projects', href: '/projects', icon: FolderKanban, moduleKey: 'projects' },
+            { label: 'My Tasks', href: '/tasks', icon: CheckSquare, moduleKey: 'tasks' },
+            { label: 'Tickets', href: '/tickets', icon: LifeBuoy, moduleKey: 'tickets' },
+            { label: 'Client Portals', href: '/client-portals', icon: Globe, moduleKey: 'client_portals' },
+            { label: 'Media Library', href: '/media', icon: FolderOpen, moduleKey: 'media' },
+        ],
+    },
+    {
+        id: 'chat',
+        label: 'Chat',
+        headerTitle: 'Chat & Live Support',
+        defaultHref: '/livechat',
+        icon: MessageSquare,
+        items: [
+            { label: 'Overview', href: '/livechat', icon: LifeBuoy, moduleKey: 'collaboration', exact: true },
+            { label: 'Conversations', href: '/livechat/conversations', icon: ClipboardList, moduleKey: 'collaboration' },
+            { label: 'Visitors', href: '/livechat/visitors', icon: Globe, moduleKey: 'collaboration' },
+            {
+                label: 'Team Chat',
+                href: '/chat?mode=team',
+                icon: MessageSquare,
+                moduleKey: 'collaboration',
+                children: [
+                    { label: 'Team Channels & DMs', href: '/chat?mode=team', moduleKey: 'collaboration' },
+                    { label: 'WhatsApp Client Chat', href: '/chat?mode=clients', moduleKey: 'collaboration' },
+                ],
+            },
+            {
+                label: 'Resources',
+                href: '/livechat/knowledge-base',
+                icon: BookOpen,
+                moduleKey: 'collaboration',
+                children: [
+                    { label: 'Knowledge Base & Scanner', href: '/livechat/knowledge-base', moduleKey: 'collaboration' },
+                    { label: 'Canned Responses', href: '/livechat/canned-responses', moduleKey: 'collaboration' },
+                    { label: 'Chatbots & Automation', href: '/livechat/automations', moduleKey: 'collaboration' },
+                ],
+            },
+            { label: 'Reports', href: '/livechat/reports', icon: BarChart3, moduleKey: 'collaboration' },
+            { label: 'Settings', href: '/livechat/settings', icon: Settings, moduleKey: 'collaboration' },
+        ],
+    },
+    {
+        id: 'automation',
+        label: 'Automation',
+        headerTitle: 'Automation',
+        defaultHref: '/automations',
+        icon: Zap,
+        items: [
+            { label: 'Workflows', href: '/automations', icon: Zap, moduleKey: 'automations', exact: true },
+            { label: 'Sequences', href: '/sequences', icon: Send, moduleKey: 'sequences' },
             { label: 'AI Insights', href: '/ai/insights', icon: Sparkles, moduleKey: 'ai_insights' },
+            { label: 'Integrations', href: '/setup?section=integrations', icon: SlidersHorizontal },
+        ],
+    },
+    {
+        id: 'marketing',
+        label: 'Marketing',
+        headerTitle: 'Marketing',
+        defaultHref: '/email-marketing',
+        icon: Megaphone,
+        items: [
+            {
+                label: 'Email Hub',
+                href: '/email-marketing',
+                icon: Megaphone,
+                moduleKey: 'email_marketing',
+                exact: true,
+                children: [
+                    { label: 'Email Campaigns', href: '/email-marketing', exact: true, moduleKey: 'email_marketing' },
+                    { label: 'Email Templates', href: '/email-templates', moduleKey: 'email_templates' },
+                ],
+            },
+            { label: 'SMS Marketing', href: '/sms-marketing', icon: MessageSquare, moduleKey: 'sms_marketing' },
+            { label: 'Lead Forms', href: '/lead-forms', icon: ClipboardList, moduleKey: 'lead_forms' },
+            { label: 'Landing Pages', href: '/landing-pages', icon: Globe, moduleKey: 'landing_pages' },
+            { label: 'Page Builder', href: '/page-builder', icon: LayoutTemplate, moduleKey: 'page_builder' },
+            { label: 'Ads Manager', href: '/ads', icon: MousePointerClick, moduleKey: 'ads' },
+            { label: 'Segments', href: '/segments', icon: Filter, moduleKey: 'segments' },
+        ],
+    },
+    {
+        id: 'websites',
+        label: 'Websites',
+        headerTitle: 'Websites & Pages',
+        defaultHref: '/landing-pages',
+        icon: LayoutTemplate,
+        items: [
+            { label: 'Landing Pages', href: '/landing-pages', icon: Globe, moduleKey: 'landing_pages' },
+            { label: 'Page Builder', href: '/page-builder', icon: LayoutTemplate, moduleKey: 'page_builder' },
+            { label: 'Lead Forms', href: '/lead-forms', icon: ClipboardList, moduleKey: 'lead_forms' },
+        ],
+    },
+    {
+        id: 'workspace',
+        label: 'Settings',
+        headerTitle: 'Workspace & Setup',
+        defaultHref: '/settings',
+        icon: Settings,
+        items: [
+            { label: 'Workspace Settings', href: '/settings', icon: Settings },
+            { label: 'Onboarding & Guide', href: '/onboarding', icon: BookOpen },
+            { label: 'Module Setup', href: '/setup', icon: SlidersHorizontal },
+            { label: 'Roles & Access', href: '/roles', icon: ShieldCheck },
             { label: 'Custom Fields', href: '/custom-fields', icon: SlidersHorizontal, moduleKey: 'custom_fields' },
         ],
     },
 ];
+
+const NAV_DROPDOWN_LINKS: Record<string, NavDropdownLink[]> = {
+    '/projects': [
+        { label: 'All Projects', href: '/projects', exact: true },
+        { label: 'Active Projects', href: '/projects?status=active' },
+        { label: 'Planning', href: '/projects?status=planning' },
+        { label: 'On Hold', href: '/projects?status=on_hold' },
+        { label: 'Completed', href: '/projects?status=completed' },
+    ],
+    '/tasks': [
+        { label: 'All Tasks', href: '/tasks', exact: true },
+        { label: 'Assigned to Me', href: '/tasks?mine=1' },
+        { label: 'In Progress', href: '/tasks?status=in_progress' },
+        { label: 'In Review', href: '/tasks?status=review' },
+        { label: 'Backlog', href: '/tasks?status=backlog' },
+    ],
+    '/tickets': [
+        { label: 'All Tickets', href: '/tickets', exact: true },
+        { label: 'Assigned to Me', href: '/tickets?mine=1' },
+        { label: 'Open Tickets', href: '/tickets?status=open' },
+        { label: 'In Progress', href: '/tickets?status=in_progress' },
+        { label: 'Urgent Priority', href: '/tickets?priority=urgent' },
+    ],
+    '/livechat/settings': [
+        { label: 'Websites & Installation', href: '/livechat/settings?section=websites' },
+        { label: 'General Settings', href: '/livechat/settings?section=general' },
+        { label: 'Widget Appearance', href: '/livechat/settings?section=appearance' },
+        { label: 'Business Hours', href: '/livechat/settings?section=hours' },
+        { label: 'Agent Availability', href: '/livechat/settings?section=agents' },
+        { label: 'Routing & Departments', href: '/livechat/settings?section=routing' },
+        { label: 'Automated Messages', href: '/livechat/settings?section=messages' },
+        { label: 'Notifications & Offline', href: '/livechat/settings?section=notifications' },
+        { label: 'Security & Privacy', href: '/livechat/settings?section=security' },
+    ],
+    '/leads': [
+        { label: 'All Leads', href: '/leads', exact: true },
+        { label: 'New Leads', href: '/leads?status=new' },
+        { label: 'Qualified Leads', href: '/leads?status=qualified' },
+    ],
+    '/deals': [
+        { label: 'Pipeline Board', href: '/deals', exact: true },
+        { label: 'Proposal Stage', href: '/deals?stage=proposal' },
+        { label: 'Negotiation', href: '/deals?stage=negotiation' },
+        { label: 'Won Deals', href: '/deals?stage=won' },
+    ],
+};
 
 export default function AppLayout({
     title,
@@ -185,6 +429,7 @@ export default function AppLayout({
     copilotContext = null,
     children,
 }: AppLayoutProps) {
+    const pageAllProps = usePage<PageProps>().props as Record<string, unknown>;
     const {
         auth,
         currentOrg,
@@ -196,25 +441,127 @@ export default function AppLayout({
         platformBranding,
         flash,
     } = usePage<PageProps>().props;
+    const hiddenModules = Array.isArray(pageAllProps.hiddenModules)
+        ? (pageAllProps.hiddenModules as string[])
+        : [];
+    const clientChatWhatsappHidden = hiddenModules.includes(
+        'client_chat_whatsapp',
+    );
     const currentUrl = usePage().url;
 
-    const visibleNavGroups = useMemo(() => {
+    const visibleSuites = useMemo(() => {
         const enabledMap = moduleSetup?.modules ?? {};
-        return navGroups
-            .map((g) => ({
-                ...g,
-                items: g.items.filter(
-                    (it) => !it.moduleKey || enabledMap[it.moduleKey] !== false,
-                ),
-            }))
-            .filter((g) => g.items.length > 0);
-    }, [moduleSetup?.modules]);
+        const isModuleAllowed = (moduleKey?: string, href?: string) => {
+            if (clientChatWhatsappHidden && href === '/chat?mode=clients') {
+                return false;
+            }
+            if (moduleKey && hiddenModules.includes(moduleKey)) {
+                return false;
+            }
+            return !moduleKey || enabledMap[moduleKey] !== false;
+        };
+
+        return APP_SUITES.map((suite) => ({
+            ...suite,
+            items: suite.items
+                .filter((it) => isModuleAllowed(it.moduleKey, it.href))
+                .map((it) => {
+                    if (!it.children) return it;
+                    const filteredChildren = it.children.filter((ch) =>
+                        isModuleAllowed(ch.moduleKey, ch.href),
+                    );
+                    return {
+                        ...it,
+                        href: filteredChildren[0]?.href ?? it.href,
+                        children: filteredChildren.length > 1 ? filteredChildren : undefined,
+                    };
+                }),
+        })).filter((suite) => suite.items.length > 0);
+    }, [moduleSetup?.modules, hiddenModules, clientChatWhatsappHidden]);
+
+    const visibleNavGroups = useMemo(() => {
+        return visibleSuites.map((suite) => ({
+            label: suite.headerTitle,
+            items: suite.items,
+        }));
+    }, [visibleSuites]);
 
     const isSetupOrSettings =
         currentUrl.startsWith('/setup') ||
         currentUrl.startsWith('/settings') ||
         currentUrl.startsWith('/roles');
     const [sidebarCollapsed, setSidebarCollapsed] = useState(isSetupOrSettings);
+    const [todoOpen, setTodoOpen] = useState(false);
+    const [todoInput, setTodoInput] = useState('');
+    const [quickTodos, setQuickTodos] = useState<
+        Array<{ id: string; text: string; done: boolean }>
+    >(() => {
+        if (typeof window === 'undefined') return [];
+        try {
+            const raw = window.localStorage.getItem('modrix_quick_todos');
+            return raw ? JSON.parse(raw) : [];
+        } catch {
+            return [];
+        }
+    });
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem('modrix_quick_todos', JSON.stringify(quickTodos));
+        }
+    }, [quickTodos]);
+
+    const handleAddQuickTodo = (e: React.FormEvent) => {
+        e.preventDefault();
+        const trimmed = todoInput.trim();
+        if (!trimmed) return;
+        setQuickTodos((prev) => [
+            { id: `${Date.now()}`, text: trimmed, done: false },
+            ...prev,
+        ]);
+        setTodoInput('');
+    };
+    const [openSubNavDropdown, setOpenSubNavDropdown] = useState<string | null>(null);
+    const [subNavMenuCoords, setSubNavMenuCoords] = useState<{ top: number; left: number } | null>(
+        null,
+    );
+    const [titleMenuOpen, setTitleMenuOpen] = useState(false);
+    const subNavDropdownRef = useRef<HTMLDivElement | null>(null);
+    const titleMenuRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        setOpenSubNavDropdown(null);
+        setTitleMenuOpen(false);
+    }, [currentUrl]);
+
+    useEffect(() => {
+        if (!openSubNavDropdown && !titleMenuOpen) return;
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (
+                openSubNavDropdown &&
+                subNavDropdownRef.current &&
+                !subNavDropdownRef.current.contains(target)
+            ) {
+                setOpenSubNavDropdown(null);
+            }
+            if (titleMenuOpen && titleMenuRef.current && !titleMenuRef.current.contains(target)) {
+                setTitleMenuOpen(false);
+            }
+        };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpenSubNavDropdown(null);
+                setTitleMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [openSubNavDropdown, titleMenuOpen]);
 
     useEffect(() => {
         setSidebarCollapsed(
@@ -228,6 +575,7 @@ export default function AppLayout({
     const [userMenuOpen, setUserMenuOpen] = useState(false);
     const [createOrgOpen, setCreateOrgOpen] = useState(false);
     const [themeModalOpen, setThemeModalOpen] = useState(false);
+    const [chatChooserOpen, setChatChooserOpen] = useState(false);
     const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
     const [hoveredTooltip, setHoveredTooltip] = useState<{
         label: string;
@@ -281,6 +629,7 @@ export default function AppLayout({
     const [copilotOpen, setCopilotOpen] = useState(false);
     const [activeCopilotContext, setActiveCopilotContext] =
         useState<CopilotContext | null>(copilotContext);
+    const [copilotTriggerSeq, setCopilotTriggerSeq] = useState(0);
 
     useEffect(() => {
         setActiveCopilotContext(copilotContext);
@@ -292,6 +641,7 @@ export default function AppLayout({
             if (custom.detail !== undefined) {
                 setActiveCopilotContext(custom.detail);
             }
+            setCopilotTriggerSeq((n) => n + 1);
             setCopilotOpen(true);
         };
         window.addEventListener('modrix:open-copilot', handler);
@@ -437,11 +787,45 @@ export default function AppLayout({
 
     const isActiveRoute = useCallback(
         (href: string, exact?: boolean) => {
-            const path = currentUrl.split('?')[0] || '/';
-            if (exact) return path === href;
-            return path === href || path.startsWith(`${href}/`);
+            const [rawCurrentPath, currentQuery = ''] = currentUrl.split('?');
+            const currentPath = rawCurrentPath || '/';
+            const [rawHrefPath, hrefQuery = ''] = href.split('?');
+            const hrefPath = rawHrefPath || '/';
+
+            const pathMatches = exact
+                ? currentPath === hrefPath
+                : currentPath === hrefPath || currentPath.startsWith(`${hrefPath}/`);
+
+            if (!pathMatches) return false;
+
+            if (hrefQuery) {
+                const currentParams = new URLSearchParams(currentQuery);
+                const hrefParams = new URLSearchParams(hrefQuery);
+                for (const [key, val] of hrefParams.entries()) {
+                    const currentVal = currentParams.get(key);
+                    if (currentVal !== val) {
+                        if (hrefPath === '/chat' && key === 'mode' && val === 'team' && !currentVal) {
+                            continue;
+                        }
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         },
         [currentUrl],
+    );
+
+    const isNavItemActive = useCallback(
+        (item: NavItem) => {
+            if (isActiveRoute(item.href, item.exact)) return true;
+            if (item.children) {
+                return item.children.some((ch) => isActiveRoute(ch.href, ch.exact));
+            }
+            return false;
+        },
+        [isActiveRoute],
     );
 
     const navigateSearch = (href: string) => {
@@ -453,7 +837,16 @@ export default function AppLayout({
         const q = searchQuery.trim().toLowerCase();
         if (!q) return [];
         const allItems: NavItem[] = [
-            ...visibleNavGroups.flatMap((g) => g.items),
+            ...visibleNavGroups.flatMap((g) =>
+                g.items.flatMap((it) => [
+                    it,
+                    ...(it.children ?? []).map((ch) => ({
+                        label: ch.label,
+                        href: ch.href,
+                        icon: it.icon,
+                    })),
+                ]),
+            ),
             { label: 'Module Setup', href: '/setup', icon: Settings },
             { label: 'Workspace Settings', href: '/settings', icon: Settings },
         ];
@@ -532,6 +925,14 @@ export default function AppLayout({
                             </span>
                         </Link>
                     )}
+                    <Link
+                        href="/settings?tab=profile"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                    >
+                        <UserIcon className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
+                        Profile Settings
+                    </Link>
                     <button
                         type="button"
                         onClick={() => {
@@ -572,468 +973,721 @@ export default function AppLayout({
         );
     };
 
-    const renderSidebarContent = (isMobile = false) => {
-        const collapsed = !isMobile && sidebarCollapsed;
-        const settingsActive = isActiveRoute('/settings');
-        const setupActive = isActiveRoute('/setup');
+    const resolveDefaultSuiteForUrl = useCallback(
+        (url: string): string => {
+            const path = url.split('?')[0] || '/';
+            if (path === '/') return 'home';
+            if (path.startsWith('/chat') || path.startsWith('/livechat')) return 'chat';
+            if (path.startsWith('/contacts')) return 'contacts';
+            if (path.startsWith('/companies')) return 'companies';
+            if (path.startsWith('/properties')) return 'properties';
+            if (
+                path.startsWith('/leads') ||
+                path.startsWith('/deals') ||
+                path.startsWith('/goals')
+            ) {
+                return 'sales';
+            }
+            if (
+                path.startsWith('/tickets') ||
+                path.startsWith('/projects') ||
+                path.startsWith('/tasks') ||
+                path.startsWith('/client-portals') ||
+                path.startsWith('/media')
+            ) {
+                return 'delivery';
+            }
+            if (
+                path.startsWith('/automations') ||
+                path.startsWith('/sequences') ||
+                path.startsWith('/ai/insights') ||
+                path.startsWith('/playbooks')
+            ) {
+                return 'automation';
+            }
+            if (
+                path.startsWith('/landing-pages') ||
+                path.startsWith('/page-builder')
+            ) {
+                return 'websites';
+            }
+            if (
+                path.startsWith('/email-marketing') ||
+                path.startsWith('/sms-marketing') ||
+                path.startsWith('/ads') ||
+                path.startsWith('/segments') ||
+                path.startsWith('/email-templates') ||
+                path.startsWith('/lead-forms')
+            ) {
+                return 'marketing';
+            }
+            if (
+                path.startsWith('/products') ||
+                path.startsWith('/quotes') ||
+                path.startsWith('/invoices') ||
+                path.startsWith('/credit-notes') ||
+                path.startsWith('/expenses') ||
+                path.startsWith('/subscriptions') ||
+                path.startsWith('/contracts')
+            ) {
+                return 'sales';
+            }
+            if (
+                path.startsWith('/settings') ||
+                path.startsWith('/setup') ||
+                path.startsWith('/roles') ||
+                path.startsWith('/custom-fields') ||
+                path.startsWith('/import')
+            ) {
+                return 'workspace';
+            }
+            return 'sales';
+        },
+        [],
+    );
 
+    const [selectedSuiteId, setSelectedSuiteId] = useState<string>(() => {
+        if (typeof window !== 'undefined') {
+            const saved = window.sessionStorage.getItem('modrix_active_suite');
+            if (saved) return saved;
+        }
+        return resolveDefaultSuiteForUrl(currentUrl);
+    });
+
+    useEffect(() => {
+        const currentSuite = visibleSuites.find((s) => s.id === selectedSuiteId);
+        const matchesCurrentSuite = currentSuite?.items.some((it) =>
+            isNavItemActive(it),
+        );
+        if (!matchesCurrentSuite) {
+            const inferred = resolveDefaultSuiteForUrl(currentUrl);
+            setSelectedSuiteId(inferred);
+            if (typeof window !== 'undefined') {
+                window.sessionStorage.setItem('modrix_active_suite', inferred);
+            }
+        }
+    }, [currentUrl, isNavItemActive, resolveDefaultSuiteForUrl, selectedSuiteId, visibleSuites]);
+
+    const activeSuite = useMemo(() => {
         return (
-            <div className="crm-sidebar flex h-full flex-col bg-[var(--crm-sidebar-bg)] text-[var(--crm-sidebar-text)]">
-                {/* Brand Row */}
-                <div className="flex h-11 shrink-0 items-center justify-between px-3">
-                    <Link
-                        href="/"
-                        onClick={() => isMobile && setMobileMenuOpen(false)}
-                        className={`flex items-center gap-2.5 overflow-hidden px-1 ${
-                            collapsed ? 'mx-auto' : ''
-                        }`}
-                    >
-                        {currentOrg?.logo_url ||
-                        platformBranding?.dark_logo_url ||
-                        platformBranding?.logo_url ? (
-                            <img
-                                src={
-                                    (currentOrg?.logo_url ||
-                                        platformBranding?.dark_logo_url ||
-                                        platformBranding?.logo_url) as string
-                                }
-                                alt={
-                                    currentOrg?.name ||
-                                    platformBranding?.app_name ||
-                                    'ModrixCRM'
-                                }
-                                className="h-7 w-7 shrink-0 rounded-lg object-contain"
-                            />
-                        ) : (
-                            <div
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-xs"
-                                style={{ backgroundColor: 'var(--crm-accent)' }}
-                            >
-                                <Sparkles className="h-3.5 w-3.5" />
-                            </div>
-                        )}
-                        {!collapsed && (
-                            <span className="truncate text-[15px] font-semibold tracking-tight text-[var(--crm-sidebar-text)]">
+            visibleSuites.find((s) => s.id === selectedSuiteId) ||
+            visibleSuites.find((s) => s.id === resolveDefaultSuiteForUrl(currentUrl)) ||
+            visibleSuites[0] ||
+            APP_SUITES[0]
+        );
+    }, [currentUrl, resolveDefaultSuiteForUrl, selectedSuiteId, visibleSuites]);
+
+    const activeNavItem = useMemo(() => {
+        return (
+            activeSuite.items.find((it) => isNavItemActive(it)) ||
+            activeSuite.items[0]
+        );
+    }, [activeSuite, isNavItemActive]);
+
+    const handleChooseChatMode = (mode: 'team' | 'livechat' | 'clients') => {
+        setChatChooserOpen(false);
+        setSelectedSuiteId('chat');
+        if (typeof window !== 'undefined') {
+            window.sessionStorage.setItem('modrix_active_suite', 'chat');
+        }
+        if (mode === 'livechat') {
+            router.visit('/livechat');
+            return;
+        }
+        router.visit(`/chat?mode=${mode}`);
+    };
+
+    const handleSelectSuite = (suite: AppSuite, isMobile = false) => {
+        if (suite.id === 'chat') {
+            if (isMobile) setMobileMenuOpen(false);
+            setChatChooserOpen(true);
+            return;
+        }
+        setSelectedSuiteId(suite.id);
+        if (typeof window !== 'undefined') {
+            window.sessionStorage.setItem('modrix_active_suite', suite.id);
+        }
+        if (isMobile) setMobileMenuOpen(false);
+        const targetHref = suite.items[0]?.href || suite.defaultHref;
+        router.visit(targetHref);
+    };
+
+    const renderLeftAppRail = (isMobile = false) => {
+        return (
+            <div className="crm-sidebar flex h-full flex-col items-center justify-between bg-[var(--crm-sidebar-bg)] py-2 text-[var(--crm-sidebar-text)] select-none">
+                <div className="flex w-full flex-col items-center gap-1 overflow-y-auto px-1">
+                    {isMobile && (
+                        <div className="mb-2 flex w-full items-center justify-between px-3 py-1">
+                            <span className="text-sm font-semibold text-white">
                                 {platformBranding?.app_name || 'ModrixCRM'}
                             </span>
-                        )}
-                    </Link>
-
-                    {isMobile ? (
-                        <button
-                            type="button"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="rounded-lg p-1.5 text-[var(--crm-sidebar-muted)] transition hover:bg-[var(--crm-sidebar-surface)] hover:text-[var(--crm-sidebar-text)]"
-                            aria-label="Close menu"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
-                    ) : (
-                        !collapsed && (
                             <button
                                 type="button"
-                                onClick={() => setSidebarCollapsed(true)}
-                                className="hidden rounded-lg p-1.5 text-[var(--crm-sidebar-muted)] transition hover:bg-[var(--crm-sidebar-surface)] hover:text-[var(--crm-sidebar-text)] lg:inline-flex"
-                                title="Collapse sidebar"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white"
                             >
-                                <ChevronsLeft className="h-4 w-4" />
+                                <X className="h-5 w-5" />
                             </button>
-                        )
-                    )}
-                </div>
-
-                {/* Expand button when collapsed */}
-                {collapsed && (
-                    <div className="flex justify-center pb-1">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setHoveredTooltip(null);
-                                setSidebarCollapsed(false);
-                            }}
-                            {...tooltipHandlers('Expand sidebar', collapsed)}
-                            className="rounded-lg p-1.5 text-[var(--crm-sidebar-muted)] transition hover:bg-[var(--crm-sidebar-surface)] hover:text-[var(--crm-sidebar-text)]"
-                            title="Expand sidebar"
-                        >
-                            <ChevronsRight className="h-4 w-4" />
-                        </button>
-                    </div>
-                )}
-
-                {/* Embedded Search Bar (Ctrl K) */}
-                <div className="px-3 pb-2">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (isMobile) setMobileMenuOpen(false);
-                            setSearchOpen(true);
-                        }}
-                        {...tooltipHandlers('Search (Ctrl K)', collapsed)}
-                        title="Search (Ctrl K)"
-                        className={`flex w-full items-center rounded-lg bg-[var(--crm-sidebar-surface)] text-[13.5px] text-[var(--crm-sidebar-muted)] ring-1 ring-white/10 transition hover:text-[var(--crm-sidebar-text)] hover:ring-white/20 ${
-                            collapsed
-                                ? 'justify-center p-2'
-                                : 'justify-between px-2.5 py-1'
-                        }`}
-                    >
-                        <span className="flex items-center gap-2 truncate">
-                            <Search className="h-4 w-4 shrink-0" />
-                            {!collapsed && <span className="truncate">Search</span>}
-                        </span>
-                        {!collapsed && (
-                            <kbd className="rounded bg-black/25 px-1.5 py-0.5 text-[11px] font-medium text-[var(--crm-sidebar-muted)]">
-                                Ctrl K
-                            </kbd>
-                        )}
-                    </button>
-                </div>
-
-                {/* Compact Grouped Navigation */}
-                <nav className="flex-1 space-y-1.5 overflow-y-auto px-2.5 py-0.5">
-                    {visibleNavGroups.map((group, groupIdx) => {
-                        const hasActiveItem = group.items.some((item) =>
-                            isActiveRoute(item.href, item.exact),
-                        );
-                        const isGroupCollapsed =
-                            !collapsed &&
-                            Boolean(group.label) &&
-                            Boolean(collapsedGroups[group.label!]) &&
-                            !hasActiveItem;
-
-                        return (
-                        <div key={group.label ?? groupIdx} className="space-y-0.5">
-                            {!collapsed && group.label && (
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setCollapsedGroups((prev) => ({
-                                            ...prev,
-                                            [group.label!]: !prev[group.label!],
-                                        }))
-                                    }
-                                    className="flex w-full items-center justify-between px-2.5 pb-0.5 pt-1 text-[11.5px] font-medium text-[var(--crm-sidebar-muted)] opacity-75 transition hover:opacity-100"
-                                >
-                                    <span>{group.label}</span>
-                                    <ChevronDown
-                                        className={`h-3 w-3 transition-transform ${
-                                            isGroupCollapsed ? '-rotate-90' : ''
-                                        }`}
-                                    />
-                                </button>
-                            )}
-                            {!isGroupCollapsed && group.items.map((item) => {
-                                const Icon = item.icon;
-                                const active = isActiveRoute(item.href, item.exact);
-                                return (
-                                    <Link
-                                        key={item.href}
-                                        href={item.href}
-                                        onClick={() => {
-                                            setHoveredTooltip(null);
-                                            setMobileMenuOpen(false);
-                                        }}
-                                        {...tooltipHandlers(item.label, collapsed)}
-                                        title={collapsed ? item.label : undefined}
-                                        className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-[3.5px] text-[13.5px] leading-5 transition ${
-                                            active
-                                                ? 'bg-[var(--crm-sidebar-surface)] font-semibold text-[var(--crm-sidebar-text)]'
-                                                : 'font-medium text-[var(--crm-sidebar-muted)] hover:bg-[var(--crm-sidebar-surface)]/55 hover:text-[var(--crm-sidebar-text)]'
-                                        } ${collapsed ? 'justify-center px-2 py-1.5' : ''}`}
-                                    >
-                                        <Icon
-                                            className={`h-4 w-4 shrink-0 transition ${
-                                                active
-                                                    ? 'text-[var(--crm-sidebar-text)]'
-                                                    : 'text-[var(--crm-sidebar-muted)] group-hover:text-[var(--crm-sidebar-text)]'
-                                            }`}
-                                        />
-                                        {!collapsed && (
-                                            <span className="truncate">{item.label}</span>
-                                        )}
-                                    </Link>
-                                );
-                            })}
                         </div>
+                    )}
+
+                    {visibleSuites.map((suite) => {
+                        const Icon = suite.icon;
+                        const active = activeSuite.id === suite.id;
+                        return (
+                            <button
+                                key={suite.id}
+                                type="button"
+                                onClick={() => handleSelectSuite(suite, isMobile)}
+                                className={`group flex w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition ${
+                                    active
+                                        ? 'text-white'
+                                        : 'text-white/80 hover:bg-white/10 hover:text-white'
+                                }`}
+                            >
+                                <span
+                                    className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                                        active
+                                            ? 'border-2 border-white bg-white/15 text-white shadow-xs'
+                                            : 'border border-transparent group-hover:bg-white/10'
+                                    }`}
+                                >
+                                    <Icon className="h-5 w-5" />
+                                </span>
+                                <span className="max-w-[64px] text-center text-[10.5px] font-semibold leading-tight tracking-tight">
+                                    {suite.label}
+                                </span>
+                            </button>
                         );
                     })}
-                </nav>
 
-                {/* Bottom Footer: Super Admin + Settings + Workspace Switcher + Bell / Theme / User */}
-                <div className="mt-auto space-y-1.5 border-t border-white/10 p-2">
                     {auth.user?.is_superadmin && (
                         <Link
                             href="/superadmin"
-                            onClick={() => {
-                                setHoveredTooltip(null);
-                                setMobileMenuOpen(false);
-                            }}
-                            {...tooltipHandlers('Super Admin', collapsed)}
-                            title={collapsed ? 'Super Admin' : undefined}
-                            className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-1 text-[13.5px] leading-5 font-medium text-amber-300 transition hover:bg-[var(--crm-sidebar-surface)]/75 hover:text-amber-200 ${
-                                collapsed ? 'justify-center px-2 py-1.5' : ''
+                            onClick={() => isMobile && setMobileMenuOpen(false)}
+                            className={`group mt-1 flex w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition ${
+                                currentUrl.startsWith('/superadmin')
+                                    ? 'text-amber-300'
+                                    : 'text-amber-300/80 hover:bg-white/10 hover:text-amber-200'
                             }`}
                         >
-                            <Shield className="h-4 w-4 shrink-0" />
-                            {!collapsed && (
-                                <span className="flex flex-1 items-center justify-between">
-                                    <span>Super Admin</span>
-                                    <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                                        SaaS
-                                    </span>
-                                </span>
-                            )}
+                            <span
+                                className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                                    currentUrl.startsWith('/superadmin')
+                                        ? 'border-2 border-amber-300 bg-amber-400/20'
+                                        : 'border border-transparent group-hover:bg-white/10'
+                                }`}
+                            >
+                                <Shield className="h-5 w-5" />
+                            </span>
+                            <span className="max-w-[64px] text-center text-[10px] font-semibold leading-tight">
+                                Super Admin
+                            </span>
                         </Link>
                     )}
-
-                    <Link
-                        href="/settings"
-                        onClick={() => {
-                            setHoveredTooltip(null);
-                            setMobileMenuOpen(false);
-                        }}
-                        {...tooltipHandlers('Settings', collapsed)}
-                        title={collapsed ? 'Settings' : undefined}
-                        className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-1 text-[13.5px] leading-5 transition ${
-                            settingsActive || setupActive || currentUrl.startsWith('/roles')
-                                ? 'bg-[var(--crm-sidebar-surface)] font-semibold text-[var(--crm-sidebar-text)]'
-                                : 'font-medium text-[var(--crm-sidebar-muted)] hover:bg-[var(--crm-sidebar-surface)]/55 hover:text-[var(--crm-sidebar-text)]'
-                        } ${collapsed ? 'justify-center px-2 py-1.5' : ''}`}
-                    >
-                        <Settings className="h-4 w-4 shrink-0" />
-                        {!collapsed && <span>Settings</span>}
-                    </Link>
-
-                    {/* Org Workspace Switcher */}
-                    <div
-                        className="relative"
-                        ref={isMobile ? mobileOrgMenuRef : orgMenuRef}
-                    >
-                        <button
-                            type="button"
-                            onClick={() => setOrgDropdownOpen((o) => !o)}
-                            {...tooltipHandlers(
-                                currentOrg?.name ?? 'Select Workspace',
-                                collapsed,
-                            )}
-                            title={currentOrg?.name ?? 'Select Workspace'}
-                            className={`flex w-full items-center gap-2 rounded-lg bg-[var(--crm-sidebar-surface)]/75 px-2 py-1.5 text-left transition hover:bg-[var(--crm-sidebar-surface)] ${
-                                collapsed ? 'justify-center px-1.5' : 'justify-between'
-                            }`}
-                        >
-                            <div className="flex min-w-0 items-center gap-2">
-                                {currentOrg?.logo_url ? (
-                                    <img
-                                        src={currentOrg.logo_url}
-                                        alt={currentOrg.name}
-                                        className="h-6 w-6 shrink-0 rounded-md object-contain bg-white/10"
-                                    />
-                                ) : (
-                                    <div
-                                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold text-white"
-                                        style={{ backgroundColor: 'var(--crm-accent)' }}
-                                    >
-                                        {(currentOrg?.name ?? 'W')[0]?.toUpperCase()}
-                                    </div>
-                                )}
-                                {!collapsed && (
-                                    <div className="min-w-0">
-                                        <div className="truncate text-xs font-medium text-[var(--crm-sidebar-text)]">
-                                            {currentOrg?.name ?? 'Workspace'}
-                                        </div>
-                                        <div className="text-[10px] capitalize text-[var(--crm-sidebar-muted)]">
-                                            {currentOrg?.plan ?? 'free'} plan
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                            {!collapsed && (
-                                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--crm-sidebar-muted)]" />
-                            )}
-                        </button>
-
-                        {orgDropdownOpen && (
-                            <div className="absolute bottom-full left-0 z-50 mb-2 min-w-[228px] rounded-[var(--crm-radius)] border border-[var(--crm-border)] bg-[var(--crm-surface)] p-1.5 text-[var(--crm-text)] shadow-xl">
-                                <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                    Workspaces
-                                </div>
-                                <div className="max-h-56 space-y-0.5 overflow-y-auto">
-                                    {organizations.map((org) => {
-                                        const active = org.id === currentOrg?.id;
-                                        return (
-                                            <button
-                                                key={org.id}
-                                                type="button"
-                                                onClick={() => handleSwitchOrg(org.id)}
-                                                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
-                                                    active
-                                                        ? 'bg-[var(--crm-surface-muted)] font-semibold text-[var(--crm-text)]'
-                                                        : 'text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
-                                                }`}
-                                            >
-                                                <span className="truncate">{org.name}</span>
-                                                <PlanBadge plan={org.plan} />
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                <div className="mt-1.5 border-t border-[var(--crm-border)] pt-1.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setOrgDropdownOpen(false);
-                                            setCreateOrgOpen(true);
-                                        }}
-                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--crm-accent)] transition hover:bg-[var(--crm-surface-muted)]"
-                                    >
-                                        <Plus className="h-3.5 w-3.5" />
-                                        Create Organization
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Utility Controls Row: NotificationBell + Theme Customizer + User Avatar */}
-                    <div
-                        className={`flex items-center pt-0.5 ${
-                            collapsed ? 'flex-col gap-1.5' : 'justify-between gap-1'
-                        }`}
-                    >
-                        <div className="flex items-center gap-1">
-                            <NotificationBell placement="up-left" tone="sidebar" />
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    if (isMobile) setMobileMenuOpen(false);
-                                    setThemeModalOpen(true);
-                                }}
-                                title="Customize Theme"
-                                aria-label="Customize Theme"
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--crm-sidebar-muted)] transition hover:bg-[var(--crm-sidebar-surface)] hover:text-[var(--crm-sidebar-text)]"
-                            >
-                                <Palette className="h-4 w-4" />
-                            </button>
-                        </div>
-
-                        <div className="relative" ref={isMobile ? mobileUserMenuRef : userMenuRef}>
-                            <button
-                                type="button"
-                                onClick={() => setUserMenuOpen((o) => !o)}
-                                title={auth.user?.name ?? 'Account'}
-                                className="flex items-center gap-1.5 rounded-lg p-1 text-left transition hover:bg-[var(--crm-sidebar-surface)]"
-                            >
-                                <div
-                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold text-white"
-                                    style={{
-                                        backgroundColor:
-                                            auth.user?.avatar_color || '#008060',
-                                    }}
-                                >
-                                    {userInitials}
-                                </div>
-                                {!collapsed && (
-                                    <span className="max-w-[92px] truncate text-xs font-medium text-[var(--crm-sidebar-text)]">
-                                        {auth.user?.name}
-                                    </span>
-                                )}
-                            </button>
-                            {renderUserDropdown('up-left')}
-                        </div>
-                    </div>
                 </div>
             </div>
         );
     };
+
+    const renderOrgSwitchDropdown = () => {
+        if (!orgDropdownOpen) return null;
+        return (
+            <div className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-1.5 text-[var(--crm-text)] shadow-xl">
+                <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                    Switch Workspace
+                </div>
+                <div className="max-h-52 space-y-0.5 overflow-y-auto">
+                    {organizations.map((org) => {
+                        const isCurrent = org.id === currentOrg?.id;
+                        return (
+                            <button
+                                key={org.id}
+                                type="button"
+                                onClick={() => handleSwitchOrg(org.id)}
+                                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                                    isCurrent
+                                        ? 'bg-[#EEF4FF] font-semibold text-[#102D84]'
+                                        : 'text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
+                                }`}
+                            >
+                                <span className="truncate">{org.name}</span>
+                                <PlanBadge plan={org.plan} />
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="mt-1 border-t border-[var(--crm-border)] pt-1">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setOrgDropdownOpen(false);
+                            setCreateOrgOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                    >
+                        <Plus className="h-3.5 w-3.5" />
+                        New Workspace
+                    </button>
+                </div>
+            </div>
+        );
+    };
+
+    const ActiveEntityIcon = activeNavItem?.icon || activeSuite.icon;
 
     return (
         <div className="min-h-screen overflow-x-clip bg-[var(--crm-canvas)] text-[var(--crm-text)] lg:h-screen lg:overflow-hidden">
             {title && <Head title={title} />}
 
             <div className="flex min-h-screen lg:h-full">
-                {/* Desktop Left Sidebar */}
-                <aside
-                    className={`hidden shrink-0 bg-[var(--crm-sidebar-bg)] transition-all duration-200 lg:block lg:h-full ${
-                        sidebarCollapsed ? 'w-[64px]' : 'w-[240px]'
-                    }`}
-                >
-                    <div className="h-full">
-                        {renderSidebarContent(false)}
-                    </div>
+                {/* Desktop Slim Vertical Left App Rail (72px deep navy) */}
+                <aside className="hidden w-[72px] shrink-0 bg-[var(--crm-sidebar-bg)] lg:block lg:h-full">
+                    {renderLeftAppRail(false)}
                 </aside>
 
-                {/* Mobile Full-Width Sidebar Drawer */}
+                {/* Mobile Left Rail Drawer */}
                 {mobileMenuOpen && (
                     <div className="fixed inset-0 z-50 flex lg:hidden">
-                        <aside className="relative z-10 h-full w-full pb-16">
-                            {renderSidebarContent(true)}
+                        <div
+                            className="fixed inset-0 bg-black/40"
+                            onClick={() => setMobileMenuOpen(false)}
+                        />
+                        <aside className="relative z-10 h-full w-[88px] pb-16 shadow-2xl">
+                            {renderLeftAppRail(true)}
                         </aside>
                     </div>
                 )}
 
-                {/* Main Canvas Column */}
+                {/* Main Content Column */}
                 <div className="crm-main-canvas flex min-w-0 flex-1 flex-col bg-[var(--crm-canvas)] lg:h-full lg:overflow-y-auto">
-                    {/* Mobile Compact Topbar */}
-                    <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-[var(--crm-border)] bg-[var(--crm-surface)] px-3 lg:hidden">
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setMobileMenuOpen(true)}
-                                className="rounded-lg p-2 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                aria-label="Open menu"
-                            >
-                                <Menu className="h-5 w-5" />
-                            </button>
-                            <Link href="/" className="flex items-center gap-2">
-                                {currentOrg?.logo_url ||
-                                platformBranding?.logo_url ||
-                                platformBranding?.dark_logo_url ? (
-                                    <img
-                                        src={
-                                            (currentOrg?.logo_url ||
-                                                platformBranding?.logo_url ||
-                                                platformBranding?.dark_logo_url) as string
-                                        }
-                                        alt={platformBranding?.app_name || 'ModrixCRM'}
-                                        className="h-6 w-6 rounded-md object-contain"
-                                    />
-                                ) : (
-                                    <div
-                                        className="flex h-6 w-6 items-center justify-center rounded-md text-white"
-                                        style={{ backgroundColor: 'var(--crm-accent)' }}
-                                    >
-                                        <Sparkles className="h-3.5 w-3.5" />
-                                    </div>
-                                )}
-                                <span className="text-sm font-semibold text-[var(--crm-text)]">
-                                    {platformBranding?.app_name || 'ModrixCRM'}
-                                </span>
-                            </Link>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                            <button
-                                type="button"
-                                onClick={() => setThemeModalOpen(true)}
-                                aria-label="Customize Theme"
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                            >
-                                <Palette className="h-4 w-4" />
-                            </button>
-                            <NotificationBell placement="down-right" tone="canvas" />
-                            <div className="relative" ref={mobileUserMenuRef}>
+                    {/* Top Global Header + Suite Sub-Navigation Bar */}
+                    <header className="sticky top-0 z-30 border-b border-[#D8DDE6] bg-[var(--crm-surface)] shadow-2xs">
+                        {/* Row 1: Brand Emblem + Global Search Pill with Ask AI + Utility Bar */}
+                        <div className="flex h-14 items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-5">
+                            {/* Left: Mobile Menu + Brand Mark + Workspace Switcher */}
+                            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                                 <button
                                     type="button"
-                                    onClick={() => setUserMenuOpen((o) => !o)}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[11px] font-semibold text-white"
-                                    style={{
-                                        backgroundColor:
-                                            auth.user?.avatar_color || '#008060',
-                                    }}
+                                    onClick={() => setMobileMenuOpen(true)}
+                                    className="shrink-0 rounded-lg p-1.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)] lg:hidden"
+                                    aria-label="Open menu"
                                 >
-                                    {userInitials}
+                                    <Menu className="h-5 w-5" />
                                 </button>
-                                {renderUserDropdown('down-right')}
+
+                                <Link
+                                    href="/"
+                                    className="flex shrink-0 items-center gap-2"
+                                    title={platformBranding?.app_name || 'ModrixCRM'}
+                                >
+                                    {currentOrg?.logo_url ||
+                                    platformBranding?.logo_url ||
+                                    platformBranding?.dark_logo_url ? (
+                                        <img
+                                            src={
+                                                (currentOrg?.logo_url ||
+                                                    platformBranding?.logo_url ||
+                                                    platformBranding?.dark_logo_url) as string
+                                            }
+                                            alt={platformBranding?.app_name || 'ModrixCRM'}
+                                            className="h-8 w-8 rounded-full object-contain"
+                                        />
+                                    ) : (
+                                        <div
+                                            className="flex h-8 w-8 items-center justify-center rounded-full text-white shadow-xs"
+                                            style={{ backgroundColor: 'var(--crm-primary)' }}
+                                        >
+                                            <Sparkles className="h-4 w-4" />
+                                        </div>
+                                    )}
+                                </Link>
+
+                                <div className="relative min-w-0" ref={orgMenuRef}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setOrgDropdownOpen((o) => !o)}
+                                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--crm-text)] transition hover:border-[var(--crm-border)] hover:bg-[var(--crm-surface-muted)] sm:gap-1.5 sm:px-2.5"
+                                    >
+                                        <span className="max-w-[130px] truncate sm:max-w-[150px]">
+                                            {currentOrg?.name || 'Workspace'}
+                                        </span>
+                                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
+                                    </button>
+                                    {renderOrgSwitchDropdown()}
+                                </div>
                             </div>
+
+                            {/* Center: Pill Search Bar with Embedded "✨ Ask AI <Platform>" Button (Desktop/Tablet) */}
+                            <div className="hidden flex-1 items-center justify-center px-2 sm:flex sm:px-4">
+                                <div className="flex h-8 w-full max-w-[560px] items-center justify-between rounded-full border border-[#747474] bg-[var(--crm-surface)] pl-3.5 pr-1 transition focus-within:border-[#102D84] focus-within:ring-2 focus-within:ring-[#102D84]/20">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSearchOpen(true)}
+                                        className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
+                                    >
+                                        <Search className="h-3.5 w-3.5 shrink-0 text-[#747474]" />
+                                        <span className="truncate">Search...</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setActiveCopilotContext(null);
+                                            setCopilotTriggerSeq((n) => n + 1);
+                                            setCopilotOpen(true);
+                                        }}
+                                        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-[#747474] bg-[var(--crm-surface)] px-2.5 text-[11.5px] font-semibold text-[#102D84] transition hover:border-[#102D84] hover:bg-[#EEF4FF]"
+                                        title={`Ask AI ${platformBranding?.app_name || 'Modrix Site'}`}
+                                    >
+                                        <Sparkles className="h-3 w-3 text-[#102D84]" />
+                                        <span className="whitespace-nowrap">
+                                            Ask AI {platformBranding?.app_name || 'Modrix Site'}
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Right: Utility Icons */}
+                            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchOpen(true)}
+                                    title="Search"
+                                    aria-label="Search"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:hidden"
+                                >
+                                    <Search className="h-4 w-4" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setActiveCopilotContext(null);
+                                        setCopilotTriggerSeq((n) => n + 1);
+                                        setCopilotOpen(true);
+                                    }}
+                                    title="Modrix AI Copilot (General Workspace)"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                >
+                                    <Sparkles className="h-4 w-4" />
+                                </button>
+                                <Link
+                                    href="/import"
+                                    title="Import Data (CSV)"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] md:inline-flex"
+                                >
+                                    <Upload className="h-4 w-4" />
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => setThemeModalOpen(true)}
+                                    title="Customize Theme"
+                                    aria-label="Customize Theme"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                >
+                                    <Palette className="h-4 w-4" />
+                                </button>
+                                <Link
+                                    href="/setup"
+                                    title="Module Setup & Integrations"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                >
+                                    <SlidersHorizontal className="h-4 w-4" />
+                                </Link>
+                                <Link
+                                    href="/settings"
+                                    title="Workspace Settings"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                >
+                                    <Settings className="h-4 w-4" />
+                                </Link>
+
+                                {moduleSetup?.modules?.collaboration !== false &&
+                                    !hiddenModules.includes('collaboration') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setChatChooserOpen(true)}
+                                        title="Team Chat & Live Support"
+                                        aria-label="Team Chat & Collaboration"
+                                        className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                    >
+                                        <MessageSquare className="h-4 w-4" />
+                                    </button>
+                                )}
+
+                                <NotificationBell placement="down-right" tone="canvas" />
+
+                                <div className="relative" ref={userMenuRef}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setUserMenuOpen((o) => !o)}
+                                        title={auth.user?.name ?? 'Account'}
+                                        className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[11px] font-bold text-white ring-2 ring-white transition hover:opacity-90"
+                                        style={{
+                                            backgroundColor:
+                                                auth.user?.avatar_color || '#032D60',
+                                        }}
+                                    >
+                                        {auth.user?.avatar_url ? (
+                                            <img
+                                                src={auth.user.avatar_url}
+                                                alt={auth.user?.name ?? 'Account'}
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            userInitials
+                                        )}
+                                    </button>
+                                    {renderUserDropdown('down-right')}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Row 2: Contextual Suite Sub-Navigation Bar */}
+                        <div className="flex h-10 items-center justify-between gap-3 border-t border-[#E5E7EB] bg-[var(--crm-surface)] px-3 sm:gap-4 sm:px-5">
+                            <Link
+                                href={activeSuite.defaultHref}
+                                className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--crm-text)] sm:hidden"
+                            >
+                                <ArrowLeft className="h-4 w-4 text-[var(--crm-text-muted)]" />
+                                <span>{activeSuite.headerTitle}</span>
+                            </Link>
+
+                            <div className="no-scrollbar hidden min-w-0 flex-1 items-center gap-5 overflow-x-auto sm:flex">
+                                <span className="shrink-0 text-[18px] font-bold tracking-tight text-[var(--crm-text)]">
+                                    {activeSuite.headerTitle}
+                                </span>
+
+                                <nav
+                                    aria-label={`${activeSuite.headerTitle} modules`}
+                                    className="flex h-12 items-center gap-1"
+                                >
+                                    {activeSuite.items.slice(0, 10).map((item) => {
+                                        const baseHref = item.href.split('?')[0];
+                                        const active = isNavItemActive(item);
+                                        const itemKey = `${activeSuite.id}-${item.label}-${item.href}`;
+                                        const dropdownLinks =
+                                            item.children ??
+                                            NAV_DROPDOWN_LINKS[item.href] ??
+                                            NAV_DROPDOWN_LINKS[baseHref];
+                                        const hasDropdown = Boolean(
+                                            dropdownLinks && dropdownLinks.length > 0,
+                                        );
+                                        const isMenuOpen =
+                                            hasDropdown && openSubNavDropdown === itemKey;
+                                        const activeChild = item.children?.find((ch) =>
+                                            isActiveRoute(ch.href, ch.exact),
+                                        );
+                                        const displayLabel =
+                                            activeChild && activeChild.href !== item.href
+                                                ? activeChild.label
+                                                : item.label;
+
+                                        return (
+                                            <div
+                                                key={itemKey}
+                                                className={`relative inline-flex h-12 shrink-0 items-center border-b-[3px] transition ${
+                                                    active
+                                                        ? 'border-[#102D84] bg-[#EEF4FF]/50 font-semibold text-[#102D84]'
+                                                        : 'border-transparent font-semibold text-[#181818] hover:border-[#102D84]/40 hover:bg-[#F3F3F3] dark:text-slate-200'
+                                                }`}
+                                            >
+                                                <Link
+                                                    href={item.href}
+                                                    className={`inline-flex h-full items-center text-[13px] ${
+                                                        hasDropdown ? 'pl-3 pr-1' : 'px-3'
+                                                    }`}
+                                                >
+                                                    <span>{displayLabel}</span>
+                                                </Link>
+                                                {hasDropdown && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                            if (isMenuOpen) {
+                                                                setOpenSubNavDropdown(null);
+                                                                return;
+                                                            }
+                                                            const rect =
+                                                                e.currentTarget.parentElement?.getBoundingClientRect();
+                                                            if (rect) {
+                                                                setSubNavMenuCoords({
+                                                                    top: rect.bottom + 2,
+                                                                    left: Math.min(
+                                                                        rect.left,
+                                                                        window.innerWidth - 224,
+                                                                    ),
+                                                                });
+                                                            }
+                                                            setOpenSubNavDropdown(itemKey);
+                                                        }}
+                                                        aria-label={`${item.label} quick menu`}
+                                                        aria-expanded={isMenuOpen}
+                                                        className="inline-flex h-full items-center pl-0.5 pr-2.5 text-current opacity-65 transition hover:opacity-100"
+                                                    >
+                                                        <ChevronDown
+                                                            className={`h-3 w-3 transition-transform ${
+                                                                isMenuOpen ? 'rotate-180' : ''
+                                                            }`}
+                                                        />
+                                                    </button>
+                                                )}
+
+                                                {isMenuOpen && subNavMenuCoords && dropdownLinks && (
+                                                    <div
+                                                        ref={subNavDropdownRef}
+                                                        style={{
+                                                            top: `${subNavMenuCoords.top}px`,
+                                                            left: `${subNavMenuCoords.left}px`,
+                                                        }}
+                                                        className="fixed z-50 w-52 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] py-1.5 shadow-xl"
+                                                    >
+                                                        <div className="border-b border-[var(--crm-border)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                            {item.label}
+                                                        </div>
+                                                        <div className="py-1">
+                                                            {dropdownLinks.map((subLink) => {
+                                                                const subActive = isActiveRoute(
+                                                                    subLink.href,
+                                                                    subLink.exact ?? subLink.href === item.href,
+                                                                );
+                                                                return (
+                                                                    <Link
+                                                                        key={`${itemKey}-${subLink.href}-${subLink.label}`}
+                                                                        href={subLink.href}
+                                                                        onClick={() =>
+                                                                            setOpenSubNavDropdown(
+                                                                                null,
+                                                                            )
+                                                                        }
+                                                                        className={`flex items-center justify-between px-3 py-1.5 text-[13px] transition ${
+                                                                            subActive
+                                                                                ? 'bg-[#EEF4FF] font-semibold text-[#102D84]'
+                                                                                : 'text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
+                                                                        }`}
+                                                                    >
+                                                                        <span>{subLink.label}</span>
+                                                                    </Link>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+
+                                    {activeSuite.items.length > 10 && (() => {
+                                        const overflowItems = activeSuite.items.slice(10);
+                                        const moreKey = `${activeSuite.id}-__more__`;
+                                        const isMoreOpen = openSubNavDropdown === moreKey;
+                                        const hasActiveOverflow = overflowItems.some((it) =>
+                                            isActiveRoute(it.href, it.exact),
+                                        );
+                                        const activeOverflowItem = overflowItems.find((it) =>
+                                            isActiveRoute(it.href, it.exact),
+                                        );
+
+                                        return (
+                                            <div
+                                                key={moreKey}
+                                                className={`relative inline-flex h-10 shrink-0 items-center border-b-[3px] transition ${
+                                                    hasActiveOverflow
+                                                        ? 'border-[#102D84] bg-[#EEF4FF]/50 font-semibold text-[#102D84]'
+                                                        : 'border-transparent font-semibold text-[#181818] hover:border-[#102D84]/40 hover:bg-[#F3F3F3] dark:text-slate-200'
+                                                }`}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        if (isMoreOpen) {
+                                                            setOpenSubNavDropdown(null);
+                                                            return;
+                                                        }
+                                                        const rect =
+                                                            e.currentTarget.parentElement?.getBoundingClientRect();
+                                                        if (rect) {
+                                                            setSubNavMenuCoords({
+                                                                top: rect.bottom + 2,
+                                                                left: Math.min(
+                                                                    rect.left,
+                                                                    window.innerWidth - 224,
+                                                                ),
+                                                            });
+                                                        }
+                                                        setOpenSubNavDropdown(moreKey);
+                                                    }}
+                                                    aria-expanded={isMoreOpen}
+                                                    className="inline-flex h-full items-center gap-1 px-3 text-[13px]"
+                                                >
+                                                    <span>
+                                                        {activeOverflowItem
+                                                            ? activeOverflowItem.label
+                                                            : 'More'}
+                                                    </span>
+                                                    <ChevronDown
+                                                        className={`h-3 w-3 opacity-70 transition-transform ${
+                                                            isMoreOpen ? 'rotate-180' : ''
+                                                        }`}
+                                                    />
+                                                </button>
+
+                                                {isMoreOpen && subNavMenuCoords && (
+                                                    <div
+                                                        ref={subNavDropdownRef}
+                                                        style={{
+                                                            top: `${subNavMenuCoords.top}px`,
+                                                            left: `${subNavMenuCoords.left}px`,
+                                                        }}
+                                                        className="fixed z-50 w-52 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] py-1.5 shadow-xl"
+                                                    >
+                                                        <div className="border-b border-[var(--crm-border)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                            More {activeSuite.headerTitle}
+                                                        </div>
+                                                        <div className="py-1">
+                                                            {overflowItems.map((ovItem) => {
+                                                                const OvIcon = ovItem.icon;
+                                                                const ovActive = isActiveRoute(
+                                                                    ovItem.href,
+                                                                    ovItem.exact,
+                                                                );
+                                                                return (
+                                                                    <Link
+                                                                        key={`more-${ovItem.href}-${ovItem.label}`}
+                                                                        href={ovItem.href}
+                                                                        onClick={() =>
+                                                                            setOpenSubNavDropdown(null)
+                                                                        }
+                                                                        className={`flex items-center gap-2 px-3 py-1.5 text-[13px] transition ${
+                                                                            ovActive
+                                                                                ? 'bg-[#EEF4FF] font-semibold text-[#102D84]'
+                                                                                : 'text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
+                                                                        }`}
+                                                                    >
+                                                                        <OvIcon className="h-3.5 w-3.5 opacity-75" />
+                                                                        <span>{ovItem.label}</span>
+                                                                    </Link>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
+                                </nav>
+                            </div>
+
+                            <Link
+                                href="/setup"
+                                title="Customize navigation tabs"
+                                className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#444444] transition hover:bg-[#F3F3F3] hover:text-[#102D84] sm:inline-flex"
+                            >
+                                <SlidersHorizontal className="h-3.5 w-3.5" />
+                            </Link>
                         </div>
                     </header>
 
@@ -1067,27 +1721,33 @@ export default function AppLayout({
                         </div>
                     )}
 
-                    {/* Polaris Page Header (20px semibold + 18px icon + pill actions) */}
+                    {/* Enterprise Record / View Header Strip */}
                     {(title || headerActions) && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6">
-                            <div className="min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
+                            <div className="flex min-w-0 items-center gap-3">
                                 {title && (
-                                    <div className="flex items-center gap-2">
-                                        {headerIcon && (
-                                            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-[var(--crm-text)]">
+                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#102D84] text-white shadow-xs">
+                                        {headerIcon ? (
+                                            <span className="flex h-4 w-4 items-center justify-center text-white [&>svg]:text-white">
                                                 {headerIcon}
                                             </span>
+                                        ) : (
+                                            <ActiveEntityIcon className="h-4 w-4 text-white" />
                                         )}
-                                        <h1 className="truncate text-[22px] font-semibold leading-tight tracking-tight text-[var(--crm-text)]">
-                                            {title}
-                                        </h1>
                                     </div>
                                 )}
-                                {subtitle && (
-                                    <p className="mt-0.5 text-[14px] text-[var(--crm-text-muted)]">
-                                        {subtitle}
-                                    </p>
-                                )}
+                                <div className="min-w-0">
+                                    {title && (
+                                        <h1 className="fluent-page-title truncate text-[20px] font-bold leading-tight tracking-tight text-[var(--crm-text)]">
+                                            {title}
+                                        </h1>
+                                    )}
+                                    {subtitle && (
+                                        <p className="mt-0.5 truncate text-[12.5px] text-[var(--crm-text-muted)]">
+                                            {subtitle}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
                             {headerActions && (
                                 <div className="flex flex-wrap items-center gap-2">
@@ -1097,45 +1757,163 @@ export default function AppLayout({
                         </div>
                     )}
 
+                    {auth.impersonating && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+                            <span>
+                                <strong>Impersonation Active:</strong> You are viewing the workspace as{' '}
+                                <strong>{auth.user?.name}</strong> ({auth.user?.email}).
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => router.post('/stop-impersonating')}
+                                className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white transition hover:bg-amber-700"
+                            >
+                                Return to SuperAdmin
+                            </button>
+                        </div>
+                    )}
+
                     {/* Page Body */}
-                    <main className="flex-1 px-4 py-5 pb-28 sm:px-6 lg:pb-20">
+                    <main className="flex-1 px-3 py-3 pb-24 sm:px-6 sm:py-4 lg:pb-14">
                         {children}
                     </main>
                 </div>
             </div>
 
-            {/* Floating Bottom "Work with Modrix AI" Pill */}
-            <button
-                type="button"
-                onClick={() => {
-                    setActiveCopilotContext(copilotContext);
-                    setCopilotOpen(true);
-                }}
-                className="fixed bottom-20 right-4 z-30 inline-flex items-center gap-2 rounded-2xl border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-2.5 text-[13px] font-medium text-[var(--crm-text)] shadow-lg transition hover:border-[var(--crm-accent)] hover:shadow-xl lg:bottom-5 lg:right-6"
-            >
-                <span
-                    className="flex h-5 w-5 items-center justify-center rounded-md text-white"
-                    style={{ backgroundColor: 'var(--crm-accent)' }}
-                >
-                    <Sparkles className="h-3 w-3" />
-                </span>
-                <span>Work with Modrix AI</span>
-                {aiQuota && (
-                    <span className="hidden rounded-full bg-[var(--crm-surface-muted)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--crm-text-muted)] sm:inline-flex">
-                        {aiQuota.remaining} left
-                    </span>
-                )}
-            </button>
+            {/* Bottom Utility Status Bar (Redesigned To Do List) */}
+            <div className="fixed inset-x-0 bottom-0 z-30 hidden h-9 items-center justify-between border-t border-[#D8DDE6] bg-[var(--crm-surface)] px-4 text-[12px] text-[var(--crm-text)] lg:left-[72px] lg:flex">
+                <div className="relative flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => setTodoOpen((prev) => !prev)}
+                        className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 font-semibold transition ${
+                            todoOpen
+                                ? 'bg-[#102D84] text-white'
+                                : 'text-[#181818] hover:bg-[#EEF4FF] hover:text-[#102D84]'
+                        }`}
+                    >
+                        <CheckSquare className="h-3.5 w-3.5" />
+                        <span>To Do List</span>
+                        <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                                todoOpen
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-[#EEF4FF] text-[#102D84]'
+                            }`}
+                        >
+                            {quickTodos.filter((t) => !t.done).length}
+                        </span>
+                    </button>
 
-            {/* Collapsed Sidebar Floating Tooltip */}
-            {sidebarCollapsed && hoveredTooltip && (
-                <div
-                    className="pointer-events-none fixed left-[72px] z-[60] hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#1A1A1A] px-2.5 py-1.5 text-[12px] font-semibold text-white shadow-lg ring-1 ring-white/15 lg:block"
-                    style={{ top: hoveredTooltip.top }}
-                >
-                    {hoveredTooltip.label}
+                    <Link
+                        href="/tasks"
+                        className="text-[11.5px] font-medium text-[var(--crm-text-muted)] transition hover:text-[#102D84] hover:underline"
+                    >
+                        Open My Tasks &rarr;
+                    </Link>
+
+                    {todoOpen && (
+                        <div className="absolute bottom-11 left-0 z-50 w-80 overflow-hidden rounded-xl border border-[#D8DDE6] bg-[var(--crm-surface)] shadow-xl">
+                            <div className="flex items-center justify-between border-b border-[var(--crm-border)] bg-[#F8FAFC] px-3.5 py-2.5">
+                                <div className="flex items-center gap-2">
+                                    <CheckSquare className="h-4 w-4 text-[#102D84]" />
+                                    <span className="text-[13px] font-semibold text-[#181818]">
+                                        Quick To-Do List
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Link
+                                        href="/tasks"
+                                        onClick={() => setTodoOpen(false)}
+                                        className="text-[11px] font-semibold text-[#102D84] hover:underline"
+                                    >
+                                        All Tasks
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onClick={() => setTodoOpen(false)}
+                                        className="rounded p-0.5 text-[#747474] hover:bg-[#E5E7EB]"
+                                    >
+                                        <X className="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <form
+                                onSubmit={handleAddQuickTodo}
+                                className="flex items-center gap-1.5 border-b border-[var(--crm-border)] p-2.5"
+                            >
+                                <input
+                                    type="text"
+                                    value={todoInput}
+                                    onChange={(e) => setTodoInput(e.target.value)}
+                                    placeholder="Add a quick to-do..."
+                                    className="h-8 flex-1 rounded-lg border border-[#D8DDE6] bg-white px-2.5 text-[12.5px] text-[#181818] placeholder-[#747474] focus:border-[#102D84] focus:outline-none"
+                                />
+                                <button
+                                    type="submit"
+                                    className="inline-flex h-8 items-center rounded-lg bg-[#102D84] px-3 text-[12px] font-semibold text-white hover:bg-[#0B2060]"
+                                >
+                                    Add
+                                </button>
+                            </form>
+
+                            <div className="max-h-60 divide-y divide-[#E5E7EB] overflow-y-auto">
+                                {quickTodos.length === 0 ? (
+                                    <div className="px-4 py-6 text-center text-[12px] text-[#747474]">
+                                        No quick to-dos yet. Add one above or open My Tasks.
+                                    </div>
+                                ) : (
+                                    quickTodos.map((item) => (
+                                        <div
+                                            key={item.id}
+                                            className="flex items-center justify-between gap-2 px-3.5 py-2 hover:bg-[#F8FAFC]"
+                                        >
+                                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={item.done}
+                                                    onChange={() =>
+                                                        setQuickTodos((prev) =>
+                                                            prev.map((t) =>
+                                                                t.id === item.id
+                                                                    ? { ...t, done: !t.done }
+                                                                    : t,
+                                                            ),
+                                                        )
+                                                    }
+                                                    className="h-3.5 w-3.5 rounded border-[#D8DDE6] text-[#102D84] focus:ring-[#102D84]"
+                                                />
+                                                <span
+                                                    className={`truncate text-[12.5px] ${
+                                                        item.done
+                                                            ? 'text-[#747474] line-through'
+                                                            : 'text-[#181818]'
+                                                    }`}
+                                                >
+                                                    {item.text}
+                                                </span>
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setQuickTodos((prev) =>
+                                                        prev.filter((t) => t.id !== item.id),
+                                                    )
+                                                }
+                                                className="rounded p-1 text-[#747474] hover:bg-rose-50 hover:text-rose-600"
+                                                title="Remove"
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </div>
-            )}
+            </div>
 
             {/* Mobile Sticky 4-Column Bottom Navigation Bar */}
             <nav
@@ -1660,6 +2438,76 @@ export default function AppLayout({
                 </div>
             </Modal>
 
+            {/* Chat Mode Chooser Modal */}
+            <Modal
+                open={chatChooserOpen}
+                onClose={() => setChatChooserOpen(false)}
+                title="Choose Chat Workspace"
+                subtitle="Who would you like to chat with?"
+                maxWidth="lg"
+            >
+                <div className={`grid grid-cols-1 gap-3.5 ${clientChatWhatsappHidden ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+                    <button
+                        type="button"
+                        onClick={() => handleChooseChatMode('team')}
+                        className="group flex flex-col items-start rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4 text-left transition hover:border-[var(--crm-primary)] hover:bg-[var(--crm-surface-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--crm-accent)]"
+                    >
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--crm-primary)]/10 text-[var(--crm-primary)] transition group-hover:bg-[var(--crm-primary)] group-hover:text-[var(--crm-primary-fg)]">
+                            <MessageSquare className="h-5 w-5" />
+                        </div>
+                        <div className="mt-3.5 flex w-full items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold text-[var(--crm-text)]">
+                                Chat with Your Team
+                            </span>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--crm-primary)]" />
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--crm-text-muted)]">
+                            Internal staff channels, direct messages, file sharing &amp; @mentions.
+                        </p>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => handleChooseChatMode('livechat')}
+                        className="group flex flex-col items-start rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4 text-left transition hover:border-emerald-600 hover:bg-[var(--crm-surface-muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 transition group-hover:bg-emerald-600 group-hover:text-white dark:text-emerald-400">
+                            <LifeBuoy className="h-5 w-5" />
+                        </div>
+                        <div className="mt-3.5 flex w-full items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold text-[var(--crm-text)]">
+                                Website Visitor Live Chat
+                            </span>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--crm-text-muted)]">
+                            Real-time website visitor support, embeddable widgets, routing &amp; AI handover.
+                        </p>
+                    </button>
+
+                    {!clientChatWhatsappHidden && (
+                    <button
+                        type="button"
+                        onClick={() => handleChooseChatMode('clients')}
+                        className="group flex flex-col items-start rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4 text-left transition hover:border-emerald-600 hover:bg-[var(--crm-surface-muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 transition group-hover:bg-emerald-600 group-hover:text-white dark:text-emerald-400">
+                            <Phone className="h-5 w-5" />
+                        </div>
+                        <div className="mt-3.5 flex w-full items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold text-[var(--crm-text)]">
+                                Chat with Clients (WhatsApp)
+                            </span>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--crm-text-muted)]">
+                            Message CRM clients directly via your workspace WhatsApp Business number.
+                        </p>
+                    </button>
+                    )}
+                </div>
+            </Modal>
+
             {/* Theme Customizer Drawer */}
             <ThemeCustomizerModal
                 open={themeModalOpen}
@@ -1679,6 +2527,9 @@ export default function AppLayout({
                 contextType={activeCopilotContext?.type ?? null}
                 contextId={activeCopilotContext?.id ?? null}
                 contextLabel={activeCopilotContext?.label ?? null}
+                autoSummarize={Boolean(activeCopilotContext?.autoSummarize)}
+                triggerSeq={copilotTriggerSeq}
+                onSwitchToGeneral={() => setActiveCopilotContext(null)}
             />
         </div>
     );

@@ -15,6 +15,7 @@ import {
     Plus,
     RefreshCw,
     Trash2,
+    Video,
     Zap,
 } from 'lucide-react';
 import Badge, { type BadgeVariant } from '@/Components/Badge';
@@ -22,6 +23,7 @@ import Modal from '@/Components/Modal';
 import type {
     CalendarConnectionItem,
     EmailConnectionItem,
+    MeetingIntegrationItem,
     ModuleSetupConfig,
     SyncedEmailItem,
 } from '@/types/setup';
@@ -31,22 +33,27 @@ interface IntegrationsSyncPanelProps {
     onChange: (next: ModuleSetupConfig['integrations']) => void;
     initialCalendarConnections: CalendarConnectionItem[];
     initialEmailConnections: EmailConnectionItem[];
+    initialMeetingIntegrations?: MeetingIntegrationItem[];
     oauthCallbacks: {
         google: string;
         outlook: string;
+        zoom?: string;
     };
     platformOauth?: {
         google_configured: boolean;
         outlook_configured: boolean;
+        zoom_configured?: boolean;
     };
     isAdmin: boolean;
 }
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
-    connected: { label: 'Connected', variant: 'emerald' },
+    connected: { label: 'Connected (Live API)', variant: 'emerald' },
+    ready: { label: 'Ready', variant: 'sky' },
     pending: { label: 'Pending Auth / Test', variant: 'amber' },
     error: { label: 'Error', variant: 'rose' },
     paused: { label: 'Paused', variant: 'neutral' },
+    disabled: { label: 'Disabled', variant: 'neutral' },
 };
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -94,6 +101,7 @@ export default function IntegrationsSyncPanel({
     onChange,
     initialCalendarConnections,
     initialEmailConnections,
+    initialMeetingIntegrations = [],
     oauthCallbacks,
     platformOauth,
     isAdmin,
@@ -104,9 +112,160 @@ export default function IntegrationsSyncPanel({
     const [emailConnections, setEmailConnections] = useState<EmailConnectionItem[]>(
         initialEmailConnections
     );
+    const [meetingIntegrations, setMeetingIntegrations] = useState<MeetingIntegrationItem[]>(
+        initialMeetingIntegrations
+    );
     const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
     const [busyKey, setBusyKey] = useState<string | null>(null);
     const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+
+    // Online Meeting Provider Config Modal
+    const [meetingConfigModal, setMeetingConfigModal] = useState<MeetingIntegrationItem | null>(null);
+    const [meetingForm, setMeetingForm] = useState({
+        provider: 'zoom' as MeetingIntegrationItem['provider'],
+        name: '',
+        account_email: '',
+        auth_mode: 'server_to_server' as MeetingIntegrationItem['auth_mode'],
+        default_join_url: '',
+        account_id: '',
+        client_id: '',
+        client_secret: '',
+        tenant_id: 'common',
+        access_token: '',
+        default_duration_minutes: 30,
+        waiting_room: true,
+        passcode_enabled: true,
+        auto_record: false,
+        is_default: false,
+    });
+
+    // Quick Create / Schedule Online Meeting Modal
+    const [quickMeetingModalOpen, setQuickMeetingModalOpen] = useState(false);
+    const [quickMeetingForm, setQuickMeetingForm] = useState({
+        provider: 'zoom' as MeetingIntegrationItem['provider'],
+        mode: 'instant' as 'instant' | 'schedule',
+        title: 'Online Discovery Call',
+        starts_at: new Date(Date.now() + 3600000).toISOString().slice(0, 16),
+        duration_minutes: 30,
+        description: '',
+    });
+    const [createdRoomResult, setCreatedRoomResult] = useState<{
+        provider_label: string;
+        meeting_url: string;
+        meeting_id: string;
+        meeting_passcode: string | null;
+    } | null>(null);
+
+    const openEditMeetingIntegration = (item: MeetingIntegrationItem) => {
+        setMeetingConfigModal(item);
+        setMeetingForm({
+            provider: item.provider,
+            name: item.name,
+            account_email: item.account_email ?? '',
+            auth_mode: item.auth_mode,
+            default_join_url: item.default_join_url ?? '',
+            account_id: item.account_id ?? '',
+            client_id: item.client_id ?? '',
+            client_secret: '',
+            tenant_id: item.tenant_id ?? 'common',
+            access_token: '',
+            default_duration_minutes: item.settings?.default_duration_minutes ?? 30,
+            waiting_room: item.settings?.waiting_room ?? true,
+            passcode_enabled: item.settings?.passcode_enabled ?? true,
+            auto_record: item.settings?.auto_record ?? false,
+            is_default: item.is_default,
+        });
+    };
+
+    const saveMeetingIntegration = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!meetingConfigModal) return;
+        setBusyKey('save-meeting');
+        try {
+            const res = await axios.patch<{ integration: MeetingIntegrationItem; message: string }>(
+                `/setup/meeting-integrations/${meetingConfigModal.id}`,
+                meetingForm
+            );
+            setMeetingIntegrations((prev) =>
+                prev.map((m) => {
+                    if (m.id === meetingConfigModal.id) return res.data.integration;
+                    if (res.data.integration.is_default) return { ...m, is_default: false };
+                    return m;
+                })
+            );
+            setBanner({ ok: true, text: res.data.message });
+            setMeetingConfigModal(null);
+        } catch (err: any) {
+            setBanner({
+                ok: false,
+                text: err?.response?.data?.message || 'Failed to update online meeting integration.',
+            });
+        } finally {
+            setBusyKey(null);
+        }
+    };
+
+    const runMeetingIntegrationAction = async (
+        item: MeetingIntegrationItem,
+        action: 'test' | 'toggle'
+    ) => {
+        setBusyKey(`meeting-${action}-${item.id}`);
+        try {
+            if (action === 'toggle') {
+                const res = await axios.patch<{ integration: MeetingIntegrationItem; message: string }>(
+                    `/setup/meeting-integrations/${item.id}/toggle`
+                );
+                setMeetingIntegrations((prev) =>
+                    prev.map((m) => (m.id === item.id ? res.data.integration : m))
+                );
+                setBanner({ ok: true, text: res.data.message });
+            } else {
+                const res = await axios.post<{
+                    ok: boolean;
+                    message: string;
+                    integration: MeetingIntegrationItem;
+                }>(`/setup/meeting-integrations/${item.id}/test`);
+                setMeetingIntegrations((prev) =>
+                    prev.map((m) => (m.id === item.id ? res.data.integration : m))
+                );
+                setBanner({ ok: res.data.ok, text: res.data.message });
+            }
+        } catch (err: any) {
+            if (err?.response?.data?.integration) {
+                setMeetingIntegrations((prev) =>
+                    prev.map((m) => (m.id === item.id ? err.response.data.integration : m))
+                );
+            }
+            setBanner({
+                ok: false,
+                text: err?.response?.data?.message || `Meeting provider ${action} failed.`,
+            });
+        } finally {
+            setBusyKey(null);
+        }
+    };
+
+    const handleQuickCreateMeeting = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setBusyKey('quick-create-meeting');
+        setCreatedRoomResult(null);
+        try {
+            const res = await axios.post('/calendar/online-meetings', quickMeetingForm, {
+                headers: { Accept: 'application/json' },
+            });
+            if (res.data?.ok && res.data.room) {
+                setCreatedRoomResult(res.data.room);
+                setBanner({ ok: true, text: res.data.message });
+            }
+        } catch (err: any) {
+            setBanner({
+                ok: false,
+                text: err?.response?.data?.message || 'Could not schedule online meeting.',
+            });
+        } finally {
+            setBusyKey(null);
+        }
+    };
 
     // Calendar modal state
     const [calModalOpen, setCalModalOpen] = useState(false);
@@ -441,6 +600,138 @@ export default function IntegrationsSyncPanel({
                     <span>{banner.text}</span>
                 </div>
             )}
+
+            {/* 0. Online Video Meeting Integrations (Zoom, Google Meet, Microsoft Teams) */}
+            <div className="polaris-card p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <Video className="h-4 w-4 text-[var(--crm-accent)]" />
+                            <h3 className="text-[14px] font-semibold text-[var(--crm-text)]">
+                                Online Video Meeting Integrations (Zoom, Google Meet &amp; Microsoft Teams)
+                            </h3>
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
+                            Create instant video rooms or schedule online meetings from Calendar, Live Chat, and Contacts. Connect live OAuth / Server-to-Server API keys or use instant meeting links.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const defaultProv =
+                                meetingIntegrations.find((m) => m.is_default)?.provider || 'zoom';
+                            setQuickMeetingForm((prev) => ({ ...prev, provider: defaultProv }));
+                            setCreatedRoomResult(null);
+                            setQuickMeetingModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
+                    >
+                        <Video className="h-3.5 w-3.5" />
+                        Create / Schedule Online Meeting
+                    </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    {meetingIntegrations.map((mi) => {
+                        const badge = STATUS_BADGE[mi.status] ?? {
+                            label: mi.status,
+                            variant: 'neutral' as BadgeVariant,
+                        };
+                        const accentClass =
+                            mi.provider === 'zoom'
+                                ? 'border-sky-200 bg-sky-50/40 dark:border-sky-500/30 dark:bg-sky-500/5'
+                                : mi.provider === 'google_meet'
+                                  ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-500/5'
+                                  : 'border-indigo-200 bg-indigo-50/40 dark:border-indigo-500/30 dark:bg-indigo-500/5';
+
+                        return (
+                            <div
+                                key={mi.id}
+                                className={`flex flex-col justify-between rounded-xl border p-4 text-xs ${accentClass}`}
+                            >
+                                <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[13px] font-bold text-[var(--crm-text)]">
+                                            {mi.provider_label}
+                                        </span>
+                                        <div className="flex items-center gap-1">
+                                            {mi.is_default && (
+                                                <Badge variant="indigo">Default</Badge>
+                                            )}
+                                            <Badge variant={badge.variant}>{badge.label}</Badge>
+                                        </div>
+                                    </div>
+                                    <div className="mt-1 text-[11.5px] text-[var(--crm-text-muted)]">
+                                        {mi.name}
+                                        {mi.account_email ? ` · ${mi.account_email}` : ''}
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--crm-text-muted)]">
+                                        <span className="rounded bg-[var(--crm-surface)] px-1.5 py-0.5 font-medium">
+                                            {mi.settings?.default_duration_minutes ?? 30}m default
+                                        </span>
+                                        {mi.settings?.waiting_room && (
+                                            <span className="rounded bg-[var(--crm-surface)] px-1.5 py-0.5">
+                                                Waiting Room
+                                            </span>
+                                        )}
+                                        {mi.settings?.passcode_enabled && (
+                                            <span className="rounded bg-[var(--crm-surface)] px-1.5 py-0.5">
+                                                Passcode
+                                            </span>
+                                        )}
+                                    </div>
+                                    {mi.last_error && (
+                                        <p className="mt-2 text-[11px] text-rose-600">
+                                            {mi.last_error}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--crm-border)]/70 pt-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setQuickMeetingForm((prev) => ({
+                                                ...prev,
+                                                provider: mi.provider,
+                                            }));
+                                            setCreatedRoomResult(null);
+                                            setQuickMeetingModalOpen(true);
+                                        }}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--crm-primary)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90"
+                                    >
+                                        <Video className="h-3 w-3" />
+                                        Schedule
+                                    </button>
+                                    {isAdmin && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => openEditMeetingIntegration(mi)}
+                                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                            >
+                                                <Pencil className="h-3 w-3" />
+                                                Configure
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={busyKey === `meeting-test-${mi.id}`}
+                                                onClick={() =>
+                                                    void runMeetingIntegrationAction(mi, 'test')
+                                                }
+                                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-2 py-1 text-[11px] font-medium text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
+                                            >
+                                                <Zap className="h-3 w-3" />
+                                                Test
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
 
             {/* 1. Global Sync Behavior Defaults */}
             <div className="polaris-card p-5">
@@ -1056,68 +1347,21 @@ export default function IntegrationsSyncPanel({
                                 ? Boolean(platformOauth?.google_configured)
                                 : Boolean(platformOauth?.outlook_configured);
                         return (
-                        <div className="space-y-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5">
+                        <div className="space-y-2 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--crm-text)]">
-                                    <Link2 className="h-3.5 w-3.5" />
-                                    OAuth 2.0 Credentials ({calForm.provider === 'outlook' ? 'Azure AD' : 'Google Cloud'})
-                                    {isPlatformConfigured && (
-                                        <Badge variant="emerald">Platform OAuth Configured</Badge>
-                                    )}
+                                    <Link2 className="h-3.5 w-3.5 text-[#102D84]" />
+                                    {calForm.provider === 'outlook' ? 'Microsoft 365 / Outlook OAuth' : 'Google Calendar OAuth'}
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        copyText(
-                                            calForm.provider === 'google'
-                                                ? oauthCallbacks.google
-                                                : oauthCallbacks.outlook
-                                        )
-                                    }
-                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--crm-primary)] hover:underline"
-                                >
-                                    <Copy className="h-3 w-3" />
-                                    {copiedUrl ? 'Copied Redirect URI!' : 'Copy Redirect URI'}
-                                </button>
+                                <Badge variant={isPlatformConfigured ? 'emerald' : 'amber'}>
+                                    {isPlatformConfigured ? 'Ready to Connect' : 'Configured in SuperAdmin'}
+                                </Badge>
                             </div>
-                            {isPlatformConfigured && (
-                                <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] text-emerald-700 dark:text-emerald-300">
-                                    SuperAdmin has configured Platform OAuth for this provider. Client ID &amp; Secret are optional — leave them blank to use platform credentials.
-                                </p>
-                            )}
-                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                                <input
-                                    type="text"
-                                    value={calForm.client_id}
-                                    onChange={(e) => setCalForm({ ...calForm, client_id: e.target.value })}
-                                    className="polaris-input w-full text-[12px]"
-                                    placeholder={isPlatformConfigured ? 'OAuth Client ID (optional — uses Platform OAuth)' : 'OAuth Client ID'}
-                                />
-                                <input
-                                    type="password"
-                                    value={calForm.client_secret}
-                                    onChange={(e) =>
-                                        setCalForm({ ...calForm, client_secret: e.target.value })
-                                    }
-                                    className="polaris-input w-full text-[12px]"
-                                    placeholder={
-                                        editingCal
-                                            ? 'Client Secret (leave blank to keep)'
-                                            : isPlatformConfigured
-                                              ? 'OAuth Client Secret (optional)'
-                                              : 'OAuth Client Secret'
-                                    }
-                                />
-                            </div>
-                            {calForm.provider === 'outlook' && (
-                                <input
-                                    type="text"
-                                    value={calForm.tenant_id}
-                                    onChange={(e) => setCalForm({ ...calForm, tenant_id: e.target.value })}
-                                    className="polaris-input w-full text-[12px]"
-                                    placeholder="Tenant ID (default: common)"
-                                />
-                            )}
+                            <p className="text-[11.5px] leading-relaxed text-[var(--crm-text-muted)]">
+                                {isPlatformConfigured
+                                    ? 'OAuth is configured at the platform level by SuperAdmin. Save this connection and click Connect OAuth to authorize & sync your calendar.'
+                                    : 'OAuth API credentials are managed exclusively in SuperAdmin. Ask your SuperAdmin to enable this provider, or paste an iCal / ICS feed URL above.'}
+                            </p>
                         </div>
                         );
                     })()}
@@ -1234,73 +1478,23 @@ export default function IntegrationsSyncPanel({
                                 ? Boolean(platformOauth?.google_configured)
                                 : Boolean(platformOauth?.outlook_configured);
                         return (
-                        <div className="space-y-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5">
+                        <div className="space-y-2 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-1.5">
+                                    <Link2 className="h-3.5 w-3.5 text-[#102D84]" />
                                     <span className="text-[12px] font-semibold text-[var(--crm-text)]">
-                                        OAuth 2.0 App Credentials
+                                        {emailForm.provider === 'gmail' ? 'Google / Gmail OAuth Sync' : 'Microsoft 365 / Outlook OAuth Sync'}
                                     </span>
-                                    {isPlatformConfigured && (
-                                        <Badge variant="emerald">Platform OAuth Configured</Badge>
-                                    )}
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        copyText(
-                                            emailForm.provider === 'gmail'
-                                                ? oauthCallbacks.google
-                                                : oauthCallbacks.outlook
-                                        )
-                                    }
-                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--crm-primary)] hover:underline"
-                                >
-                                    <Copy className="h-3 w-3" />
-                                    {copiedUrl ? 'Copied Redirect URI!' : 'Copy Redirect URI'}
-                                </button>
+                                <Badge variant={isPlatformConfigured ? 'emerald' : 'amber'}>
+                                    {isPlatformConfigured ? 'Ready to Connect' : 'Configured in SuperAdmin'}
+                                </Badge>
                             </div>
-                            {isPlatformConfigured && (
-                                <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] text-emerald-700 dark:text-emerald-300">
-                                    SuperAdmin has configured Platform OAuth for this provider. Client ID &amp; Secret are optional — leave them blank to use platform credentials.
-                                </p>
-                            )}
-                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                                <input
-                                    type="text"
-                                    value={emailForm.client_id}
-                                    onChange={(e) =>
-                                        setEmailForm({ ...emailForm, client_id: e.target.value })
-                                    }
-                                    className="polaris-input w-full text-[12px]"
-                                    placeholder={isPlatformConfigured ? 'OAuth Client ID (optional — uses Platform OAuth)' : 'OAuth Client ID'}
-                                />
-                                <input
-                                    type="password"
-                                    value={emailForm.client_secret}
-                                    onChange={(e) =>
-                                        setEmailForm({ ...emailForm, client_secret: e.target.value })
-                                    }
-                                    className="polaris-input w-full text-[12px]"
-                                    placeholder={
-                                        editingEmail
-                                            ? 'Client Secret (leave blank to keep)'
-                                            : isPlatformConfigured
-                                              ? 'OAuth Client Secret (optional)'
-                                              : 'OAuth Client Secret'
-                                    }
-                                />
-                            </div>
-                            {emailForm.provider === 'outlook' && (
-                                <input
-                                    type="text"
-                                    value={emailForm.tenant_id}
-                                    onChange={(e) =>
-                                        setEmailForm({ ...emailForm, tenant_id: e.target.value })
-                                    }
-                                    className="polaris-input w-full text-[12px]"
-                                    placeholder="Tenant ID (default: common)"
-                                />
-                            )}
+                            <p className="text-[11.5px] leading-relaxed text-[var(--crm-text-muted)]">
+                                {isPlatformConfigured
+                                    ? 'Platform OAuth is configured by SuperAdmin. Save this mailbox and click Connect OAuth to authorize & sync emails without entering API credentials.'
+                                    : 'OAuth API credentials are managed exclusively in SuperAdmin. Contact your SuperAdmin to enable this provider, or switch Auth Method to IMAP / SMTP App Password.'}
+                            </p>
                         </div>
                         );
                     })() : (
@@ -1468,6 +1662,522 @@ export default function IntegrationsSyncPanel({
                         ))}
                     </div>
                 )}
+            </Modal>
+
+            {/* Configure Online Meeting Provider Modal */}
+            <Modal
+                open={Boolean(meetingConfigModal)}
+                onClose={() => setMeetingConfigModal(null)}
+                title={`Configure ${meetingConfigModal?.provider_label ?? 'Meeting Provider'}`}
+                subtitle="Configure Server-to-Server OAuth, workspace OAuth tokens, or personal meeting room defaults."
+                maxWidth="xl"
+            >
+                <form onSubmit={saveMeetingIntegration} className="space-y-3.5 text-xs">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label className="mb-1 block font-medium text-[var(--crm-text)]">
+                                Display Name *
+                            </label>
+                            <input
+                                required
+                                value={meetingForm.name}
+                                onChange={(e) =>
+                                    setMeetingForm({ ...meetingForm, name: e.target.value })
+                                }
+                                className="polaris-input w-full"
+                            />
+                        </div>
+                        <div>
+                            <label className="mb-1 block font-medium text-[var(--crm-text)]">
+                                Host / Account Email
+                            </label>
+                            <input
+                                type="email"
+                                value={meetingForm.account_email}
+                                onChange={(e) =>
+                                    setMeetingForm({
+                                        ...meetingForm,
+                                        account_email: e.target.value,
+                                    })
+                                }
+                                placeholder="meetings@company.com"
+                                className="polaris-input w-full"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label className="mb-1 block font-medium text-[var(--crm-text)]">
+                                Authentication / Provisioning Mode
+                            </label>
+                            <select
+                                value={meetingForm.auth_mode}
+                                onChange={(e) =>
+                                    setMeetingForm({
+                                        ...meetingForm,
+                                        auth_mode: e.target.value as any,
+                                    })
+                                }
+                                className="polaris-input w-full"
+                            >
+                                {meetingForm.provider === 'zoom' && (
+                                    <option value="server_to_server">
+                                        Zoom Server-to-Server OAuth API (Enterprise BYO)
+                                    </option>
+                                )}
+                                <option value="oauth">
+                                    {meetingForm.provider === 'zoom'
+                                        ? 'Zoom OAuth 2.0 (1-Click Connect)'
+                                        : 'OAuth 2.0 / Calendar Connection'}
+                                </option>
+                                <option value="personal_link">
+                                    Personal Meeting Room / Instant Link
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="mb-1 block font-medium text-[var(--crm-text)]">
+                                Default Duration (Minutes)
+                            </label>
+                            <select
+                                value={meetingForm.default_duration_minutes}
+                                onChange={(e) =>
+                                    setMeetingForm({
+                                        ...meetingForm,
+                                        default_duration_minutes: Number(e.target.value),
+                                    })
+                                }
+                                className="polaris-input w-full"
+                            >
+                                <option value={15}>15 minutes</option>
+                                <option value={30}>30 minutes</option>
+                                <option value={45}>45 minutes</option>
+                                <option value={60}>60 minutes</option>
+                                <option value={90}>90 minutes</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {meetingForm.auth_mode === 'oauth' && meetingConfigModal && (() => {
+                        const oauthProvider =
+                            meetingForm.provider === 'google_meet'
+                                ? 'google'
+                                : meetingForm.provider === 'microsoft_teams'
+                                  ? 'outlook'
+                                  : 'zoom';
+                        const platformReady =
+                            oauthProvider === 'google'
+                                ? Boolean(platformOauth?.google_configured)
+                                : oauthProvider === 'outlook'
+                                  ? Boolean(platformOauth?.outlook_configured)
+                                  : Boolean(platformOauth?.zoom_configured);
+                        const providerTitle =
+                            oauthProvider === 'google'
+                                ? 'Google'
+                                : oauthProvider === 'outlook'
+                                  ? 'Microsoft'
+                                  : 'Zoom';
+
+                        return (
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3">
+                                <div>
+                                    <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--crm-text)]">
+                                        <span>{providerTitle} OAuth Account</span>
+                                        {meetingConfigModal.has_oauth_tokens ? (
+                                            <Badge variant="emerald">Connected</Badge>
+                                        ) : (
+                                            <Badge variant="amber">Not Connected</Badge>
+                                        )}
+                                    </div>
+                                    <p className="mt-0.5 text-[11px] text-[var(--crm-text-muted)]">
+                                        {meetingConfigModal.has_oauth_tokens
+                                            ? `Authorized as ${meetingConfigModal.account_email || 'connected account'}.`
+                                            : platformReady
+                                              ? `Sign in with ${providerTitle} to create live ${meetingConfigModal.provider_label} rooms automatically.`
+                                              : `Platform ${providerTitle} OAuth App is not configured yet in SuperAdmin → Settings → OAuth.`}
+                                    </p>
+                                </div>
+                                {platformReady ? (
+                                    <a
+                                        href={`/integrations/oauth/${oauthProvider}/redirect?kind=meeting&connection_id=${meetingConfigModal.id}`}
+                                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[11.5px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
+                                    >
+                                        <Link2 className="h-3.5 w-3.5" />
+                                        {meetingConfigModal.has_oauth_tokens
+                                            ? `Reconnect ${providerTitle}`
+                                            : `Connect with ${providerTitle}`}
+                                    </a>
+                                ) : (
+                                    <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                                        Requires SuperAdmin OAuth Setup
+                                    </span>
+                                )}
+                            </div>
+                        );
+                    })()}
+
+                    {meetingForm.provider === 'zoom' &&
+                        meetingForm.auth_mode === 'server_to_server' && (
+                            <div className="space-y-3 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/35 p-3">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                    Zoom Server-to-Server OAuth Credentials (Optional — Leave blank for Instant Room Generator)
+                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <div>
+                                        <label className="mb-1 block font-medium">
+                                            Zoom Account ID
+                                        </label>
+                                        <input
+                                            value={meetingForm.account_id}
+                                            onChange={(e) =>
+                                                setMeetingForm({
+                                                    ...meetingForm,
+                                                    account_id: e.target.value,
+                                                })
+                                            }
+                                            placeholder="Account ID"
+                                            className="polaris-input w-full"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block font-medium">Client ID</label>
+                                        <input
+                                            value={meetingForm.client_id}
+                                            onChange={(e) =>
+                                                setMeetingForm({
+                                                    ...meetingForm,
+                                                    client_id: e.target.value,
+                                                })
+                                            }
+                                            placeholder="Client ID"
+                                            className="polaris-input w-full"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="mb-1 block font-medium">
+                                            Client Secret
+                                        </label>
+                                        <input
+                                            type="password"
+                                            value={meetingForm.client_secret}
+                                            onChange={(e) =>
+                                                setMeetingForm({
+                                                    ...meetingForm,
+                                                    client_secret: e.target.value,
+                                                })
+                                            }
+                                            placeholder="••••••••••••"
+                                            className="polaris-input w-full"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                    <div>
+                        <label className="mb-1 block font-medium text-[var(--crm-text)]">
+                            Custom Personal Meeting Room URL (Optional override)
+                        </label>
+                        <input
+                            type="url"
+                            value={meetingForm.default_join_url}
+                            onChange={(e) =>
+                                setMeetingForm({
+                                    ...meetingForm,
+                                    default_join_url: e.target.value,
+                                })
+                            }
+                            placeholder={
+                                meetingForm.provider === 'zoom'
+                                    ? 'https://zoom.us/j/1234567890'
+                                    : meetingForm.provider === 'google_meet'
+                                      ? 'https://meet.google.com/abc-defg-hij'
+                                      : 'https://teams.microsoft.com/l/meetup-join/...'
+                            }
+                            className="polaris-input w-full"
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/30 p-3 sm:grid-cols-2">
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                checked={meetingForm.waiting_room}
+                                onChange={(e) =>
+                                    setMeetingForm({
+                                        ...meetingForm,
+                                        waiting_room: e.target.checked,
+                                    })
+                                }
+                            />
+                            <span>Enable waiting room / lobby</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                checked={meetingForm.passcode_enabled}
+                                onChange={(e) =>
+                                    setMeetingForm({
+                                        ...meetingForm,
+                                        passcode_enabled: e.target.checked,
+                                    })
+                                }
+                            />
+                            <span>Generate meeting passcode</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                checked={meetingForm.auto_record}
+                                onChange={(e) =>
+                                    setMeetingForm({
+                                        ...meetingForm,
+                                        auto_record: e.target.checked,
+                                    })
+                                }
+                            />
+                            <span>Auto-record cloud meeting</span>
+                        </label>
+                        <label className="flex items-center gap-2 font-semibold text-[var(--crm-text)]">
+                            <input
+                                type="checkbox"
+                                checked={meetingForm.is_default}
+                                onChange={(e) =>
+                                    setMeetingForm({
+                                        ...meetingForm,
+                                        is_default: e.target.checked,
+                                    })
+                                }
+                            />
+                            <span>Set as workspace default provider</span>
+                        </label>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            onClick={() => setMeetingConfigModal(null)}
+                            className="rounded-lg border border-[var(--crm-border)] px-3.5 py-1.5"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={busyKey === 'save-meeting'}
+                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 font-semibold text-white"
+                        >
+                            {busyKey === 'save-meeting' ? 'Saving...' : 'Save Configuration'}
+                        </button>
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Quick Create / Schedule Online Meeting Modal */}
+            <Modal
+                open={quickMeetingModalOpen}
+                onClose={() => setQuickMeetingModalOpen(false)}
+                title="Create or Schedule Online Meeting"
+                subtitle="Provision a Zoom Meeting, Google Meet, or Microsoft Teams room and add it to the workspace Calendar."
+                maxWidth="lg"
+            >
+                <form onSubmit={handleQuickCreateMeeting} className="space-y-3.5 text-xs">
+                    <div>
+                        <label className="mb-1.5 block font-medium text-[var(--crm-text)]">
+                            Meeting Platform
+                        </label>
+                        <div className="grid grid-cols-3 gap-2">
+                            {(
+                                [
+                                    { id: 'zoom', label: 'Zoom Meeting', desc: 'HD Video & Passcode' },
+                                    { id: 'google_meet', label: 'Google Meet', desc: 'Instant Browser Meet' },
+                                    { id: 'microsoft_teams', label: 'Microsoft Teams', desc: 'Teams Video Room' },
+                                ] as const
+                            ).map((p) => (
+                                <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() =>
+                                        setQuickMeetingForm({ ...quickMeetingForm, provider: p.id })
+                                    }
+                                    className={`rounded-xl border p-2.5 text-left transition ${
+                                        quickMeetingForm.provider === p.id
+                                            ? 'border-[var(--crm-primary)] bg-[var(--crm-primary)]/10'
+                                            : 'border-[var(--crm-border)] hover:bg-[var(--crm-surface-muted)]'
+                                    }`}
+                                >
+                                    <div className="font-semibold text-[var(--crm-text)]">
+                                        {p.label}
+                                    </div>
+                                    <div className="mt-0.5 text-[10.5px] text-[var(--crm-text-muted)]">
+                                        {p.desc}
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setQuickMeetingForm({ ...quickMeetingForm, mode: 'instant' })
+                            }
+                            className={`rounded-lg border px-3 py-2 font-semibold transition ${
+                                quickMeetingForm.mode === 'instant'
+                                    ? 'border-[var(--crm-primary)] bg-[var(--crm-primary)] text-white'
+                                    : 'border-[var(--crm-border)] text-[var(--crm-text)]'
+                            }`}
+                        >
+                            ⚡ Start Instant Meeting Now
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setQuickMeetingForm({ ...quickMeetingForm, mode: 'schedule' })
+                            }
+                            className={`rounded-lg border px-3 py-2 font-semibold transition ${
+                                quickMeetingForm.mode === 'schedule'
+                                    ? 'border-[var(--crm-primary)] bg-[var(--crm-primary)] text-white'
+                                    : 'border-[var(--crm-border)] text-[var(--crm-text)]'
+                            }`}
+                        >
+                            📅 Schedule Date &amp; Time
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="sm:col-span-2">
+                            <label className="mb-1 block font-medium">Meeting Topic *</label>
+                            <input
+                                required
+                                value={quickMeetingForm.title}
+                                onChange={(e) =>
+                                    setQuickMeetingForm({
+                                        ...quickMeetingForm,
+                                        title: e.target.value,
+                                    })
+                                }
+                                className="polaris-input w-full"
+                            />
+                        </div>
+                        <div>
+                            <label className="mb-1 block font-medium">Duration</label>
+                            <select
+                                value={quickMeetingForm.duration_minutes}
+                                onChange={(e) =>
+                                    setQuickMeetingForm({
+                                        ...quickMeetingForm,
+                                        duration_minutes: Number(e.target.value),
+                                    })
+                                }
+                                className="polaris-input w-full"
+                            >
+                                <option value={15}>15 min</option>
+                                <option value={30}>30 min</option>
+                                <option value={45}>45 min</option>
+                                <option value={60}>60 min</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {quickMeetingForm.mode === 'schedule' && (
+                        <div>
+                            <label className="mb-1 block font-medium">Start Date &amp; Time *</label>
+                            <input
+                                type="datetime-local"
+                                required
+                                value={quickMeetingForm.starts_at}
+                                onChange={(e) =>
+                                    setQuickMeetingForm({
+                                        ...quickMeetingForm,
+                                        starts_at: e.target.value,
+                                    })
+                                }
+                                className="polaris-input w-full"
+                            />
+                        </div>
+                    )}
+
+                    <div>
+                        <label className="mb-1 block font-medium">Agenda / Notes</label>
+                        <textarea
+                            rows={2}
+                            value={quickMeetingForm.description}
+                            onChange={(e) =>
+                                setQuickMeetingForm({
+                                    ...quickMeetingForm,
+                                    description: e.target.value,
+                                })
+                            }
+                            placeholder="Optional agenda..."
+                            className="polaris-input w-full"
+                        />
+                    </div>
+
+                    {createdRoomResult && (
+                        <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                            <div className="flex items-center justify-between">
+                                <span className="font-semibold text-emerald-900 dark:text-emerald-200">
+                                    ✓ {createdRoomResult.provider_label} Ready
+                                </span>
+                                <span className="font-mono text-[11px] text-emerald-800 dark:text-emerald-300">
+                                    ID: {createdRoomResult.meeting_id}
+                                    {createdRoomResult.meeting_passcode
+                                        ? ` · Passcode: ${createdRoomResult.meeting_passcode}`
+                                        : ''}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 rounded-lg bg-white/90 px-2.5 py-1.5 dark:bg-slate-900/60">
+                                <span className="truncate font-mono text-[11px] text-[var(--crm-accent)]">
+                                    {createdRoomResult.meeting_url}
+                                </span>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => copyText(createdRoomResult.meeting_url)}
+                                        className="inline-flex items-center gap-1 rounded border border-[var(--crm-border)] px-2 py-0.5 text-[11px] font-medium"
+                                    >
+                                        <Copy className="h-3 w-3" />
+                                        {copiedUrl === createdRoomResult.meeting_url
+                                            ? 'Copied'
+                                            : 'Copy'}
+                                    </button>
+                                    <a
+                                        href={createdRoomResult.meeting_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                                    >
+                                        Join <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            onClick={() => setQuickMeetingModalOpen(false)}
+                            className="rounded-lg border border-[var(--crm-border)] px-3.5 py-1.5"
+                        >
+                            Close
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={busyKey === 'quick-create-meeting'}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 font-semibold text-white"
+                        >
+                            <Video className="h-3.5 w-3.5" />
+                            {busyKey === 'quick-create-meeting'
+                                ? 'Creating Room...'
+                                : quickMeetingForm.mode === 'instant'
+                                  ? 'Create Instant Meeting'
+                                  : 'Schedule Online Meeting'}
+                        </button>
+                    </div>
+                </form>
             </Modal>
         </div>
     );

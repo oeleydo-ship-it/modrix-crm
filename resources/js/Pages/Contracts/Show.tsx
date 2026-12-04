@@ -21,6 +21,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Badge } from '@/Components/Badge';
 import ContractRichTextEditor from '@/Components/Contracts/ContractRichTextEditor';
 import Modal from '@/Components/Modal';
+import CustomFieldsCard from '@/Components/CustomFieldsCard';
 import {
     CONTRACT_STATUS_META,
     formatContractDate,
@@ -654,6 +655,12 @@ export default function ContractShow({
                             </div>
                         </dl>
                     </div>
+
+                    <CustomFieldsCard
+                        entityType="contract"
+                        entityId={contract.id}
+                        canEdit={canMutate}
+                    />
                 </div>
             </div>
 

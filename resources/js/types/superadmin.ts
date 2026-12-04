@@ -51,8 +51,22 @@ export interface SuperAdminWorkspace {
     suspended_at: string | null;
     users_count: number;
     domains_count: number;
+    contacts_count?: number;
+    deals_count?: number;
+    projects_count?: number;
+    tickets_count?: number;
     created_at?: string;
     domains?: WorkspaceDomainItem[];
+    users?: Array<{
+        id: number;
+        name: string;
+        email: string;
+        avatar_color?: string;
+        last_login_at?: string | null;
+        pivot?: {
+            role: OrgRole;
+        };
+    }>;
 }
 
 export interface SuperAdminUserOrgMembership {
@@ -76,6 +90,7 @@ export interface SuperAdminUser {
     avatar_color: string;
     title: string | null;
     last_login_at: string | null;
+    email_verified_at?: string | null;
     suspended_at: string | null;
     organizations_count: number;
     created_at?: string;
@@ -94,6 +109,14 @@ export interface SuperAdminDashboardKpis {
     active_subdomains: number;
     total_ai_credits_used: number;
     total_ai_credits_limit: number;
+    total_contacts?: number;
+    total_deals?: number;
+    total_pipeline_value?: number;
+    total_projects?: number;
+    total_tickets?: number;
+    new_workspaces_30d?: number;
+    new_users_30d?: number;
+    estimated_mrr?: number;
 }
 
 export interface SuperAdminPlanBreakdownItem {
@@ -101,11 +124,54 @@ export interface SuperAdminPlanBreakdownItem {
     count: number;
 }
 
+export interface SuperAdminGrowthPoint {
+    month: string;
+    short_month: string;
+    workspaces: number;
+    users: number;
+}
+
+export interface SuperAdminSystemHealth {
+    db_healthy: boolean;
+    php_version: string;
+    laravel_version: string;
+    queue_connection: string;
+    cache_driver: string;
+    pending_jobs: number;
+    failed_jobs: number;
+    integrations: {
+        smtp: boolean;
+        ai: boolean;
+        cloudflare: boolean;
+        payments: boolean;
+    };
+}
+
+export interface SuperAdminAuditItem {
+    id: number;
+    org_id: number | null;
+    org_name: string;
+    action: string;
+    resource_type: string;
+    resource_id: number | null;
+    metadata?: Record<string, unknown> | null;
+    actor?: {
+        id: number;
+        name: string;
+        email: string;
+        avatar_color?: string;
+    } | null;
+    created_at: string | null;
+}
+
 export interface SuperAdminDashboardProps {
     kpis: SuperAdminDashboardKpis;
     planBreakdown: SuperAdminPlanBreakdownItem[];
+    growthSeries?: SuperAdminGrowthPoint[];
+    systemHealth?: SuperAdminSystemHealth;
     recentWorkspaces: SuperAdminWorkspace[];
     recentUsers: SuperAdminUser[];
+    recentAuditLogs?: SuperAdminAuditItem[];
 }
 
 export interface PaginatorLink {
@@ -161,6 +227,7 @@ export interface PlatformGeneralSettings {
     support_email: string;
     default_plan: OrganizationPlan;
     allow_registration: boolean;
+    require_email_verification: boolean;
     maintenance_mode: boolean;
     maintenance_message: string;
     default_currency: string;
@@ -194,9 +261,17 @@ export interface PlatformPlanConfig {
     price_yearly: number | string;
     seats_limit: number | string;
     ai_credits_limit: number | string;
+    contacts_limit?: number | string;
+    companies_limit?: number | string;
+    deals_limit?: number | string;
+    quotes_limit?: number | string;
+    projects_limit?: number | string;
+    tasks_limit?: number | string;
+    properties_limit?: number | string;
     badge?: string;
     highlighted?: boolean;
     is_active?: boolean;
+    gates?: Record<string, boolean>;
     features?: string[];
 }
 
@@ -303,6 +378,12 @@ export interface SuperAdminOAuthSettings {
     outlook_tenant_id: string;
     outlook_login_enabled: boolean;
     outlook_sync_enabled: boolean;
+    zoom_enabled?: boolean;
+    zoom_client_id?: string;
+    zoom_client_secret?: string;
+    zoom_has_secret?: boolean;
+    zoom_client_secret_preview?: string;
+    zoom_configured?: boolean;
 }
 
 export interface SuperAdminOAuthCallbacks {
@@ -310,6 +391,7 @@ export interface SuperAdminOAuthCallbacks {
     google_sync: string;
     outlook_login: string;
     outlook_sync: string;
+    zoom_sync?: string;
 }
 
 export interface PlatformAdsSettings {

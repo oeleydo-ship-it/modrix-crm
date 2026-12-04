@@ -61,8 +61,9 @@ export default function CompaniesIndex({
     industries: propIndustries,
     filters = {},
 }: CompaniesIndexProps) {
-    const { currentRole } = usePage<PageProps>().props;
+    const { currentRole, moduleSetup } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
+    const propertiesEnabled = moduleSetup?.modules?.properties !== false;
 
     const companyList: Company[] = Array.isArray(companies)
         ? companies
@@ -84,6 +85,7 @@ export default function CompaniesIndex({
         phone: '',
         email: '',
         industry: '',
+        company_type: '',
         size: '',
         arr: '',
         location: '',
@@ -141,6 +143,7 @@ export default function CompaniesIndex({
             phone: '',
             email: '',
             industry: '',
+            company_type: '',
             size: '',
             arr: '',
             location: '',
@@ -167,6 +170,7 @@ export default function CompaniesIndex({
             phone: company.phone ?? '',
             email: company.email ?? '',
             industry: company.industry ?? '',
+            company_type: company.company_type ?? '',
             size: company.size ?? '',
             arr:
                 company.arr !== null && company.arr !== undefined
@@ -693,6 +697,30 @@ export default function CompaniesIndex({
                             />
                         </div>
                     </div>
+
+                    {propertiesEnabled && (
+                        <div>
+                            <label className={labelClass}>
+                                Property Entity Type
+                            </label>
+                            <select
+                                value={form.data.company_type}
+                                onChange={(e) =>
+                                    form.setData('company_type', e.target.value)
+                                }
+                                className={inputClass}
+                            >
+                                <option value="">None (Standard B2B)</option>
+                                <option value="landlord_entity">Landlord / Owner Entity</option>
+                                <option value="property_management">Property Management</option>
+                                <option value="brokerage">Real Estate Brokerage</option>
+                                <option value="developer">Developer</option>
+                                <option value="hoa_community">HOA / Community</option>
+                                <option value="maintenance_vendor">Maintenance Vendor</option>
+                                <option value="corporate_tenant">Corporate Tenant</option>
+                            </select>
+                        </div>
+                    )}
 
                     {/* Office & Billing Address */}
                     <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3.5 space-y-3">

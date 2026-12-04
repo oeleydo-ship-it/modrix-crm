@@ -585,9 +585,17 @@ export default function CampaignForm({
         };
 
         if (isEdit && campaign) {
-            router.put(`/ads/campaigns/${campaign.id}`, payload, opts);
+            router.put(
+                `/ads/campaigns/${campaign.id}`,
+                payload as unknown as Record<string, any>,
+                opts,
+            );
         } else {
-            router.post('/ads/campaigns', payload, opts);
+            router.post(
+                '/ads/campaigns',
+                payload as unknown as Record<string, any>,
+                opts,
+            );
         }
     };
 

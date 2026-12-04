@@ -63,33 +63,31 @@ export default function Modal({
             />
 
             <div
-                className={`crm-main-canvas relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[var(--crm-radius)] border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-2xl ${maxWidthClasses[maxWidth]}`}
+                className={`crm-main-canvas relative z-10 flex max-h-[90vh] w-full flex-col rounded-2xl border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-2xl ${maxWidthClasses[maxWidth]}`}
                 onClick={(e) => e.stopPropagation()}
             >
                 {(title || subtitle) && (
-                    <div className="flex items-start justify-between gap-4 border-b border-[var(--crm-border)] px-6 py-4">
-                        <div>
-                            {title && (
-                                <h2
-                                    id="modal-title"
-                                    className="text-base font-semibold text-[var(--crm-text)]"
-                                >
-                                    {title}
-                                </h2>
-                            )}
-                            {subtitle && (
-                                <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
-                                    {subtitle}
-                                </p>
-                            )}
-                        </div>
+                    <div className="relative border-b border-[var(--crm-border)] px-6 py-3.5 text-center">
+                        {title && (
+                            <h2
+                                id="modal-title"
+                                className="text-[18px] font-normal tracking-tight text-[var(--crm-text)]"
+                            >
+                                {title}
+                            </h2>
+                        )}
+                        {subtitle && (
+                            <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
+                                {subtitle}
+                            </p>
+                        )}
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-lg p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)] focus:outline-none focus:ring-2 focus:ring-[var(--crm-accent)]"
+                            className="absolute -right-2.5 -top-2.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--crm-primary)] bg-[var(--crm-surface)] text-[var(--crm-primary)] shadow-md transition hover:bg-[var(--crm-surface-muted)] focus:outline-none"
                             aria-label="Close modal"
                         >
-                            <X className="h-4 w-4" />
+                            <X className="h-4 w-4 stroke-[2.5]" />
                         </button>
                     </div>
                 )}

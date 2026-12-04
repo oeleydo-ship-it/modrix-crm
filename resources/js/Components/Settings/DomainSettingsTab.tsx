@@ -7,7 +7,6 @@ import {
     CheckCircle2,
     ChevronDown,
     ChevronUp,
-    Cloud,
     Copy,
     ExternalLink,
     Globe,
@@ -15,6 +14,7 @@ import {
     Plus,
     RefreshCw,
     ShieldCheck,
+    Star,
     Trash2,
     XCircle,
 } from 'lucide-react';
@@ -253,6 +253,7 @@ export default function DomainSettingsTab({
         },
     );
     const [verifyingId, setVerifyingId] = useState<number | null>(null);
+    const [settingPrimaryId, setSettingPrimaryId] = useState<number | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<WorkspaceDomain | null>(
         null,
     );
@@ -292,15 +293,38 @@ export default function DomainSettingsTab({
         });
     };
 
-    const handleVerifyCustomDomain = (domain: WorkspaceDomain) => {
+    const handleVerifyCustomDomain = (
+        domain: WorkspaceDomain,
+        confirmManual = false,
+    ) => {
         if (!isAdmin || verifyingId !== null) return;
         setVerifyingId(domain.id);
         router.post(
             `/settings/domains/${domain.id}/verify`,
-            config.cloudflare_mode === 'sandbox' ? { confirm_dns: true } : {},
+            confirmManual ? { confirm_dns: true } : {},
             {
                 preserveScroll: true,
                 onFinish: () => setVerifyingId(null),
+            },
+        );
+    };
+
+    const handleSetPrimaryDomain = (domain: WorkspaceDomain) => {
+        if (
+            !isAdmin ||
+            settingPrimaryId !== null ||
+            domain.status !== 'active' ||
+            domain.is_primary
+        ) {
+            return;
+        }
+        setSettingPrimaryId(domain.id);
+        router.post(
+            `/settings/domains/${domain.id}/primary`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setSettingPrimaryId(null),
             },
         );
     };
@@ -342,48 +366,57 @@ export default function DomainSettingsTab({
 
     return (
         <div className="space-y-4">
-            {/* Cloudflare Integration Overview Banner */}
+            {/* Domain Routing Overview Banner */}
             <div className="polaris-card flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-accent)]">
-                        <Cloud className="h-5 w-5" />
+                        <Globe className="h-5 w-5" />
                     </div>
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
                             <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">
-                                Domains &amp; Cloudflare Edge Routing
+                                Domains &amp; SSL Routing
                             </h2>
-                            <Badge
-                                variant={
-                                    config.cloudflare_mode === 'live'
-                                        ? 'emerald'
-                                        : 'indigo'
-                                }
-                                dot
-                            >
+                            <Badge variant="emerald" dot>
                                 {config.cloudflare_mode === 'live'
-                                    ? 'Cloudflare Live'
-                                    : 'Sandbox Mode'}
+                                    ? 'Edge SSL Active'
+                                    : 'Standard DNS'}
                             </Badge>
-                            {!config.cloudflare_enabled && (
-                                <Badge variant="neutral">DNS Simulation</Badge>
-                            )}
                         </div>
                         <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
                             Claim a dedicated{' '}
                             <code className="rounded bg-[var(--crm-surface-muted)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--crm-text)]">
                                 *.{config.base_domain}
                             </code>{' '}
-                            subdomain or connect your own custom hostname via
-                            Cloudflare SSL.
+                            subdomain or connect your own custom domain with
+                            automated SSL.
                         </p>
                     </div>
                 </div>
                 <div className="text-right text-[12px] text-[var(--crm-text-muted)]">
                     <div>CNAME Target</div>
-                    <code className="font-mono font-medium text-[var(--crm-text)]">
-                        {config.cname_target}
-                    </code>
+                    <div className="mt-0.5 flex items-center justify-end gap-1.5">
+                        <code className="font-mono font-medium text-[var(--crm-text)]">
+                            {config.cname_target}
+                        </code>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                void handleCopy(
+                                    'banner-cname-target',
+                                    config.cname_target,
+                                )
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-[var(--crm-border)] bg-[var(--crm-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--crm-accent)] hover:bg-[var(--crm-surface-muted)]"
+                            title="Copy CNAME target"
+                        >
+                            {copiedField === 'banner-cname-target' ? (
+                                <Check className="h-3 w-3 text-emerald-500" />
+                            ) : (
+                                <Copy className="h-3 w-3" />
+                            )}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -635,19 +668,19 @@ export default function DomainSettingsTab({
                 </form>
             </div>
 
-            {/* Section 2: Custom Domain + Cloudflare Integration */}
+            {/* Section 2: Custom Domains & SSL */}
             <div className="polaris-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--crm-border)] pb-3.5">
                     <div>
                         <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
-                            Custom Domains &amp; SSL (Cloudflare)
+                            Custom Domains &amp; SSL
                         </h3>
                         <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
                             Serve your workspace on a custom hostname like{' '}
                             <code className="rounded bg-[var(--crm-surface-muted)] px-1 py-0.5 font-mono text-[12px] text-[var(--crm-text)]">
                                 crm.acme.com
                             </code>{' '}
-                            with automated Cloudflare edge SSL.
+                            with automated SSL.
                         </p>
                     </div>
                     <span className="text-[12px] text-[var(--crm-text-muted)]">
@@ -744,15 +777,41 @@ export default function DomainSettingsTab({
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 {domain.status === 'active' ? (
-                                                    <a
-                                                        href={`https://${domain.domain}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1.5 font-mono text-[14px] font-semibold text-[var(--crm-accent)] hover:underline"
-                                                    >
-                                                        {domain.domain}
-                                                        <ExternalLink className="h-3.5 w-3.5" />
-                                                    </a>
+                                                    <>
+                                                        <a
+                                                            href={`https://${domain.domain}`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1.5 font-mono text-[14px] font-semibold text-[var(--crm-accent)] hover:underline"
+                                                        >
+                                                            {domain.domain}
+                                                            <ExternalLink className="h-3.5 w-3.5" />
+                                                        </a>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                void handleCopy(
+                                                                    `custom-url-${domain.id}`,
+                                                                    `https://${domain.domain}`,
+                                                                )
+                                                            }
+                                                            className="inline-flex items-center gap-1 rounded border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
+                                                            title="Copy custom domain URL"
+                                                        >
+                                                            {copiedField ===
+                                                            `custom-url-${domain.id}` ? (
+                                                                <>
+                                                                    <Check className="h-3 w-3 text-emerald-500" />
+                                                                    Copied
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <Copy className="h-3 w-3" />
+                                                                    Copy
+                                                                </>
+                                                            )}
+                                                        </button>
+                                                    </>
                                                 ) : (
                                                     <span className="font-mono text-[14px] font-semibold text-[var(--crm-text)]">
                                                         {domain.domain}
@@ -812,6 +871,32 @@ export default function DomainSettingsTab({
 
                                             {isAdmin && (
                                                 <>
+                                                    {domain.status ===
+                                                        'active' &&
+                                                        !domain.is_primary && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    settingPrimaryId ===
+                                                                    domain.id
+                                                                }
+                                                                onClick={() =>
+                                                                    handleSetPrimaryDomain(
+                                                                        domain,
+                                                                    )
+                                                                }
+                                                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
+                                                            >
+                                                                {settingPrimaryId ===
+                                                                domain.id ? (
+                                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                                ) : (
+                                                                    <Star className="h-3.5 w-3.5" />
+                                                                )}
+                                                                Set as Primary
+                                                            </button>
+                                                        )}
+
                                                     <button
                                                         type="button"
                                                         disabled={
@@ -821,6 +906,7 @@ export default function DomainSettingsTab({
                                                         onClick={() =>
                                                             handleVerifyCustomDomain(
                                                                 domain,
+                                                                false,
                                                             )
                                                         }
                                                         className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
@@ -836,6 +922,29 @@ export default function DomainSettingsTab({
                                                             ? 'Verifying...'
                                                             : 'Verify DNS & SSL'}
                                                     </button>
+
+                                                    {config.cloudflare_mode !==
+                                                        'live' &&
+                                                        domain.status !==
+                                                            'active' && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    verifyingId ===
+                                                                    domain.id
+                                                                }
+                                                                onClick={() =>
+                                                                    handleVerifyCustomDomain(
+                                                                        domain,
+                                                                        true,
+                                                                    )
+                                                                }
+                                                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)] disabled:opacity-50"
+                                                                title="Activate without public DNS propagation (for local testing)"
+                                                            >
+                                                                Confirm Manually
+                                                            </button>
+                                                        )}
 
                                                     <button
                                                         type="button"
@@ -881,13 +990,6 @@ export default function DomainSettingsTab({
                                                         .
                                                     </p>
                                                 </div>
-                                                {config.cloudflare_mode ===
-                                                    'sandbox' && (
-                                                    <Badge variant="indigo">
-                                                        Sandbox: Verify
-                                                        simulates validation
-                                                    </Badge>
-                                                )}
                                             </div>
 
                                             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -1128,7 +1230,7 @@ export default function DomainSettingsTab({
                 open={deleteTarget !== null}
                 onClose={() => setDeleteTarget(null)}
                 title="Delete Custom Domain"
-                subtitle="Remove this hostname and its Cloudflare SSL binding."
+                subtitle="Remove this hostname and its SSL routing configuration."
                 maxWidth="sm"
                 footer={
                     <>

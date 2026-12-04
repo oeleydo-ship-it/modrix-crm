@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Contract;
 use App\Models\Deal;
 use App\Models\Expense;
 use App\Models\FileAttachment;
 use App\Models\Invoice;
 use App\Models\Project;
+use App\Models\Property;
+use App\Models\Quote;
+use App\Models\Task;
 use App\Models\Ticket;
 use App\Services\AuditService;
 use App\Support\TenantContext;
@@ -30,12 +34,16 @@ class FileAttachmentController extends Controller
      */
     private const ATTACHABLE_MAP = [
         'company' => Company::class,
+        'contact' => Contact::class,
         'project' => Project::class,
         'deal' => Deal::class,
         'contract' => Contract::class,
         'ticket' => Ticket::class,
         'expense' => Expense::class,
         'invoice' => Invoice::class,
+        'quote' => Quote::class,
+        'property' => Property::class,
+        'task' => Task::class,
     ];
 
     public function index(Request $request): Response
@@ -55,6 +63,7 @@ class FileAttachmentController extends Controller
 
         // Preload entity names for linking badges
         $companies = Company::query()->orderBy('name')->get(['id', 'name']);
+        $contacts = Contact::query()->orderBy('name')->get(['id', 'name']);
         $projects = Project::query()->orderBy('name')->get(['id', 'name']);
         $deals = Deal::query()->orderBy('title')->get(['id', 'title']);
         $contracts = Contract::query()->orderBy('number')->get(['id', 'number', 'title']);
@@ -62,6 +71,7 @@ class FileAttachmentController extends Controller
         $tickets = Ticket::query()->latest('id')->limit(100)->get(['id', 'number', 'subject']);
 
         $companyMap = $companies->keyBy('id');
+        $contactMap = $contacts->keyBy('id');
         $projectMap = $projects->keyBy('id');
         $dealMap = $deals->keyBy('id');
         $contractMap = $contracts->keyBy('id');
@@ -70,6 +80,7 @@ class FileAttachmentController extends Controller
 
         $enriched = $allFiles->map(function (FileAttachment $file) use (
             $companyMap,
+            $contactMap,
             $projectMap,
             $dealMap,
             $contractMap,
@@ -83,6 +94,10 @@ class FileAttachmentController extends Controller
                 'company' => [
                     $companyMap->get($file->attachable_id)?->name ?? "Company #{$file->attachable_id}",
                     "/companies/{$file->attachable_id}",
+                ],
+                'contact' => [
+                    $contactMap->get($file->attachable_id)?->name ?? "Contact #{$file->attachable_id}",
+                    "/contacts/{$file->attachable_id}",
                 ],
                 'project' => [
                     $projectMap->get($file->attachable_id)?->name ?? "Project #{$file->attachable_id}",
@@ -107,6 +122,18 @@ class FileAttachmentController extends Controller
                 'invoice' => [
                     "Invoice #{$file->attachable_id}",
                     "/invoices/{$file->attachable_id}",
+                ],
+                'quote' => [
+                    "Quote #{$file->attachable_id}",
+                    "/quotes/{$file->attachable_id}",
+                ],
+                'property' => [
+                    "Property #{$file->attachable_id}",
+                    "/properties/{$file->attachable_id}",
+                ],
+                'task' => [
+                    "Task #{$file->attachable_id}",
+                    '/tasks',
                 ],
                 default => ['Workspace Library', null],
             };
@@ -178,6 +205,7 @@ class FileAttachmentController extends Controller
             'folders' => $folders,
             'entities' => [
                 'companies' => $companies,
+                'contacts' => $contacts,
                 'projects' => $projects,
                 'deals' => $deals,
                 'contracts' => $contracts,

@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+    Activity,
     AlertCircle,
     ArrowLeft,
     Building2,
     CheckCircle2,
     Cloud,
     CreditCard,
+    Globe,
     Layers,
     LayoutDashboard,
+    LayoutTemplate,
     LogOut,
     Mail,
     Menu,
@@ -59,6 +62,18 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 icon: Users,
                 match: (path) => path.startsWith('/superadmin/users'),
             },
+            {
+                label: 'Audit & System Health',
+                href: '/superadmin/audit',
+                icon: Activity,
+                match: (path) => path.startsWith('/superadmin/audit'),
+            },
+            {
+                label: 'Website & Page Builder',
+                href: '/superadmin/landing-page',
+                icon: LayoutTemplate,
+                match: (path) => path.startsWith('/superadmin/landing-page'),
+            },
         ],
     },
     {
@@ -99,6 +114,13 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 icon: Cloud,
                 match: (path, tab) =>
                     path.startsWith('/superadmin/settings') && tab === 'cloudflare',
+            },
+            {
+                label: 'Modules & Visibility',
+                href: '/superadmin/settings?tab=modules',
+                icon: Globe,
+                match: (path, tab) =>
+                    path.startsWith('/superadmin/settings') && tab === 'modules',
             },
         ],
     },
@@ -246,12 +268,20 @@ export default function SuperAdminLayout({
                 <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
                     <div className="flex min-w-0 items-center gap-2">
                         <div
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold text-white"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md text-[11px] font-semibold text-white"
                             style={{
                                 backgroundColor: auth.user?.avatar_color || '#6366F1',
                             }}
                         >
-                            {userInitials}
+                            {auth.user?.avatar_url ? (
+                                <img
+                                    src={auth.user.avatar_url}
+                                    alt={auth.user?.name ?? 'Superadmin'}
+                                    className="h-full w-full object-cover"
+                                />
+                            ) : (
+                                userInitials
+                            )}
                         </div>
                         <div className="min-w-0">
                             <div className="truncate text-xs font-medium text-[var(--crm-sidebar-text)]">
@@ -357,12 +387,20 @@ export default function SuperAdminLayout({
 
                             <div className="hidden items-center gap-2 border-l border-[var(--crm-border)] pl-3 sm:flex">
                                 <div
-                                    className="flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-semibold text-white"
+                                    className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-md text-[11px] font-semibold text-white"
                                     style={{
                                         backgroundColor: auth.user?.avatar_color || '#6366F1',
                                     }}
                                 >
-                                    {userInitials}
+                                    {auth.user?.avatar_url ? (
+                                        <img
+                                            src={auth.user.avatar_url}
+                                            alt={auth.user?.name ?? 'Superadmin'}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        userInitials
+                                    )}
                                 </div>
                                 <div className="text-xs leading-tight">
                                     <div className="font-medium text-[var(--crm-text)]">

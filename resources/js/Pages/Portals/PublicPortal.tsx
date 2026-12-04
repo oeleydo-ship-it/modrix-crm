@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     AlertCircle,
+    Bell,
     Building2,
+    Calendar,
+    Check,
+    CheckCheck,
     CheckCircle2,
+    ChevronDown,
     Clock,
+    Copy,
     CreditCard,
     Download,
     ExternalLink,
@@ -14,17 +20,27 @@ import {
     FileText,
     FolderKanban,
     Globe,
+    Home,
+    KeyRound,
     Landmark,
     LifeBuoy,
     Lock,
     LogOut,
+    Mail,
+    MapPin,
+    Menu,
     MessageSquare,
     Paperclip,
+    PenTool,
+    Phone,
     Plus,
     Receipt,
     ShieldCheck,
     ThumbsDown,
     ThumbsUp,
+    User as UserIcon,
+    Wrench,
+    X,
     XCircle,
 } from 'lucide-react';
 import { Badge, type BadgeVariant } from '@/Components/Badge';
@@ -37,11 +53,21 @@ import {
 import { ensureHtmlTerms } from '@/Components/Contracts/ContractRichTextEditor';
 import type { Contract } from '@/types/extras';
 import type { Invoice, Quote } from '@/types/invoicing';
-import type { PublicPortalProps } from '@/types/portals';
+import type {
+    PortalAgreementWithProperty,
+    PublicPortalProps,
+} from '@/types/portals';
 
-type PortalTab = 'projects' | 'quotes' | 'invoices' | 'contracts' | 'tickets' | 'files';
+type PortalTab =
+    | 'properties'
+    | 'projects'
+    | 'quotes'
+    | 'invoices'
+    | 'contracts'
+    | 'tickets'
+    | 'files';
 
-const TABS: Array<{
+const BASE_TABS: Array<{
     key: PortalTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
@@ -53,6 +79,62 @@ const TABS: Array<{
     { key: 'tickets', label: 'Support Tickets', icon: LifeBuoy },
     { key: 'files', label: 'Files', icon: Paperclip },
 ];
+
+const SECTION_META: Record<PortalTab, { title: string; subtitle: string }> = {
+    properties: {
+        title: 'Properties & Lease',
+        subtitle:
+            'Leased units, tenancy agreements, rent schedule, and maintenance requests',
+    },
+    projects: {
+        title: 'Projects',
+        subtitle: 'Active delivery projects, timelines, and milestone progress',
+    },
+    quotes: {
+        title: 'Quotes',
+        subtitle:
+            'Commercial proposals and quotes shared with your organization',
+    },
+    invoices: {
+        title: 'Invoices',
+        subtitle:
+            'Billing statements, online payment checkout, and official receipts',
+    },
+    contracts: {
+        title: 'Contracts',
+        subtitle: 'Service agreements, contract terms, and e-signature records',
+    },
+    tickets: {
+        title: 'Support Tickets',
+        subtitle: 'Support requests, service updates, and resolution status',
+    },
+    files: {
+        title: 'Files',
+        subtitle:
+            'Documents, reports, and downloadable attachments shared with your team',
+    },
+};
+
+type PortalNotificationTone = 'rose' | 'amber' | 'emerald' | 'sky' | 'indigo';
+
+interface PortalNotificationItem {
+    id: string;
+    title: string;
+    body: string;
+    meta: string;
+    tone: PortalNotificationTone;
+    targetTab: PortalTab;
+}
+
+function getInitials(name: string): string {
+    const parts = name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (parts.length === 0) return 'CL';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 const PROJECT_STATUS_VARIANTS: Record<string, BadgeVariant> = {
     planning: 'neutral',
@@ -95,6 +177,75 @@ const PRIORITY_VARIANTS: Record<string, BadgeVariant> = {
     high: 'amber',
     urgent: 'rose',
 };
+
+const PROPERTY_STATUS_VARIANTS: Record<string, BadgeVariant> = {
+    available: 'emerald',
+    leased: 'indigo',
+    occupied: 'indigo',
+    reserved: 'amber',
+    under_offer: 'sky',
+    sold: 'neutral',
+    maintenance: 'rose',
+};
+
+const LEASE_AGREEMENT_VARIANTS: Record<string, BadgeVariant> = {
+    active: 'emerald',
+    expiring_soon: 'amber',
+    renewal_pending: 'amber',
+    renewed: 'sky',
+    pending_approval: 'indigo',
+    draft: 'neutral',
+    expired: 'rose',
+    terminated: 'rose',
+};
+
+const RENT_PAYMENT_VARIANTS: Record<string, BadgeVariant> = {
+    paid: 'emerald',
+    pending: 'amber',
+    partially_paid: 'sky',
+    overdue: 'rose',
+    cancelled: 'neutral',
+};
+
+const MAINTENANCE_STATUS_VARIANTS: Record<string, BadgeVariant> = {
+    open: 'amber',
+    in_progress: 'sky',
+    waiting_for_parts: 'indigo',
+    completed: 'emerald',
+    cancelled: 'neutral',
+};
+
+function renderDaysRemainingPill(days: number | null | undefined) {
+    if (days === null || days === undefined) {
+        return <span className="text-[12px] text-[#616161]">—</span>;
+    }
+    if (days < 0) {
+        return (
+            <Badge variant="rose" dot>
+                Expired {Math.abs(days)}d ago
+            </Badge>
+        );
+    }
+    if (days === 0) {
+        return (
+            <Badge variant="rose" dot>
+                Expires today
+            </Badge>
+        );
+    }
+    if (days <= 60) {
+        return (
+            <Badge variant="amber" dot>
+                {days}d remaining
+            </Badge>
+        );
+    }
+    return (
+        <Badge variant="emerald" dot>
+            {days}d remaining
+        </Badge>
+    );
+}
 
 function formatMoney(
     value: number | string | null | undefined,
@@ -141,20 +292,55 @@ export default function PublicPortal({
     contracts = [],
     tickets = [],
     files = [],
+    propertiesModuleEnabled = false,
+    rentedProperties = [],
+    ownedProperties = [],
+    leaseAgreements = [],
+    rentPayments = [],
+    propertyMaintenances = [],
 }: PublicPortalProps) {
     const { flash, platformBranding } = usePage<{
         flash?: { success?: string | null; error?: string | null };
         platformBranding?: { logo_url?: string | null };
     }>().props;
     const resolvedLogoUrl = orgLogoUrl || platformBranding?.logo_url || null;
+    const showPropertiesTab = Boolean(propertiesModuleEnabled);
 
-    const [activeTab, setActiveTab] = useState<PortalTab>('projects');
+    const hasTenancyData =
+        rentedProperties.length > 0 ||
+        leaseAgreements.length > 0 ||
+        ownedProperties.length > 0;
+
+    const [activeTab, setActiveTab] = useState<PortalTab>(() =>
+        showPropertiesTab && hasTenancyData && projects.length === 0
+            ? 'properties'
+            : 'projects',
+    );
+
+    useEffect(() => {
+        if (!showPropertiesTab && activeTab === 'properties') {
+            setActiveTab('projects');
+        }
+    }, [showPropertiesTab, activeTab]);
+
+    const [viewingLeaseAgreementId, setViewingLeaseAgreementId] = useState<
+        number | null
+    >(null);
+    const viewingLeaseAgreement: PortalAgreementWithProperty | null =
+        viewingLeaseAgreementId !== null
+            ? leaseAgreements.find((a) => a.id === viewingLeaseAgreementId) ??
+              null
+            : null;
     const [respondingQuoteId, setRespondingQuoteId] = useState<number | null>(null);
     const [respondingInvoiceId, setRespondingInvoiceId] = useState<number | null>(null);
     const [viewingQuoteId, setViewingQuoteId] = useState<number | null>(null);
     const [viewingInvoiceId, setViewingInvoiceId] = useState<number | null>(null);
     const [viewingContractId, setViewingContractId] = useState<number | null>(null);
     const [decisionNote, setDecisionNote] = useState('');
+    const [quoteSigOpen, setQuoteSigOpen] = useState(false);
+    const [quoteSigName, setQuoteSigName] = useState('');
+    const [quoteSigMethod, setQuoteSigMethod] = useState<'typed' | 'drawn'>('typed');
+    const [quoteChangeHint, setQuoteChangeHint] = useState(false);
     const [payingInvoiceId, setPayingInvoiceId] = useState<number | null>(null);
     const [payGatewayId, setPayGatewayId] = useState<number | null>(null);
     const [payAmount, setPayAmount] = useState('');
@@ -255,11 +441,42 @@ export default function PublicPortal({
         quoteId: number,
         action: 'accept' | 'decline' | 'approve' | 'reject',
         comment?: string,
+        signerName?: string,
+        signatureMethod?: 'typed' | 'drawn',
     ) => {
         setRespondingQuoteId(quoteId);
         router.post(
             `/portal/${portal.token}/quotes/${quoteId}/respond`,
-            { action, comment: comment?.trim() || undefined },
+            {
+                action,
+                comment: comment?.trim() || undefined,
+                signer_name: signerName?.trim() || undefined,
+                signature_method: signerName?.trim() ? signatureMethod ?? 'typed' : undefined,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setDecisionNote('');
+                    setQuoteSigOpen(false);
+                    setQuoteSigName('');
+                },
+                onFinish: () => setRespondingQuoteId(null),
+            },
+        );
+    };
+
+    const handleQuoteRequestChanges = (quoteId: number) => {
+        const text = decisionNote.trim();
+        if (!text) {
+            setQuoteChangeHint(true);
+            document.getElementById('portal-quote-decision-note')?.focus();
+            return;
+        }
+        setQuoteChangeHint(false);
+        setRespondingQuoteId(quoteId);
+        router.post(
+            `/portal/${portal.token}/quotes/${quoteId}/comments`,
+            { body: `Change Request: ${text}` },
             {
                 preserveScroll: true,
                 onSuccess: () => setDecisionNote(''),
@@ -297,7 +514,108 @@ export default function PublicPortal({
         });
     };
 
+    const visibleTabs = useMemo(() => {
+        if (!showPropertiesTab) {
+            return BASE_TABS;
+        }
+        return [
+            {
+                key: 'properties' as PortalTab,
+                label: 'Properties & Lease',
+                icon: Home,
+            },
+            ...BASE_TABS,
+        ];
+    }, [showPropertiesTab]);
+
+    const activeLeases = useMemo(
+        () =>
+            leaseAgreements.filter((a) =>
+                ['active', 'expiring_soon', 'renewal_pending'].includes(
+                    a.status,
+                ),
+            ),
+        [leaseAgreements],
+    );
+
+    const tenancyCurrency = useMemo(
+        () =>
+            activeLeases[0]?.currency ||
+            rentedProperties[0]?.currency ||
+            rentPayments[0]?.currency ||
+            ownedProperties[0]?.currency ||
+            'USD',
+        [activeLeases, rentedProperties, rentPayments, ownedProperties],
+    );
+
+    const monthlyEquivalentRent = useMemo(() => {
+        if (activeLeases.length > 0) {
+            return activeLeases.reduce((sum, agr) => {
+                const amt = Number(agr.rental_amount ?? 0);
+                if (agr.payment_frequency === 'yearly') return sum + amt / 12;
+                if ((agr.payment_frequency as string) === 'semi_annual')
+                    return sum + amt / 6;
+                if (agr.payment_frequency === 'quarterly') return sum + amt / 3;
+                return sum + amt;
+            }, 0);
+        }
+        return rentedProperties.reduce(
+            (sum, p) => sum + Number(p.monthly_rent ?? p.lease_amount ?? 0),
+            0,
+        );
+    }, [activeLeases, rentedProperties]);
+
+    const annualEquivalentRent = monthlyEquivalentRent * 12;
+
+    const totalRentPaid = useMemo(
+        () =>
+            rentPayments.reduce(
+                (sum, p) => sum + Number(p.amount_paid ?? 0),
+                0,
+            ),
+        [rentPayments],
+    );
+
+    const upcomingRentDue = useMemo(
+        () =>
+            rentPayments
+                .filter((p) => p.status !== 'cancelled' && p.status !== 'paid')
+                .reduce(
+                    (sum, p) =>
+                        sum +
+                        Math.max(
+                            0,
+                            Number(p.amount_due ?? 0) -
+                                Number(p.amount_paid ?? 0),
+                        ),
+                    0,
+                ),
+        [rentPayments],
+    );
+
+    const overdueRentCount = useMemo(
+        () => rentPayments.filter((p) => p.status === 'overdue').length,
+        [rentPayments],
+    );
+
+    const totalSecurityDeposits = useMemo(() => {
+        if (activeLeases.length > 0) {
+            return activeLeases.reduce(
+                (sum, a) => sum + Number(a.security_deposit ?? 0),
+                0,
+            );
+        }
+        return rentedProperties.reduce(
+            (sum, p) => sum + Number(p.security_deposit ?? 0),
+            0,
+        );
+    }, [activeLeases, rentedProperties]);
+
     const tabCounts: Record<PortalTab, number> = {
+        properties:
+            rentedProperties.length +
+            leaseAgreements.length +
+            ownedProperties.length,
         projects: projects.length,
         quotes: quotes.length,
         invoices: invoices.length,
@@ -306,164 +624,481 @@ export default function PublicPortal({
         files: files.length,
     };
 
-    return (
-        <div className="min-h-screen bg-[#F1F1F1] px-4 py-8 text-[14px] text-[#303030]">
-            <Head title={`${portal.name} | ${orgName}`} />
+    const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+    const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+    const [profileModalOpen, setProfileModalOpen] = useState(false);
+    const [copiedPortalLink, setCopiedPortalLink] = useState(false);
 
-            <div className="mx-auto max-w-5xl space-y-5">
-                {/* Brand & Company Header */}
-                <header className="rounded-xl border border-[#E3E3E3] bg-white p-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-center gap-3.5">
-                            {resolvedLogoUrl ? (
-                                <img
-                                    src={resolvedLogoUrl}
-                                    alt={orgName}
-                                    className="h-11 max-w-[160px] shrink-0 rounded-xl object-contain"
-                                />
-                            ) : (
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#008060] text-white shadow-xs">
-                                    <Globe className="h-5 w-5" />
-                                </div>
-                            )}
-                            <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E3E3E3] bg-[#F7F7F7] px-2.5 py-0.5 text-[12px] font-semibold text-[#303030]">
-                                        <ShieldCheck className="h-3.5 w-3.5 text-[#008060]" />
-                                        {orgName}
-                                    </span>
-                                    <h1 className="text-lg font-semibold text-[#303030]">
-                                        {portal.name}
-                                    </h1>
-                                </div>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-[#616161]">
-                                    <span className="inline-flex items-center gap-1 font-medium text-[#303030]">
-                                        <Building2 className="h-3.5 w-3.5 text-[#616161]" />
-                                        {company.name}
-                                    </span>
-                                    {portal.contact && (
-                                        <span>
-                                            • Primary Contact: {portal.contact.name}
-                                        </span>
-                                    )}
-                                </div>
+    const notificationsRef = useRef<HTMLDivElement>(null);
+    const profileMenuRef = useRef<HTMLDivElement>(null);
+
+    const notifStorageKey = `modrix_portal_notifications_read_${portal.id}_${portal.token}`;
+
+    const [readNotificationIds, setReadNotificationIds] = useState<string[]>(
+        () => {
+            if (typeof window === 'undefined') return [];
+            try {
+                const stored = window.localStorage.getItem(notifStorageKey);
+                if (!stored) return [];
+                const parsed = JSON.parse(stored);
+                return Array.isArray(parsed)
+                    ? parsed.filter((v): v is string => typeof v === 'string')
+                    : [];
+            } catch {
+                return [];
+            }
+        },
+    );
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const stored = window.localStorage.getItem(notifStorageKey);
+            if (!stored) {
+                setReadNotificationIds([]);
+                return;
+            }
+            const parsed = JSON.parse(stored);
+            setReadNotificationIds(
+                Array.isArray(parsed)
+                    ? parsed.filter((v): v is string => typeof v === 'string')
+                    : [],
+            );
+        } catch {
+            setReadNotificationIds([]);
+        }
+    }, [notifStorageKey]);
+
+    const persistReadNotifications = (nextIds: string[]) => {
+        setReadNotificationIds(nextIds);
+        if (typeof window !== 'undefined') {
+            try {
+                window.localStorage.setItem(
+                    notifStorageKey,
+                    JSON.stringify(nextIds),
+                );
+            } catch {
+                // Ignore storage quota / private mode errors
+            }
+        }
+    };
+
+    useEffect(() => {
+        const handleOutsideClick = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (
+                notificationsRef.current &&
+                !notificationsRef.current.contains(target)
+            ) {
+                setNotificationsOpen(false);
+            }
+            if (
+                profileMenuRef.current &&
+                !profileMenuRef.current.contains(target)
+            ) {
+                setProfileMenuOpen(false);
+            }
+        };
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setNotificationsOpen(false);
+                setProfileMenuOpen(false);
+                setMobileSidebarOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleOutsideClick);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleOutsideClick);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, []);
+
+    const portalNotifications = useMemo<PortalNotificationItem[]>(() => {
+        const items: PortalNotificationItem[] = [];
+
+        // 1. Overdue & unpaid invoices
+        invoices.forEach((inv) => {
+            const balance = Math.max(
+                0,
+                Number(inv.total) - Number(inv.amount_paid),
+            );
+            if (inv.status === 'overdue' && balance > 0) {
+                items.push({
+                    id: `inv-overdue-${inv.id}`,
+                    title: `Invoice ${inv.number} is overdue`,
+                    body: `Balance due ${formatMoney(balance, inv.currency)} • Due ${formatDate(inv.due_date)}`,
+                    meta: 'Invoices • Action Required',
+                    tone: 'rose',
+                    targetTab: 'invoices',
+                });
+            } else if (
+                inv.status === 'sent' &&
+                (balance > 0 ||
+                    (inv.client_status !== 'approved' &&
+                        inv.client_status !== 'rejected'))
+            ) {
+                items.push({
+                    id: `inv-open-${inv.id}-${inv.client_status ?? 'pending'}`,
+                    title: `Invoice ${inv.number} awaiting review / payment`,
+                    body: `Balance ${formatMoney(balance, inv.currency)} • Due ${formatDate(inv.due_date)}`,
+                    meta: 'Invoices',
+                    tone: 'amber',
+                    targetTab: 'invoices',
+                });
+            }
+        });
+
+        // 2. Quotes awaiting client approval
+        quotes.forEach((quote) => {
+            if (
+                quote.status === 'sent' ||
+                (portal.allow_quote_acceptance && quote.status === 'draft')
+            ) {
+                items.push({
+                    id: `quote-pending-${quote.id}-${quote.status}`,
+                    title: `Quote ${quote.number} awaiting approval`,
+                    body: `Total ${formatMoney(quote.total, quote.currency)}${
+                        quote.valid_until
+                            ? ` • Valid until ${formatDate(quote.valid_until)}`
+                            : ''
+                    }`,
+                    meta: 'Quotes • Pending Decision',
+                    tone: 'amber',
+                    targetTab: 'quotes',
+                });
+            }
+        });
+
+        // 3. Contracts awaiting signature
+        contracts.forEach((contract) => {
+            if (contract.status === 'sent') {
+                items.push({
+                    id: `contract-sent-${contract.id}`,
+                    title: `Contract ${contract.number} ready to sign`,
+                    body: `${contract.title} • ${formatMoney(contract.value)}`,
+                    meta: 'Contracts • Signature Requested',
+                    tone: 'indigo',
+                    targetTab: 'contracts',
+                });
+            }
+        });
+
+        // 4. Properties & Lease alerts (strictly gated by showPropertiesTab)
+        if (showPropertiesTab) {
+            rentPayments
+                .filter((p) => p.status === 'overdue')
+                .forEach((pay) => {
+                    const dueBal = Math.max(
+                        0,
+                        Number(pay.amount_due ?? 0) -
+                            Number(pay.amount_paid ?? 0),
+                    );
+                    items.push({
+                        id: `rent-overdue-${pay.id}`,
+                        title: 'Overdue rent installment',
+                        body: `${pay.property?.name || 'Leased Unit'} • ${formatMoney(dueBal, pay.currency)} due ${formatDate(pay.due_date)}`,
+                        meta: 'Properties & Lease • Overdue',
+                        tone: 'rose',
+                        targetTab: 'properties',
+                    });
+                });
+
+            const upcomingRentItems = [...rentPayments]
+                .filter(
+                    (p) =>
+                        p.status === 'pending' ||
+                        p.status === 'partially_paid',
+                )
+                .sort((a, b) =>
+                    String(a.due_date ?? '').localeCompare(
+                        String(b.due_date ?? ''),
+                    ),
+                )
+                .slice(0, 2);
+
+            upcomingRentItems.forEach((pay) => {
+                const dueBal = Math.max(
+                    0,
+                    Number(pay.amount_due ?? 0) - Number(pay.amount_paid ?? 0),
+                );
+                items.push({
+                    id: `rent-upcoming-${pay.id}-${pay.status}`,
+                    title: 'Upcoming rent payment scheduled',
+                    body: `${pay.property?.name || 'Leased Unit'} • ${formatMoney(dueBal, pay.currency)} due ${formatDate(pay.due_date)}`,
+                    meta: 'Properties & Lease',
+                    tone: 'sky',
+                    targetTab: 'properties',
+                });
+            });
+
+            leaseAgreements
+                .filter(
+                    (agr) =>
+                        agr.status === 'expiring_soon' ||
+                        agr.status === 'renewal_pending' ||
+                        (agr.status === 'active' &&
+                            typeof agr.days_remaining === 'number' &&
+                            agr.days_remaining <= 60),
+                )
+                .forEach((agr) => {
+                    items.push({
+                        id: `lease-exp-${agr.id}-${agr.status}`,
+                        title: `Lease ${agr.agreement_number} renewal notice`,
+                        body: `${agr.property?.name || 'Property'}${
+                            typeof agr.days_remaining === 'number'
+                                ? agr.days_remaining < 0
+                                    ? ` • Expired ${Math.abs(agr.days_remaining)}d ago`
+                                    : ` • ${agr.days_remaining}d remaining`
+                                : ''
+                        }`,
+                        meta: 'Properties & Lease',
+                        tone: 'amber',
+                        targetTab: 'properties',
+                    });
+                });
+
+            propertyMaintenances
+                .filter((m) =>
+                    ['open', 'in_progress', 'waiting_for_parts'].includes(
+                        m.status,
+                    ),
+                )
+                .slice(0, 3)
+                .forEach((m) => {
+                    items.push({
+                        id: `maint-${m.id}-${m.status}`,
+                        title: `Maintenance: ${m.title}`,
+                        body: `${m.property?.name || 'Property'} • ${formatLabel(m.status)}`,
+                        meta: 'Properties & Lease',
+                        tone: 'sky',
+                        targetTab: 'properties',
+                    });
+                });
+        }
+
+        // 5. Recent Support Ticket updates
+        tickets
+            .filter((t) => t.status !== 'closed')
+            .slice(0, 4)
+            .forEach((ticket) => {
+                items.push({
+                    id: `ticket-${ticket.id}-${ticket.status}`,
+                    title: `Ticket ${ticket.number}: ${formatLabel(ticket.status)}`,
+                    body: ticket.subject,
+                    meta: `Support Tickets • ${formatDate(ticket.created_at)}`,
+                    tone:
+                        ticket.status === 'waiting_customer'
+                            ? 'amber'
+                            : ticket.status === 'resolved'
+                              ? 'emerald'
+                              : 'sky',
+                    targetTab: 'tickets',
+                });
+            });
+
+        // 6. Active Project milestones
+        projects
+            .filter((p) => p.status === 'active')
+            .slice(0, 3)
+            .forEach((project) => {
+                const milestones = project.milestones ?? [];
+                const completed = milestones.filter((m) => m.completed).length;
+                const nextMilestone = milestones.find((m) => !m.completed);
+                items.push({
+                    id: `project-${project.id}-${completed}-${milestones.length}`,
+                    title: `Project update: ${project.name}`,
+                    body: nextMilestone
+                        ? `Next milestone: ${nextMilestone.title} (${formatDate(nextMilestone.due_date)})`
+                        : milestones.length > 0
+                          ? `All ${milestones.length} milestones completed`
+                          : `Target due ${formatDate(project.due_date)}`,
+                    meta: 'Projects',
+                    tone: 'emerald',
+                    targetTab: 'projects',
+                });
+            });
+
+        return items;
+    }, [
+        invoices,
+        quotes,
+        portal.allow_quote_acceptance,
+        contracts,
+        showPropertiesTab,
+        rentPayments,
+        leaseAgreements,
+        propertyMaintenances,
+        tickets,
+        projects,
+    ]);
+
+    const unreadNotificationsCount = useMemo(
+        () =>
+            portalNotifications.filter(
+                (item) => !readNotificationIds.includes(item.id),
+            ).length,
+        [portalNotifications, readNotificationIds],
+    );
+
+    const handleMarkAllRead = () => {
+        const merged = Array.from(
+            new Set([
+                ...readNotificationIds,
+                ...portalNotifications.map((item) => item.id),
+            ]),
+        );
+        persistReadNotifications(merged);
+    };
+
+    const handleNotificationSelect = (item: PortalNotificationItem) => {
+        if (!readNotificationIds.includes(item.id)) {
+            persistReadNotifications([...readNotificationIds, item.id]);
+        }
+        setNotificationsOpen(false);
+        setActiveTab(item.targetTab);
+        if (typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
+
+    const primaryContact = authenticatedContact ?? portal.contact ?? null;
+    const profileDisplayName = primaryContact?.name || company.name;
+    const profileRoleOrCompany = primaryContact
+        ? company.name
+        : showPropertiesTab && rentedProperties.length > 0
+          ? 'Tenant Account'
+          : company.industry || 'Client Account';
+    const profileEmail = primaryContact?.email || company.email || null;
+    const profilePhone = primaryContact?.phone || company.phone || null;
+    const profileInitials = getInitials(profileDisplayName);
+    const portalStatusLabel = authenticatedContact
+        ? 'Signed In'
+        : portal.require_password
+          ? 'Protected Access'
+          : 'Active Portal';
+
+    const handleCopyPortalLink = () => {
+        if (typeof window === 'undefined') return;
+        const url = `${window.location.origin}/portal/${portal.token}`;
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(url).then(() => {
+                setCopiedPortalLink(true);
+                window.setTimeout(() => setCopiedPortalLink(false), 2000);
+            });
+        }
+    };
+
+    const activeSectionMeta = SECTION_META[activeTab];
+    const ActiveSectionIcon =
+        visibleTabs.find((t) => t.key === activeTab)?.icon ?? FolderKanban;
+
+    const renderNotificationIcon = (tone: PortalNotificationTone) => {
+        switch (tone) {
+            case 'rose':
+                return <AlertCircle className="h-4 w-4 text-[#8E1F0B]" />;
+            case 'amber':
+                return <Clock className="h-4 w-4 text-[#92400E]" />;
+            case 'emerald':
+                return <CheckCircle2 className="h-4 w-4 text-[#008060]" />;
+            case 'indigo':
+                return <FileSignature className="h-4 w-4 text-[#3730A3]" />;
+            default:
+                return <Bell className="h-4 w-4 text-[#0369A1]" />;
+        }
+    };
+
+    const renderSidebarContent = (isMobileDrawer = false) => (
+        <div className="flex h-full flex-col bg-white">
+            {/* Workspace Brand Header */}
+            <div className="border-b border-[#E3E3E3] px-4 py-4">
+                <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                        {resolvedLogoUrl ? (
+                            <img
+                                src={resolvedLogoUrl}
+                                alt={orgName}
+                                className="h-9 w-9 shrink-0 rounded-xl border border-[#E3E3E3] bg-white object-contain p-0.5"
+                            />
+                        ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#008060] text-white">
+                                <Globe className="h-4 w-4" />
+                            </div>
+                        )}
+                        <div className="min-w-0">
+                            <div className="truncate text-[14px] font-semibold text-[#303030]">
+                                {orgName}
+                            </div>
+                            <div className="flex items-center gap-1 text-[11.5px] font-medium text-[#616161]">
+                                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#008060]" />
+                                <span className="truncate">Client Portal</span>
                             </div>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            {authenticatedContact ? (
-                                <>
-                                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#A7F3C9] bg-[#CDFEE1] px-2.5 py-1.5 text-[12px] font-medium text-[#0C5132]">
-                                        <CheckCircle2 className="h-3.5 w-3.5" />
-                                        Signed in: {authenticatedContact.name}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            router.post('/portal/logout', {
-                                                portal_token: portal.token,
-                                            })
-                                        }
-                                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 text-[13px] font-medium text-[#303030] transition hover:bg-[#F7F7F7]"
-                                    >
-                                        <LogOut className="h-3.5 w-3.5 text-[#616161]" />
-                                        Sign Out
-                                    </button>
-                                </>
-                            ) : (
-                                <Link
-                                    href={`/portal/login?portal=${portal.token}`}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 text-[13px] font-medium text-[#303030] transition hover:bg-[#F7F7F7]"
-                                >
-                                    <Lock className="h-3.5 w-3.5 text-[#008060]" />
-                                    Client Sign In
-                                </Link>
-                            )}
-
-                            {portal.allow_ticket_creation && (
-                                <button
-                                    type="button"
-                                    onClick={() => setTicketModalOpen(true)}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#008060] px-3.5 text-[13px] font-medium text-white transition hover:bg-[#006e52]"
-                                >
-                                    <Plus className="h-4 w-4" />
-                                    Submit Support Ticket
-                                </button>
-                            )}
-                        </div>
                     </div>
 
-                    {portal.welcome_message && (
-                        <div className="mt-4 rounded-lg border border-[#E3E3E3] bg-[#F7F7F7] px-4 py-3 text-[14px] leading-relaxed text-[#303030]">
-                            {portal.welcome_message}
-                        </div>
+                    {isMobileDrawer && (
+                        <button
+                            type="button"
+                            onClick={() => setMobileSidebarOpen(false)}
+                            aria-label="Close navigation menu"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#616161] transition hover:bg-[#F7F7F7] hover:text-[#303030]"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
                     )}
-                </header>
-
-                {/* Flash Messages */}
-                {flash?.error && (
-                    <div className="flex items-center gap-2 rounded-xl border border-[#FBC7CE] bg-[#FEE8EB] px-4 py-3 text-[14px] text-[#8E1F0B]">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                )}
-
-                {flash?.success && (
-                    <div className="flex items-center gap-2 rounded-xl border border-[#A7F3C9] bg-[#CDFEE1] px-4 py-3 text-[14px] text-[#0C5132]">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
-
-                {/* KPI Overview Strip (17px values) */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                    {TABS.map((tab) => {
-                        const Icon = tab.icon;
-                        return (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                onClick={() => setActiveTab(tab.key)}
-                                className={`rounded-xl border bg-white p-3.5 text-left shadow-[0_1px_0_rgba(0,0,0,0.04)] transition ${
-                                    activeTab === tab.key
-                                        ? 'border-[#008060] ring-1 ring-[#008060]'
-                                        : 'border-[#E3E3E3] hover:border-[#CCCCCC]'
-                                }`}
-                            >
-                                <div className="flex items-center justify-between text-[12px] font-medium text-[#616161]">
-                                    <span>{tab.label}</span>
-                                    <Icon className="h-3.5 w-3.5 text-[#008060]" />
-                                </div>
-                                <div className="mt-1 text-[17px] font-semibold text-[#303030]">
-                                    {tabCounts[tab.key]}
-                                </div>
-                            </button>
-                        );
-                    })}
                 </div>
 
-                {/* Tab Navigation Bar */}
-                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E3E3E3] bg-white p-2 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
-                    {TABS.map((tab) => {
+                <div className="mt-3 rounded-lg border border-[#E3E3E3] bg-[#F7F7F7] px-3 py-2">
+                    <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#303030]">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-[#008060]" />
+                        <span className="truncate">{company.name}</span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[11.5px] text-[#616161]">
+                        {portal.name}
+                    </div>
+                </div>
+            </div>
+
+            {/* Vertical Sidebar Navigation Menus */}
+            <div className="flex-1 overflow-y-auto px-3 py-4">
+                <div className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#616161]">
+                    Portal Menu
+                </div>
+                <nav aria-label="Client portal navigation" className="space-y-1">
+                    {visibleTabs.map((tab) => {
                         const Icon = tab.icon;
                         const active = activeTab === tab.key;
                         return (
                             <button
                                 key={tab.key}
                                 type="button"
-                                onClick={() => setActiveTab(tab.key)}
-                                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] font-medium transition ${
+                                onClick={() => {
+                                    setActiveTab(tab.key);
+                                    setMobileSidebarOpen(false);
+                                }}
+                                className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] transition ${
                                     active
-                                        ? 'bg-[#303030] text-white'
-                                        : 'text-[#616161] hover:bg-[#F7F7F7] hover:text-[#303030]'
+                                        ? 'bg-[#ECFDF5] font-semibold text-[#0C5132] ring-1 ring-[#A7F3C9]'
+                                        : 'font-medium text-[#4A4A4A] hover:bg-[#F7F7F7] hover:text-[#303030]'
                                 }`}
                             >
-                                <Icon className="h-4 w-4" />
-                                <span>{tab.label}</span>
+                                <span className="flex min-w-0 items-center gap-2.5">
+                                    <Icon
+                                        className={`h-4 w-4 shrink-0 ${
+                                            active
+                                                ? 'text-[#008060]'
+                                                : 'text-[#616161]'
+                                        }`}
+                                    />
+                                    <span className="truncate">{tab.label}</span>
+                                </span>
                                 <span
-                                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                                         active
-                                            ? 'bg-white/20 text-white'
+                                            ? 'bg-[#008060] text-white'
                                             : 'bg-[#EBEBEB] text-[#4A4A4A]'
                                     }`}
                                 >
@@ -472,9 +1107,1266 @@ export default function PublicPortal({
                             </button>
                         );
                     })}
+                </nav>
+            </div>
+
+            {/* Support CTA & Quick Status Footer */}
+            <div className="space-y-3 border-t border-[#E3E3E3] bg-[#FAFAFA] p-3.5">
+                {portal.allow_ticket_creation && (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3">
+                        <div className="text-[12px] font-semibold text-[#303030]">
+                            Need Help or Support?
+                        </div>
+                        <p className="mt-0.5 text-[11.5px] leading-snug text-[#616161]">
+                            Open a ticket directly with the {orgName} team.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setMobileSidebarOpen(false);
+                                setTicketModalOpen(true);
+                            }}
+                            className="mt-2.5 inline-flex h-8.5 w-full items-center justify-center gap-1.5 rounded-lg bg-[#008060] px-3 py-2 text-[12.5px] font-semibold text-white transition hover:bg-[#006e52]"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            Submit Support Ticket
+                        </button>
+                    </div>
+                )}
+
+                <div className="flex items-center justify-between px-1 text-[11.5px] text-[#616161]">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[#303030]">
+                        <span className="h-2 w-2 rounded-full bg-[#008060]" />
+                        {portalStatusLabel}
+                    </span>
+                    <span className="truncate">ModrixCRM</span>
                 </div>
+            </div>
+        </div>
+    );
+
+    return (
+        <div className="min-h-screen bg-[#F4F5F7] text-[14px] text-[#303030]">
+            <Head title={`${portal.name} | ${orgName}`} />
+
+            {/* Desktop Fixed Left Sidebar */}
+            <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-[#E3E3E3] lg:bg-white">
+                {renderSidebarContent(false)}
+            </aside>
+
+            {/* Mobile / Tablet Slide-Over Drawer */}
+            {mobileSidebarOpen && (
+                <div className="fixed inset-0 z-50 flex lg:hidden">
+                    <div
+                        className="fixed inset-0 bg-black/40 transition-opacity"
+                        onClick={() => setMobileSidebarOpen(false)}
+                    />
+                    <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#E3E3E3] bg-white shadow-2xl">
+                        {renderSidebarContent(true)}
+                    </aside>
+                </div>
+            )}
+
+            {/* Main Content Shell */}
+            <div className="flex min-h-screen flex-col lg:pl-64">
+                {/* Sticky Top Bar */}
+                <header className="sticky top-0 z-20 border-b border-[#E3E3E3] bg-white">
+                    <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+                        {/* Left: Mobile Menu Button + Active Section Title & Subtitle */}
+                        <div className="flex min-w-0 items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setMobileSidebarOpen(true)}
+                                aria-label="Open portal navigation"
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E3E3E3] bg-white text-[#303030] transition hover:bg-[#F7F7F7] lg:hidden"
+                            >
+                                <Menu className="h-5 w-5" />
+                            </button>
+
+                            <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E3E3E3] bg-[#F7F7F7] text-[#008060] sm:flex">
+                                <ActiveSectionIcon className="h-4 w-4" />
+                            </div>
+
+                            <div className="min-w-0">
+                                <h1 className="truncate text-[16px] font-semibold text-[#303030]">
+                                    {activeSectionMeta.title}
+                                </h1>
+                                <p className="hidden truncate text-[12.5px] text-[#616161] sm:block">
+                                    {activeSectionMeta.subtitle}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Right: Notifications Bell + Client Profile */}
+                        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                            {/* Notifications Bell + Popover */}
+                            <div className="relative" ref={notificationsRef}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setProfileMenuOpen(false);
+                                        setNotificationsOpen((prev) => !prev);
+                                    }}
+                                    aria-label="Portal notifications"
+                                    aria-expanded={notificationsOpen}
+                                    className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E3E3E3] bg-white text-[#303030] transition hover:bg-[#F7F7F7]"
+                                >
+                                    <Bell className="h-4 w-4 text-[#4A4A4A]" />
+                                    {unreadNotificationsCount > 0 && (
+                                        <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#D92D20] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
+                                            {unreadNotificationsCount > 99
+                                                ? '99+'
+                                                : unreadNotificationsCount}
+                                        </span>
+                                    )}
+                                </button>
+
+                                {notificationsOpen && (
+                                    <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-[#E3E3E3] bg-white shadow-xl sm:w-96">
+                                        <div className="flex items-center justify-between border-b border-[#E3E3E3] px-4 py-3">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[13.5px] font-semibold text-[#303030]">
+                                                    Notifications
+                                                </span>
+                                                {unreadNotificationsCount > 0 && (
+                                                    <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#0C5132] ring-1 ring-[#A7F3C9]">
+                                                        {unreadNotificationsCount} unread
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {unreadNotificationsCount > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleMarkAllRead}
+                                                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-[#008060] transition hover:bg-[#F7F7F7]"
+                                                >
+                                                    <CheckCheck className="h-3.5 w-3.5" />
+                                                    Mark all read
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        <div className="max-h-96 divide-y divide-[#E3E3E3] overflow-y-auto">
+                                            {portalNotifications.length === 0 ? (
+                                                <div className="px-4 py-10 text-center">
+                                                    <Bell className="mx-auto mb-2 h-6 w-6 text-[#616161] opacity-60" />
+                                                    <p className="text-[13px] font-medium text-[#303030]">
+                                                        You&apos;re all caught up
+                                                    </p>
+                                                    <p className="mt-0.5 text-[12px] text-[#616161]">
+                                                        Alerts for invoices, quotes, contracts, and support appear here.
+                                                    </p>
+                                                </div>
+                                            ) : (
+                                                portalNotifications.map(
+                                                    (item) => {
+                                                        const isUnread =
+                                                            !readNotificationIds.includes(
+                                                                item.id,
+                                                            );
+                                                        return (
+                                                            <button
+                                                                key={item.id}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleNotificationSelect(
+                                                                        item,
+                                                                    )
+                                                                }
+                                                                className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-[#F7F7F7] ${
+                                                                    isUnread
+                                                                        ? 'bg-[#F0FDF4]/60'
+                                                                        : 'bg-white'
+                                                                }`}
+                                                            >
+                                                                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E3E3E3] bg-[#FAFAFA]">
+                                                                    {renderNotificationIcon(
+                                                                        item.tone,
+                                                                    )}
+                                                                </div>
+                                                                <div className="min-w-0 flex-1">
+                                                                    <div className="flex items-start justify-between gap-2">
+                                                                        <p
+                                                                            className={`text-[13px] leading-snug ${
+                                                                                isUnread
+                                                                                    ? 'font-semibold text-[#303030]'
+                                                                                    : 'font-medium text-[#4A4A4A]'
+                                                                            }`}
+                                                                        >
+                                                                            {item.title}
+                                                                        </p>
+                                                                        {isUnread ? (
+                                                                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#008060]" />
+                                                                        ) : (
+                                                                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#616161]" />
+                                                                        )}
+                                                                    </div>
+                                                                    <p className="mt-0.5 line-clamp-2 text-[12px] text-[#616161]">
+                                                                        {item.body}
+                                                                    </p>
+                                                                    <p className="mt-1 text-[11px] font-medium text-[#008060]">
+                                                                        {item.meta}
+                                                                    </p>
+                                                                </div>
+                                                            </button>
+                                                        );
+                                                    },
+                                                )
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Client Profile Button + Popover */}
+                            <div className="relative" ref={profileMenuRef}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setNotificationsOpen(false);
+                                        setProfileMenuOpen((prev) => !prev);
+                                    }}
+                                    aria-expanded={profileMenuOpen}
+                                    className="inline-flex items-center gap-2.5 rounded-lg border border-[#E3E3E3] bg-white py-1.5 pl-2 pr-2.5 text-left transition hover:bg-[#F7F7F7]"
+                                >
+                                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#008060] text-[11.5px] font-bold text-white">
+                                        {profileInitials}
+                                    </div>
+                                    <div className="hidden min-w-0 max-w-[160px] sm:block">
+                                        <div className="truncate text-[13px] font-semibold leading-tight text-[#303030]">
+                                            {profileDisplayName}
+                                        </div>
+                                        <div className="truncate text-[11px] leading-tight text-[#616161]">
+                                            {profileRoleOrCompany}
+                                        </div>
+                                    </div>
+                                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#616161]" />
+                                </button>
+
+                                {profileMenuOpen && (
+                                    <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-[#E3E3E3] bg-white shadow-xl">
+                                        {/* Profile Header */}
+                                        <div className="border-b border-[#E3E3E3] bg-[#FAFAFA] p-4">
+                                            <div className="flex items-start gap-3">
+                                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#008060] text-[13px] font-bold text-white">
+                                                    {profileInitials}
+                                                </div>
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="truncate text-[14px] font-semibold text-[#303030]">
+                                                        {profileDisplayName}
+                                                    </div>
+                                                    {primaryContact?.role_title && (
+                                                        <div className="truncate text-[12px] text-[#616161]">
+                                                            {primaryContact.role_title}
+                                                        </div>
+                                                    )}
+                                                    <div className="mt-1.5">
+                                                        <Badge variant="emerald" dot>
+                                                            {portalStatusLabel}
+                                                        </Badge>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Client Details */}
+                                        <div className="space-y-2.5 px-4 py-3.5 text-[12.5px]">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="inline-flex items-center gap-1.5 text-[#616161]">
+                                                    <UserIcon className="h-3.5 w-3.5 shrink-0" />
+                                                    Contact
+                                                </span>
+                                                <span className="truncate font-medium text-[#303030]">
+                                                    {primaryContact?.name || '—'}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="inline-flex items-center gap-1.5 text-[#616161]">
+                                                    <Building2 className="h-3.5 w-3.5 shrink-0" />
+                                                    Company
+                                                </span>
+                                                <span className="truncate font-medium text-[#303030]">
+                                                    {company.name}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="inline-flex items-center gap-1.5 text-[#616161]">
+                                                    <Mail className="h-3.5 w-3.5 shrink-0" />
+                                                    Email
+                                                </span>
+                                                <span className="truncate font-medium text-[#303030]">
+                                                    {profileEmail || '—'}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="inline-flex items-center gap-1.5 text-[#616161]">
+                                                    <Phone className="h-3.5 w-3.5 shrink-0" />
+                                                    Phone
+                                                </span>
+                                                <span className="truncate font-medium text-[#303030]">
+                                                    {profilePhone || '—'}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="inline-flex items-center gap-1.5 text-[#616161]">
+                                                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#008060]" />
+                                                    Portal Status
+                                                </span>
+                                                <span className="truncate font-medium text-[#0C5132]">
+                                                    {authenticatedContact
+                                                        ? 'Verified Session'
+                                                        : 'Active Link'}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Popover Actions */}
+                                        <div className="space-y-1 border-t border-[#E3E3E3] bg-[#FAFAFA] p-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setProfileMenuOpen(false);
+                                                    setProfileModalOpen(true);
+                                                }}
+                                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#303030] transition hover:bg-white"
+                                            >
+                                                <UserIcon className="h-4 w-4 text-[#008060]" />
+                                                View Profile Summary
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleCopyPortalLink}
+                                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#303030] transition hover:bg-white"
+                                            >
+                                                {copiedPortalLink ? (
+                                                    <>
+                                                        <Check className="h-4 w-4 text-[#008060]" />
+                                                        <span className="text-[#0C5132]">
+                                                            Portal Link Copied
+                                                        </span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Copy className="h-4 w-4 text-[#616161]" />
+                                                        <span>Copy Portal Link</span>
+                                                    </>
+                                                )}
+                                            </button>
+
+                                            {authenticatedContact ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        router.post(
+                                                            '/portal/logout',
+                                                            {
+                                                                portal_token:
+                                                                    portal.token,
+                                                            },
+                                                        )
+                                                    }
+                                                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#8E1F0B] transition hover:bg-[#FEE8EB]/60"
+                                                >
+                                                    <LogOut className="h-4 w-4" />
+                                                    Sign Out
+                                                </button>
+                                            ) : (
+                                                <Link
+                                                    href={`/portal/login?portal=${portal.token}`}
+                                                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#303030] transition hover:bg-white"
+                                                >
+                                                    <Lock className="h-4 w-4 text-[#008060]" />
+                                                    Client Sign In
+                                                </Link>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                {/* Main Content Body */}
+                <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+                    {portal.welcome_message && (
+                        <div className="rounded-xl border border-[#E3E3E3] bg-white px-4 py-3.5 text-[13.5px] leading-relaxed text-[#303030] shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                            <span className="mr-2 font-semibold text-[#008060]">
+                                Welcome:
+                            </span>
+                            {portal.welcome_message}
+                        </div>
+                    )}
+
+                    {/* Flash Messages */}
+                    {flash?.error && (
+                        <div className="flex items-center gap-2 rounded-xl border border-[#FBC7CE] bg-[#FEE8EB] px-4 py-3 text-[14px] text-[#8E1F0B]">
+                            <AlertCircle className="h-4 w-4 shrink-0" />
+                            <span>{flash.error}</span>
+                        </div>
+                    )}
+
+                    {flash?.success && (
+                        <div className="flex items-center gap-2 rounded-xl border border-[#A7F3C9] bg-[#CDFEE1] px-4 py-3 text-[14px] text-[#0C5132]">
+                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                            <span>{flash.success}</span>
+                        </div>
+                    )}
 
                 {/* Tab Content */}
+                {showPropertiesTab && activeTab === 'properties' && (
+                    <section className="space-y-5">
+                        {/* Tenancy KPI Summary Cards */}
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                                <div className="flex items-center justify-between text-[11.5px] font-medium text-[#616161]">
+                                    <span>
+                                        {rentedProperties.length === 0 && ownedProperties.length > 0
+                                            ? 'Owned Properties'
+                                            : 'Currently Renting'}
+                                    </span>
+                                    <Home className="h-3.5 w-3.5 text-[#008060]" />
+                                </div>
+                                <div className="mt-1 text-[17px] font-semibold tabular-nums text-[#303030]">
+                                    {rentedProperties.length === 0 && ownedProperties.length > 0
+                                        ? ownedProperties.length
+                                        : rentedProperties.length}
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-[#616161]">
+                                    {rentedProperties.length === 0 && ownedProperties.length > 0
+                                        ? `Owned unit${ownedProperties.length === 1 ? '' : 's'}`
+                                        : `Occupied unit${rentedProperties.length === 1 ? '' : 's'}`}
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                                <div className="flex items-center justify-between text-[11.5px] font-medium text-[#616161]">
+                                    <span>Active Leases</span>
+                                    <FileSignature className="h-3.5 w-3.5 text-[#008060]" />
+                                </div>
+                                <div className="mt-1 text-[17px] font-semibold tabular-nums text-[#303030]">
+                                    {activeLeases.length}
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-[#616161]">
+                                    {leaseAgreements.length} total contract
+                                    {leaseAgreements.length === 1 ? '' : 's'}
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                                <div className="flex items-center justify-between text-[11.5px] font-medium text-[#616161]">
+                                    <span>Monthly / Annual</span>
+                                    <Calendar className="h-3.5 w-3.5 text-[#008060]" />
+                                </div>
+                                <div className="mt-1 truncate text-[16px] font-semibold tabular-nums text-[#303030]">
+                                    {formatMoney(
+                                        monthlyEquivalentRent,
+                                        tenancyCurrency,
+                                    )}
+                                    <span className="text-[11px] font-normal text-[#616161]">
+                                        /mo
+                                    </span>
+                                </div>
+                                <div className="mt-0.5 truncate text-[11px] text-[#616161]">
+                                    {formatMoney(
+                                        annualEquivalentRent,
+                                        tenancyCurrency,
+                                    )}
+                                    /yr
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                                <div className="flex items-center justify-between text-[11.5px] font-medium text-[#616161]">
+                                    <span>Total Rent Paid</span>
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#008060]" />
+                                </div>
+                                <div className="mt-1 truncate text-[16px] font-semibold tabular-nums text-[#0C5132]">
+                                    {formatMoney(
+                                        totalRentPaid,
+                                        tenancyCurrency,
+                                    )}
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-[#616161]">
+                                    {
+                                        rentPayments.filter(
+                                            (p) => p.status === 'paid',
+                                        ).length
+                                    }{' '}
+                                    paid installment
+                                    {rentPayments.filter(
+                                        (p) => p.status === 'paid',
+                                    ).length === 1
+                                        ? ''
+                                        : 's'}
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                                <div className="flex items-center justify-between text-[11.5px] font-medium text-[#616161]">
+                                    <span>Upcoming / Due</span>
+                                    <CreditCard className="h-3.5 w-3.5 text-[#008060]" />
+                                </div>
+                                <div
+                                    className={`mt-1 truncate text-[16px] font-semibold tabular-nums ${
+                                        overdueRentCount > 0
+                                            ? 'text-[#8E1F0B]'
+                                            : 'text-[#303030]'
+                                    }`}
+                                >
+                                    {formatMoney(
+                                        upcomingRentDue,
+                                        tenancyCurrency,
+                                    )}
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-[#616161]">
+                                    {overdueRentCount > 0
+                                        ? `${overdueRentCount} overdue`
+                                        : 'Scheduled balance'}
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                                <div className="flex items-center justify-between text-[11.5px] font-medium text-[#616161]">
+                                    <span>Security Deposits</span>
+                                    <KeyRound className="h-3.5 w-3.5 text-[#008060]" />
+                                </div>
+                                <div className="mt-1 truncate text-[16px] font-semibold tabular-nums text-[#303030]">
+                                    {formatMoney(
+                                        totalSecurityDeposits,
+                                        tenancyCurrency,
+                                    )}
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-[#616161]">
+                                    Held on active leases
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 1. Properties Currently Renting */}
+                        {(rentedProperties.length > 0 || ownedProperties.length === 0) && (
+                        <div className="rounded-xl border border-[#E3E3E3] bg-white p-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h2 className="text-[16px] font-semibold text-[#303030]">
+                                        Properties Currently Renting
+                                    </h2>
+                                    <p className="text-[13px] text-[#616161]">
+                                        Active units, lease periods, rent terms,
+                                        and upcoming renewal dates.
+                                    </p>
+                                </div>
+                                {portal.allow_ticket_creation &&
+                                    rentedProperties.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                ticketForm.setData(
+                                                    'subject',
+                                                    `Maintenance / Tenancy Request — ${rentedProperties[0].code} ${rentedProperties[0].name}`,
+                                                );
+                                                setTicketModalOpen(true);
+                                            }}
+                                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 text-[12.5px] font-medium text-[#303030] transition hover:bg-[#F7F7F7]"
+                                        >
+                                            <Wrench className="h-3.5 w-3.5 text-[#008060]" />
+                                            Request Maintenance / Support
+                                        </button>
+                                    )}
+                            </div>
+
+                            {rentedProperties.length === 0 ? (
+                                <div className="rounded-xl border border-dashed border-[#E3E3E3] bg-[#F7F7F7]/60 py-8 text-center">
+                                    <Home className="mx-auto h-6 w-6 text-[#616161]" />
+                                    <p className="mt-2 text-[14px] font-medium text-[#303030]">
+                                        No active rented properties
+                                    </p>
+                                    <p className="mt-0.5 text-[13px] text-[#616161]">
+                                        Properties leased to your account will
+                                        appear here automatically.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    {rentedProperties.map((prop) => {
+                                        const agr = prop.current_agreement;
+                                        const rentAmount =
+                                            agr?.rental_amount ??
+                                            prop.lease_amount ??
+                                            prop.monthly_rent;
+                                        const rentFreq =
+                                            agr?.payment_frequency ??
+                                            prop.rental_frequency ??
+                                            prop.lease_frequency ??
+                                            'monthly';
+                                        const startDate =
+                                            agr?.start_date ??
+                                            prop.lease_start_date;
+                                        const endDate =
+                                            agr?.end_date ??
+                                            prop.lease_end_date;
+                                        const renewalDate =
+                                            agr?.next_renewal_date ??
+                                            prop.next_renewal_date ??
+                                            endDate;
+                                        const daysRem =
+                                            agr?.days_remaining ??
+                                            prop.days_until_expiry;
+                                        const locationParts = [
+                                            prop.unit_number
+                                                ? `Unit ${prop.unit_number}`
+                                                : null,
+                                            prop.building_name,
+                                            prop.address,
+                                            prop.city,
+                                        ].filter(Boolean);
+
+                                        return (
+                                            <div
+                                                key={prop.id}
+                                                className="flex flex-col justify-between rounded-xl border border-[#E3E3E3] bg-[#FAFAFA] p-4"
+                                            >
+                                                <div>
+                                                    <div className="flex items-start justify-between gap-3">
+                                                        <div className="min-w-0">
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <span className="font-mono text-[12px] font-semibold text-[#616161]">
+                                                                    {prop.code}
+                                                                </span>
+                                                                <Badge
+                                                                    variant={
+                                                                        PROPERTY_STATUS_VARIANTS[
+                                                                            prop
+                                                                                .status
+                                                                        ] ??
+                                                                        'indigo'
+                                                                    }
+                                                                    dot
+                                                                >
+                                                                    {prop.status ===
+                                                                    'leased'
+                                                                        ? 'Occupied'
+                                                                        : formatLabel(
+                                                                              prop.status,
+                                                                          )}
+                                                                </Badge>
+                                                                <Badge variant="neutral">
+                                                                    {formatLabel(
+                                                                        prop.property_type,
+                                                                    )}
+                                                                </Badge>
+                                                            </div>
+                                                            <h3 className="mt-1.5 text-[15.5px] font-semibold text-[#303030]">
+                                                                {prop.name}
+                                                            </h3>
+                                                            {locationParts.length >
+                                                                0 && (
+                                                                <p className="mt-1 flex items-center gap-1 text-[12.5px] text-[#616161]">
+                                                                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#008060]" />
+                                                                    <span>
+                                                                        {locationParts.join(
+                                                                            ' • ',
+                                                                        )}
+                                                                    </span>
+                                                                </p>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="shrink-0 text-right">
+                                                            <div className="text-[16px] font-semibold tabular-nums text-[#008060]">
+                                                                {formatMoney(
+                                                                    rentAmount,
+                                                                    agr?.currency ||
+                                                                        prop.currency,
+                                                                )}
+                                                            </div>
+                                                            <div className="text-[11.5px] text-[#616161]">
+                                                                per{' '}
+                                                                {formatLabel(
+                                                                    rentFreq,
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E3E3] pt-3 text-[12.5px]">
+                                                    <div className="text-[#616161]">
+                                                        <div>
+                                                            Lease:{' '}
+                                                            <strong className="text-[#303030]">
+                                                                {formatDate(
+                                                                    startDate,
+                                                                )}
+                                                            </strong>{' '}
+                                                            –{' '}
+                                                            <strong className="text-[#303030]">
+                                                                {formatDate(
+                                                                    endDate,
+                                                                )}
+                                                            </strong>
+                                                        </div>
+                                                        {renewalDate && (
+                                                            <div>
+                                                                Renewal Date:{' '}
+                                                                <strong className="text-[#303030]">
+                                                                    {formatDate(
+                                                                        renewalDate,
+                                                                    )}
+                                                                </strong>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    {renderDaysRemainingPill(
+                                                        daysRem,
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                        )}
+
+                        {/* 2. Lease & Rental Agreements (Contracts) */}
+                        <div className="overflow-hidden rounded-xl border border-[#E3E3E3] bg-white shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                            <div className="border-b border-[#E3E3E3] px-5 py-4">
+                                <h2 className="text-[16px] font-semibold text-[#303030]">
+                                    Lease &amp; Rental Agreements (Contracts)
+                                </h2>
+                                <p className="text-[13px] text-[#616161]">
+                                    Executed tenancy agreements, renewals,
+                                    deposit terms, and expiration countdown.
+                                </p>
+                            </div>
+
+                            {leaseAgreements.length === 0 ? (
+                                <div className="px-5 py-8 text-center text-[13.5px] text-[#616161]">
+                                    No lease or rental agreements on file yet.
+                                </div>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full border-collapse text-left text-[13px]">
+                                        <thead>
+                                            <tr className="border-b border-[#E3E3E3] bg-[#F7F7F7] text-[11.5px] font-semibold uppercase tracking-wide text-[#616161]">
+                                                <th className="px-4 py-3">
+                                                    Agreement #
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Property
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Type
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Rent &amp; Frequency
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Deposit
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Lease Period &amp; Renewal
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Days Remaining
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Status
+                                                </th>
+                                                <th className="px-4 py-3 text-right">
+                                                    Details
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#E3E3E3]">
+                                            {leaseAgreements.map((agr) => (
+                                                <tr
+                                                    key={agr.id}
+                                                    className="hover:bg-[#F7F7F7]/60"
+                                                >
+                                                    <td className="px-4 py-3.5">
+                                                        <div className="flex items-center gap-1.5 font-semibold text-[#303030]">
+                                                            <span>
+                                                                {
+                                                                    agr.agreement_number
+                                                                }
+                                                            </span>
+                                                            <Badge variant="neutral">
+                                                                v
+                                                                {agr.version ||
+                                                                    1}
+                                                            </Badge>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-3 py-3.5">
+                                                        <div className="font-medium text-[#303030]">
+                                                            {agr.property
+                                                                ? `${agr.property.code} • ${agr.property.name}`
+                                                                : '—'}
+                                                        </div>
+                                                        {agr.property && (
+                                                            <div className="text-[11.5px] text-[#616161]">
+                                                                {[
+                                                                    agr.property
+                                                                        .unit_number
+                                                                        ? `Unit ${agr.property.unit_number}`
+                                                                        : null,
+                                                                    agr.property
+                                                                        .city,
+                                                                ]
+                                                                    .filter(
+                                                                        Boolean,
+                                                                    )
+                                                                    .join(
+                                                                        ' • ',
+                                                                    )}
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 capitalize text-[#303030]">
+                                                        {formatLabel(
+                                                            agr.rental_type,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5">
+                                                        <div className="font-semibold tabular-nums text-[#303030]">
+                                                            {formatMoney(
+                                                                agr.rental_amount,
+                                                                agr.currency,
+                                                            )}
+                                                        </div>
+                                                        <div className="text-[11.5px] text-[#616161]">
+                                                            {formatLabel(
+                                                                agr.payment_frequency,
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-3 py-3.5 tabular-nums text-[#303030]">
+                                                        {agr.security_deposit
+                                                            ? formatMoney(
+                                                                  agr.security_deposit,
+                                                                  agr.currency,
+                                                              )
+                                                            : '—'}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-[12px] text-[#616161]">
+                                                        <div className="font-medium text-[#303030]">
+                                                            {formatDate(
+                                                                agr.start_date,
+                                                            )}{' '}
+                                                            –{' '}
+                                                            {formatDate(
+                                                                agr.end_date,
+                                                            )}
+                                                        </div>
+                                                        {agr.next_renewal_date && (
+                                                            <div>
+                                                                Renewal:{' '}
+                                                                {formatDate(
+                                                                    agr.next_renewal_date,
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5">
+                                                        {[
+                                                            'active',
+                                                            'expiring_soon',
+                                                            'renewal_pending',
+                                                            'expired',
+                                                        ].includes(agr.status)
+                                                            ? renderDaysRemainingPill(
+                                                                  agr.days_remaining,
+                                                              )
+                                                            : '—'}
+                                                    </td>
+                                                    <td className="px-3 py-3.5">
+                                                        <Badge
+                                                            variant={
+                                                                LEASE_AGREEMENT_VARIANTS[
+                                                                    agr.status
+                                                                ] ?? 'neutral'
+                                                            }
+                                                            dot
+                                                        >
+                                                            {formatLabel(
+                                                                agr.status,
+                                                            )}
+                                                        </Badge>
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-right">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setViewingLeaseAgreementId(
+                                                                    agr.id,
+                                                                )
+                                                            }
+                                                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#CCCCCC] bg-white px-2.5 text-[12px] font-medium text-[#303030] hover:bg-[#F7F7F7]"
+                                                        >
+                                                            <Eye className="h-3.5 w-3.5 text-[#008060]" />
+                                                            Terms
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* 3. Rent Payment Schedule & History */}
+                        <div className="overflow-hidden rounded-xl border border-[#E3E3E3] bg-white shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                            <div className="border-b border-[#E3E3E3] px-5 py-4">
+                                <h2 className="text-[16px] font-semibold text-[#303030]">
+                                    Rent Payment Schedule &amp; History
+                                </h2>
+                                <p className="text-[13px] text-[#616161]">
+                                    Scheduled rent installments, payment status,
+                                    and recorded payment references.
+                                </p>
+                            </div>
+
+                            {rentPayments.length === 0 ? (
+                                <div className="px-5 py-8 text-center text-[13.5px] text-[#616161]">
+                                    No rent payment records available yet.
+                                </div>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full border-collapse text-left text-[13px]">
+                                        <thead>
+                                            <tr className="border-b border-[#E3E3E3] bg-[#F7F7F7] text-[11.5px] font-semibold uppercase tracking-wide text-[#616161]">
+                                                <th className="px-4 py-3">
+                                                    Due Date
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Property / Agreement
+                                                </th>
+                                                <th className="px-3 py-3 text-right">
+                                                    Amount Due
+                                                </th>
+                                                <th className="px-3 py-3 text-right">
+                                                    Amount Paid
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Paid Date
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Method / Reference
+                                                </th>
+                                                <th className="px-4 py-3">
+                                                    Status
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#E3E3E3]">
+                                            {rentPayments.map((pay) => (
+                                                <tr
+                                                    key={pay.id}
+                                                    className="hover:bg-[#F7F7F7]/60"
+                                                >
+                                                    <td className="px-4 py-3.5 font-medium text-[#303030]">
+                                                        {formatDate(
+                                                            pay.due_date,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5">
+                                                        <div className="font-medium text-[#303030]">
+                                                            {pay.property
+                                                                ? `${pay.property.code} • ${pay.property.name}`
+                                                                : '—'}
+                                                        </div>
+                                                        {pay.agreement && (
+                                                            <div className="text-[11.5px] text-[#616161]">
+                                                                {
+                                                                    pay
+                                                                        .agreement
+                                                                        .agreement_number
+                                                                }
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-right font-semibold tabular-nums text-[#303030]">
+                                                        {formatMoney(
+                                                            pay.amount_due,
+                                                            pay.currency,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-right font-semibold tabular-nums text-[#0C5132]">
+                                                        {formatMoney(
+                                                            pay.amount_paid,
+                                                            pay.currency,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-[#616161]">
+                                                        {formatDate(
+                                                            pay.paid_date,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-[12px] text-[#616161]">
+                                                        <div>
+                                                            {pay.payment_method
+                                                                ? formatLabel(
+                                                                      pay.payment_method,
+                                                                  )
+                                                                : '—'}
+                                                        </div>
+                                                        {pay.reference && (
+                                                            <div className="font-mono text-[11px] text-[#303030]">
+                                                                Ref:{' '}
+                                                                {pay.reference}
+                                                            </div>
+                                                        )}
+                                                        {pay.invoice && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setActiveTab(
+                                                                        'invoices',
+                                                                    );
+                                                                    setViewingInvoiceId(
+                                                                        pay
+                                                                            .invoice!
+                                                                            .id,
+                                                                    );
+                                                                }}
+                                                                className="text-[11.5px] font-medium text-[#008060] hover:underline"
+                                                            >
+                                                                Invoice{' '}
+                                                                {
+                                                                    pay.invoice
+                                                                        .number
+                                                                }
+                                                            </button>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3.5">
+                                                        <Badge
+                                                            variant={
+                                                                RENT_PAYMENT_VARIANTS[
+                                                                    pay.status
+                                                                ] ?? 'neutral'
+                                                            }
+                                                            dot
+                                                        >
+                                                            {formatLabel(
+                                                                pay.status,
+                                                            )}
+                                                        </Badge>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* 4. Owned Properties (shown when Landlord / Owner) */}
+                        {ownedProperties.length > 0 && (
+                            <div className="overflow-hidden rounded-xl border border-[#E3E3E3] bg-white shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                                <div className="border-b border-[#E3E3E3] px-5 py-4">
+                                    <h2 className="text-[16px] font-semibold text-[#303030]">
+                                        Owned Properties (
+                                        {ownedProperties.length})
+                                    </h2>
+                                    <p className="text-[13px] text-[#616161]">
+                                        Properties registered under your
+                                        ownership portfolio.
+                                    </p>
+                                </div>
+                                <div className="divide-y divide-[#E3E3E3]">
+                                    {ownedProperties.map((prop) => (
+                                        <div
+                                            key={prop.id}
+                                            className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                                        >
+                                            <div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-mono text-[12px] font-semibold text-[#616161]">
+                                                        {prop.code}
+                                                    </span>
+                                                    <span className="font-semibold text-[#303030]">
+                                                        {prop.name}
+                                                    </span>
+                                                    <Badge
+                                                        variant={
+                                                            PROPERTY_STATUS_VARIANTS[
+                                                                prop.status
+                                                            ] ?? 'neutral'
+                                                        }
+                                                        dot
+                                                    >
+                                                        {formatLabel(
+                                                            prop.status,
+                                                        )}
+                                                    </Badge>
+                                                </div>
+                                                <div className="mt-0.5 text-[12.5px] text-[#616161]">
+                                                    {[
+                                                        formatLabel(
+                                                            prop.property_type,
+                                                        ),
+                                                        prop.unit_number
+                                                            ? `Unit ${prop.unit_number}`
+                                                            : null,
+                                                        prop.city,
+                                                        prop.tenant_contact
+                                                            ? `Current Tenant: ${prop.tenant_contact.name}`
+                                                            : null,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' • ')}
+                                                </div>
+                                            </div>
+                                            {prop.monthly_rent && (
+                                                <div className="text-right text-[13.5px] font-semibold text-[#008060]">
+                                                    {formatMoney(
+                                                        prop.monthly_rent,
+                                                        prop.currency,
+                                                    )}
+                                                    /mo
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* 5. Maintenance Requests */}
+                        <div className="overflow-hidden rounded-xl border border-[#E3E3E3] bg-white shadow-[0_1px_0_rgba(0,0,0,0.04)]">
+                            <div className="border-b border-[#E3E3E3] px-5 py-4">
+                                <h2 className="text-[16px] font-semibold text-[#303030]">
+                                    Maintenance Requests
+                                </h2>
+                                <p className="text-[13px] text-[#616161]">
+                                    Scheduled and historical maintenance service
+                                    requests for your properties.
+                                </p>
+                            </div>
+
+                            {propertyMaintenances.length === 0 ? (
+                                <div className="px-5 py-8 text-center text-[13.5px] text-[#616161]">
+                                    No maintenance requests logged for your
+                                    properties.
+                                </div>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full border-collapse text-left text-[13px]">
+                                        <thead>
+                                            <tr className="border-b border-[#E3E3E3] bg-[#F7F7F7] text-[11.5px] font-semibold uppercase tracking-wide text-[#616161]">
+                                                <th className="px-4 py-3">
+                                                    Request
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Property
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Category
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Priority
+                                                </th>
+                                                <th className="px-3 py-3">
+                                                    Reported / Scheduled /
+                                                    Completed
+                                                </th>
+                                                <th className="px-4 py-3">
+                                                    Status
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#E3E3E3]">
+                                            {propertyMaintenances.map((m) => (
+                                                <tr
+                                                    key={m.id}
+                                                    className="hover:bg-[#F7F7F7]/60"
+                                                >
+                                                    <td className="px-4 py-3.5">
+                                                        <div className="font-semibold text-[#303030]">
+                                                            {m.title}
+                                                        </div>
+                                                        {m.description && (
+                                                            <div className="mt-0.5 line-clamp-2 text-[12px] text-[#616161]">
+                                                                {m.description}
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-[#303030]">
+                                                        {m.property
+                                                            ? `${m.property.code} • ${m.property.name}`
+                                                            : '—'}
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-[#616161]">
+                                                        {formatLabel(
+                                                            m.category,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3.5">
+                                                        <Badge
+                                                            variant={
+                                                                PRIORITY_VARIANTS[
+                                                                    m.priority
+                                                                ] ?? 'neutral'
+                                                            }
+                                                        >
+                                                            {formatLabel(
+                                                                m.priority,
+                                                            )}
+                                                        </Badge>
+                                                    </td>
+                                                    <td className="px-3 py-3.5 text-[12px] text-[#616161]">
+                                                        <div>
+                                                            Reported:{' '}
+                                                            {formatDate(
+                                                                m.reported_date,
+                                                            )}
+                                                        </div>
+                                                        {m.scheduled_date && (
+                                                            <div>
+                                                                Scheduled:{' '}
+                                                                {formatDate(
+                                                                    m.scheduled_date,
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                        {m.completion_date && (
+                                                            <div className="text-[#0C5132]">
+                                                                Completed:{' '}
+                                                                {formatDate(
+                                                                    m.completion_date,
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3.5">
+                                                        <Badge
+                                                            variant={
+                                                                MAINTENANCE_STATUS_VARIANTS[
+                                                                    m.status
+                                                                ] ?? 'neutral'
+                                                            }
+                                                            dot
+                                                        >
+                                                            {formatLabel(
+                                                                m.status,
+                                                            )}
+                                                        </Badge>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                )}
+
                 {activeTab === 'projects' && (
                     <section className="space-y-4">
                         {projects.length === 0 ? (
@@ -1212,10 +3104,238 @@ export default function PublicPortal({
                     </section>
                 )}
 
-                <footer className="pb-4 text-center text-[12px] text-[#616161]">
-                    Customer Self-Service Portal • Powered by {orgName} & ModrixCRM
+                </main>
+
+                <footer className="border-t border-[#E3E3E3] bg-white px-4 py-4 text-center text-[12px] text-[#616161] sm:px-6 lg:px-8">
+                    Customer Self-Service Portal • Powered by {orgName} &amp; ModrixCRM
                 </footer>
             </div>
+
+            {/* Client Profile Summary Modal */}
+            <Modal
+                open={profileModalOpen}
+                onClose={() => setProfileModalOpen(false)}
+                title="Client Profile Summary"
+                subtitle={`${company.name} • ${portal.name}`}
+                maxWidth="lg"
+                footer={
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                        <button
+                            type="button"
+                            onClick={handleCopyPortalLink}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 text-[12.5px] font-medium text-[#303030] transition hover:bg-[#F7F7F7]"
+                        >
+                            {copiedPortalLink ? (
+                                <>
+                                    <Check className="h-3.5 w-3.5 text-[#008060]" />
+                                    <span className="text-[#0C5132]">
+                                        Link Copied
+                                    </span>
+                                </>
+                            ) : (
+                                <>
+                                    <Copy className="h-3.5 w-3.5 text-[#616161]" />
+                                    <span>Copy Portal Link</span>
+                                </>
+                            )}
+                        </button>
+
+                        <div className="flex items-center gap-2">
+                            {authenticatedContact ? (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        router.post('/portal/logout', {
+                                            portal_token: portal.token,
+                                        })
+                                    }
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#FBC7CE] bg-[#FEE8EB] px-3 text-[12.5px] font-medium text-[#8E1F0B] transition hover:opacity-90"
+                                >
+                                    <LogOut className="h-3.5 w-3.5" />
+                                    Sign Out
+                                </button>
+                            ) : (
+                                <Link
+                                    href={`/portal/login?portal=${portal.token}`}
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 text-[12.5px] font-medium text-[#303030] transition hover:bg-[#F7F7F7]"
+                                >
+                                    <Lock className="h-3.5 w-3.5 text-[#008060]" />
+                                    Client Sign In
+                                </Link>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setProfileModalOpen(false)}
+                                className="h-9 rounded-lg bg-[#008060] px-4 text-[13px] font-semibold text-white transition hover:bg-[#006e52]"
+                            >
+                                Done
+                            </button>
+                        </div>
+                    </div>
+                }
+            >
+                <div className="space-y-4 text-[13.5px] text-[#303030]">
+                    {/* Identity Banner */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E3E3] bg-[#FAFAFA] p-4">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#008060] text-[15px] font-bold text-white">
+                                {profileInitials}
+                            </div>
+                            <div>
+                                <div className="text-[15.5px] font-semibold text-[#303030]">
+                                    {profileDisplayName}
+                                </div>
+                                <div className="text-[12.5px] text-[#616161]">
+                                    {primaryContact?.role_title
+                                        ? `${primaryContact.role_title} at ${company.name}`
+                                        : company.name}
+                                </div>
+                            </div>
+                        </div>
+                        <Badge variant="emerald" dot>
+                            {portalStatusLabel}
+                        </Badge>
+                    </div>
+
+                    {/* Contact & Company Grid */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#616161]">
+                                Primary Contact
+                            </div>
+                            <div className="mt-2 space-y-1.5 text-[13px]">
+                                <div>
+                                    <span className="text-[#616161]">Name: </span>
+                                    <span className="font-medium text-[#303030]">
+                                        {primaryContact?.name || '—'}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-[#616161]">Email: </span>
+                                    <span className="font-medium text-[#303030]">
+                                        {profileEmail || '—'}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-[#616161]">Phone: </span>
+                                    <span className="font-medium text-[#303030]">
+                                        {profilePhone || '—'}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-[#616161]">Role: </span>
+                                    <span className="font-medium text-[#303030]">
+                                        {primaryContact?.role_title || 'Client'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#616161]">
+                                Organization Details
+                            </div>
+                            <div className="mt-2 space-y-1.5 text-[13px]">
+                                <div>
+                                    <span className="text-[#616161]">Company: </span>
+                                    <span className="font-medium text-[#303030]">
+                                        {company.name}
+                                    </span>
+                                </div>
+                                {company.industry && (
+                                    <div>
+                                        <span className="text-[#616161]">
+                                            Industry:{' '}
+                                        </span>
+                                        <span className="font-medium text-[#303030]">
+                                            {company.industry}
+                                        </span>
+                                    </div>
+                                )}
+                                {(company.domain || company.website) && (
+                                    <div>
+                                        <span className="text-[#616161]">
+                                            Domain:{' '}
+                                        </span>
+                                        <span className="font-medium text-[#303030]">
+                                            {company.domain || company.website}
+                                        </span>
+                                    </div>
+                                )}
+                                {[
+                                    company.address,
+                                    company.city,
+                                    company.country,
+                                    company.location,
+                                ].some(Boolean) && (
+                                    <div>
+                                        <span className="text-[#616161]">
+                                            Location:{' '}
+                                        </span>
+                                        <span className="font-medium text-[#303030]">
+                                            {[
+                                                company.address,
+                                                company.city,
+                                                company.country,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(', ') || company.location}
+                                        </span>
+                                    </div>
+                                )}
+                                {company.tax_id && (
+                                    <div>
+                                        <span className="text-[#616161]">
+                                            Tax ID:{' '}
+                                        </span>
+                                        <span className="font-medium text-[#303030]">
+                                            {company.tax_id}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Portal Permissions & Activity */}
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#616161]">
+                            Portal Access &amp; Summary
+                        </div>
+                        <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            {visibleTabs.map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => {
+                                        setActiveTab(tab.key);
+                                        setProfileModalOpen(false);
+                                    }}
+                                    className="rounded-lg border border-[#E3E3E3] bg-[#FAFAFA] px-3 py-2 text-left transition hover:border-[#008060]"
+                                >
+                                    <div className="truncate text-[11.5px] text-[#616161]">
+                                        {tab.label}
+                                    </div>
+                                    <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-[#303030]">
+                                        {tabCounts[tab.key]}
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E3E3] pt-2.5 text-[12px] text-[#616161]">
+                            <span>
+                                Managed by{' '}
+                                <strong className="text-[#303030]">{orgName}</strong>
+                            </span>
+                            <span>
+                                {portal.last_accessed_at
+                                    ? `Last accessed ${formatDate(portal.last_accessed_at)}`
+                                    : 'Active portal session'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </Modal>
 
             {/* Submit New Ticket Modal */}
             <Modal
@@ -1380,10 +3500,35 @@ export default function PublicPortal({
                                                         decisionNote,
                                                     )
                                                 }
-                                                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#FBC7CE] bg-[#FEE8EB] px-3.5 text-[13px] font-semibold text-[#8E1F0B] hover:opacity-90 disabled:opacity-50"
+                                                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#FBC7CE] bg-[#FEE8EB] px-3 text-[13px] font-semibold text-[#8E1F0B] hover:opacity-90 disabled:opacity-50"
                                             >
                                                 <XCircle className="h-4 w-4" />
-                                                Reject Quote
+                                                Decline Quote
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={respondingQuoteId === viewingQuote.id}
+                                                onClick={() =>
+                                                    handleQuoteRequestChanges(viewingQuote.id)
+                                                }
+                                                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 text-[13px] font-semibold text-[#303030] hover:bg-[#F7F7F7] disabled:opacity-50"
+                                            >
+                                                <MessageSquare className="h-4 w-4 text-[#616161]" />
+                                                Request Changes
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={respondingQuoteId === viewingQuote.id}
+                                                onClick={() => {
+                                                    setQuoteSigName(
+                                                        viewingQuote.contact?.name ?? '',
+                                                    );
+                                                    setQuoteSigOpen(true);
+                                                }}
+                                                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 text-[13px] font-semibold text-[#303030] hover:bg-[#F7F7F7] disabled:opacity-50"
+                                            >
+                                                <PenTool className="h-4 w-4 text-purple-600" />
+                                                e-Signature
                                             </button>
                                             <button
                                                 type="button"
@@ -1534,16 +3679,28 @@ export default function PublicPortal({
                             (viewingQuote.status === 'draft' ||
                                 viewingQuote.status === 'sent') && (
                                 <div>
-                                    <label className="mb-1 block text-[12.5px] font-medium text-[#303030]">
-                                        Optional Decision Note (attached when clicking Approve / Reject)
+                                    <label
+                                        htmlFor="portal-quote-decision-note"
+                                        className="mb-1 block text-[12.5px] font-medium text-[#303030]"
+                                    >
+                                        Decision Note / Change Request
                                     </label>
                                     <input
+                                        id="portal-quote-decision-note"
                                         type="text"
                                         value={decisionNote}
-                                        onChange={(e) => setDecisionNote(e.target.value)}
-                                        placeholder="e.g. Approved as scoped, or reason for rejection..."
+                                        onChange={(e) => {
+                                            setDecisionNote(e.target.value);
+                                            if (quoteChangeHint) setQuoteChangeHint(false);
+                                        }}
+                                        placeholder="Describe requested changes, approval note, or reason for declining..."
                                         className={inputClass}
                                     />
+                                    {quoteChangeHint && (
+                                        <p className="mt-1 text-[11.5px] text-amber-700">
+                                            Please enter the changes you would like to request above, then click Request Changes again.
+                                        </p>
+                                    )}
                                 </div>
                             )}
 
@@ -1555,6 +3712,100 @@ export default function PublicPortal({
                             />
                         </div>
                     </div>
+                )}
+            </Modal>
+
+            {/* Client Portal Quote e-Signature Modal */}
+            <Modal
+                open={quoteSigOpen && Boolean(viewingQuote)}
+                onClose={() => setQuoteSigOpen(false)}
+                title="Sign & Approve Quote"
+                subtitle={
+                    viewingQuote
+                        ? `${viewingQuote.number} · ${formatMoney(
+                              viewingQuote.total,
+                              viewingQuote.currency,
+                          )}`
+                        : ''
+                }
+                maxWidth="md"
+            >
+                {viewingQuote && (
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!quoteSigName.trim()) return;
+                            handleQuoteRespond(
+                                viewingQuote.id,
+                                'approve',
+                                decisionNote,
+                                quoteSigName,
+                                quoteSigMethod,
+                            );
+                        }}
+                        className="space-y-4"
+                    >
+                        <div className="flex gap-2">
+                            {(['typed', 'drawn'] as const).map((m) => (
+                                <button
+                                    key={m}
+                                    type="button"
+                                    onClick={() => setQuoteSigMethod(m)}
+                                    className={`flex-1 rounded-lg border px-3 py-1.5 text-[12px] font-semibold capitalize ${
+                                        quoteSigMethod === m
+                                            ? 'border-[#008060] bg-[#008060]/10 text-[#008060]'
+                                            : 'border-[#CCCCCC] bg-white text-[#616161]'
+                                    }`}
+                                >
+                                    {m === 'typed' ? 'Type Signature' : 'Draw / Pad'}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-[12.5px] font-medium text-[#303030]">
+                                Full Legal Name *
+                            </label>
+                            <input
+                                type="text"
+                                required
+                                value={quoteSigName}
+                                onChange={(e) => setQuoteSigName(e.target.value)}
+                                placeholder="Type your full name to sign"
+                                className={inputClass}
+                            />
+                            {quoteSigName.trim() && (
+                                <div className="mt-2 rounded-lg border border-[#E3E3E3] bg-[#F7F7F7] px-4 py-3 text-center font-serif text-[22px] italic text-[#303030]">
+                                    {quoteSigName}
+                                </div>
+                            )}
+                        </div>
+
+                        <p className="text-[11.5px] text-[#616161]">
+                            By signing, you authorize acceptance of {viewingQuote.number} and its stated terms.
+                        </p>
+
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setQuoteSigOpen(false)}
+                                className="h-9 rounded-lg border border-[#CCCCCC] bg-white px-4 text-[13px] font-medium text-[#303030] hover:bg-[#F7F7F7]"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={
+                                    respondingQuoteId === viewingQuote.id ||
+                                    !quoteSigName.trim()
+                                }
+                                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#008060] px-4 text-[13px] font-semibold text-white hover:bg-[#006e52] disabled:opacity-50"
+                            >
+                                <PenTool className="h-3.5 w-3.5" />
+                                Sign &amp; Approve
+                            </button>
+                        </div>
+                    </form>
                 )}
             </Modal>
 
@@ -2242,6 +4493,168 @@ export default function PublicPortal({
                                     </div>
                                 </div>
                             </form>
+                        )}
+                    </div>
+                )}
+            </Modal>
+            {/* Lease Agreement Terms Modal */}
+            <Modal
+                open={Boolean(viewingLeaseAgreement)}
+                onClose={() => setViewingLeaseAgreementId(null)}
+                title={
+                    viewingLeaseAgreement
+                        ? `${viewingLeaseAgreement.agreement_number} (v${viewingLeaseAgreement.version || 1})`
+                        : 'Lease Agreement Details'
+                }
+                subtitle={
+                    viewingLeaseAgreement?.property
+                        ? `${viewingLeaseAgreement.property.code} • ${viewingLeaseAgreement.property.name}`
+                        : undefined
+                }
+                maxWidth="xl"
+                footer={
+                    <button
+                        type="button"
+                        onClick={() => setViewingLeaseAgreementId(null)}
+                        className="h-9 rounded-lg border border-[#CCCCCC] bg-white px-4 text-[13px] font-medium text-[#303030] hover:bg-[#F7F7F7]"
+                    >
+                        Close
+                    </button>
+                }
+            >
+                {viewingLeaseAgreement && (
+                    <div className="space-y-4 text-[13.5px] text-[#303030]">
+                        <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F7] p-4 sm:grid-cols-2">
+                            <div>
+                                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#616161]">
+                                    Property &amp; Landlord
+                                </div>
+                                <div className="mt-1 font-semibold text-[#303030]">
+                                    {viewingLeaseAgreement.property?.name || '—'}
+                                </div>
+                                {viewingLeaseAgreement.property && (
+                                    <div className="text-[12.5px] text-[#616161]">
+                                        {[
+                                            viewingLeaseAgreement.property
+                                                .unit_number
+                                                ? `Unit ${viewingLeaseAgreement.property.unit_number}`
+                                                : null,
+                                            viewingLeaseAgreement.property
+                                                .building_name,
+                                            viewingLeaseAgreement.property
+                                                .address,
+                                            viewingLeaseAgreement.property.city,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' • ')}
+                                    </div>
+                                )}
+                                {(viewingLeaseAgreement.landlord_company ||
+                                    viewingLeaseAgreement.landlord_contact) && (
+                                    <div className="mt-1.5 text-[12px] text-[#616161]">
+                                        Landlord:{' '}
+                                        <strong className="text-[#303030]">
+                                            {viewingLeaseAgreement
+                                                .landlord_company?.name ||
+                                                viewingLeaseAgreement
+                                                    .landlord_contact?.name}
+                                        </strong>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="space-y-1.5 sm:text-right">
+                                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                                    <Badge
+                                        variant={
+                                            LEASE_AGREEMENT_VARIANTS[
+                                                viewingLeaseAgreement.status
+                                            ] ?? 'neutral'
+                                        }
+                                        dot
+                                    >
+                                        {formatLabel(
+                                            viewingLeaseAgreement.status,
+                                        )}
+                                    </Badge>
+                                    {renderDaysRemainingPill(
+                                        viewingLeaseAgreement.days_remaining,
+                                    )}
+                                </div>
+                                <div className="text-[15px] font-semibold text-[#008060]">
+                                    {formatMoney(
+                                        viewingLeaseAgreement.rental_amount,
+                                        viewingLeaseAgreement.currency,
+                                    )}{' '}
+                                    /{' '}
+                                    {formatLabel(
+                                        viewingLeaseAgreement.payment_frequency,
+                                    )}
+                                </div>
+                                {viewingLeaseAgreement.security_deposit && (
+                                    <div className="text-[12px] text-[#616161]">
+                                        Security Deposit:{' '}
+                                        <strong className="text-[#303030]">
+                                            {formatMoney(
+                                                viewingLeaseAgreement.security_deposit,
+                                                viewingLeaseAgreement.currency,
+                                            )}
+                                        </strong>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E3E3E3] bg-white p-3.5 text-[12.5px] sm:grid-cols-3">
+                            <div>
+                                <div className="text-[#616161]">Start Date</div>
+                                <div className="font-semibold text-[#303030]">
+                                    {formatDate(
+                                        viewingLeaseAgreement.start_date,
+                                    )}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-[#616161]">End Date</div>
+                                <div className="font-semibold text-[#303030]">
+                                    {formatDate(viewingLeaseAgreement.end_date)}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-[#616161]">
+                                    Renewal Date
+                                </div>
+                                <div className="font-semibold text-[#303030]">
+                                    {formatDate(
+                                        viewingLeaseAgreement.next_renewal_date ||
+                                            viewingLeaseAgreement.end_date,
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {viewingLeaseAgreement.renewal_terms && (
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5">
+                                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#616161]">
+                                    Renewal Terms
+                                </div>
+                                <p className="mt-1 whitespace-pre-line text-[13px] text-[#303030]">
+                                    {viewingLeaseAgreement.renewal_terms}
+                                </p>
+                            </div>
+                        )}
+
+                        {viewingLeaseAgreement.additional_conditions && (
+                            <div className="rounded-xl border border-[#E3E3E3] bg-white p-3.5">
+                                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#616161]">
+                                    Additional Conditions
+                                </div>
+                                <p className="mt-1 whitespace-pre-line text-[13px] text-[#303030]">
+                                    {
+                                        viewingLeaseAgreement.additional_conditions
+                                    }
+                                </p>
+                            </div>
                         )}
                     </div>
                 )}

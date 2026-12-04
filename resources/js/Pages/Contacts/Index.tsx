@@ -17,6 +17,7 @@ import {
     Users,
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
+import CallDialerModal from '@/Components/CallDialerModal';
 import Badge, { LeadStatusBadge } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
@@ -78,8 +79,9 @@ export default function ContactsIndex({
     emailTemplates = [],
     filters = {},
 }: ContactsIndexProps) {
-    const { currentRole } = usePage<PageProps>().props;
+    const { currentRole, moduleSetup } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
+    const propertiesEnabled = moduleSetup?.modules?.properties !== false;
 
     const contactList: Contact[] = Array.isArray(contacts)
         ? contacts
@@ -100,6 +102,7 @@ export default function ContactsIndex({
     const [modalOpen, setModalOpen] = useState(false);
     const [editingContact, setEditingContact] = useState<Contact | null>(null);
     const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
+    const [callingContact, setCallingContact] = useState<Contact | null>(null);
 
     // Quick Portal Password Setup modal state
     const [portalContact, setPortalContact] = useState<Contact | null>(null);
@@ -115,6 +118,7 @@ export default function ContactsIndex({
         email: '',
         phone: '',
         role_title: '',
+        property_role: '',
         company_id: '',
         owner_id: '',
         lead_status: 'new' as LeadStatus,
@@ -159,6 +163,7 @@ export default function ContactsIndex({
             email: '',
             phone: '',
             role_title: '',
+            property_role: '',
             company_id: '',
             owner_id: '',
             lead_status: 'new',
@@ -180,6 +185,7 @@ export default function ContactsIndex({
             email: contact.email ?? '',
             phone: contact.phone ?? '',
             role_title: contact.role_title ?? '',
+            property_role: contact.property_role ?? '',
             company_id: contact.company_id ? String(contact.company_id) : '',
             owner_id: contact.owner_id ? String(contact.owner_id) : '',
             lead_status: contact.lead_status ?? 'new',
@@ -246,6 +252,7 @@ export default function ContactsIndex({
             email: form.data.email || null,
             phone: form.data.phone || null,
             role_title: form.data.role_title || null,
+            property_role: propertiesEnabled ? form.data.property_role || null : undefined,
             company_id: form.data.company_id ? Number(form.data.company_id) : null,
             owner_id: form.data.owner_id ? Number(form.data.owner_id) : null,
             lead_status: form.data.lead_status,
@@ -368,34 +375,48 @@ export default function ContactsIndex({
 
     return (
         <AppLayout
-            title="Contacts"
+            title="All Contacts"
             subtitle="People, lead scores, lifecycle stages & customer intelligence"
             headerIcon={
-                <Users className="h-5 w-5 text-[var(--crm-text-muted)]" />
+                <Users className="h-4 w-4 text-white" />
             }
             headerActions={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                        href="/email-marketing"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        <Megaphone className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
-                        Email Marketing
-                    </Link>
-                    <Link
-                        href="/leads"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        <UserPlus className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
-                        Leads Pipeline
-                    </Link>
-                    <a
-                        href="/contacts/export.csv"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        <Download className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                        Export CSV
-                    </a>
+                    <div className="inline-flex items-center divide-x divide-[#747474] overflow-hidden rounded-full border border-[#747474] bg-white shadow-2xs">
+                        {canMutate && (
+                            <button
+                                type="button"
+                                onClick={openCreateModal}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                            >
+                                New
+                            </button>
+                        )}
+                        <Link
+                            href="/import?entity=contacts"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                        >
+                            Import
+                        </Link>
+                        <Link
+                            href="/email-marketing"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                        >
+                            Add to Campaign
+                        </Link>
+                        <Link
+                            href="/leads"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                        >
+                            Leads Pipeline
+                        </Link>
+                        <a
+                            href="/contacts/export.csv"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
+                        >
+                            Export CSV
+                        </a>
+                    </div>
                     {canMutate && (
                         <SplitActionImportButton
                             entity="contacts"
@@ -698,10 +719,15 @@ export default function ContactsIndex({
                                                             </span>
                                                         )}
                                                         {contact.phone && (
-                                                            <span className="inline-flex items-center gap-1">
-                                                                <Phone className="h-3 w-3" />
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setCallingContact(contact)}
+                                                                className="inline-flex items-center gap-1 hover:text-emerald-600 hover:underline"
+                                                                title={`Call ${contact.phone}`}
+                                                            >
+                                                                <Phone className="h-3 w-3 text-emerald-600" />
                                                                 {contact.phone}
-                                                            </span>
+                                                            </button>
                                                         )}
                                                     </div>
                                                 </td>
@@ -805,6 +831,22 @@ export default function ContactsIndex({
                                                             <button
                                                                 type="button"
                                                                 onClick={() =>
+                                                                    setCallingContact(
+                                                                        contact,
+                                                                    )
+                                                                }
+                                                                className="rounded-lg p-1.5 text-emerald-600 transition hover:bg-emerald-500/10"
+                                                                title={
+                                                                    contact.phone
+                                                                        ? `Call ${contact.phone}`
+                                                                        : 'Call / Log Call'
+                                                                }
+                                                            >
+                                                                <Phone className="h-3.5 w-3.5" />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
                                                                     openEditModal(contact)
                                                                 }
                                                                 className="rounded-lg p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
@@ -879,6 +921,14 @@ export default function ContactsIndex({
                 maxWidth="lg"
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="text-right text-[11px] text-[#444444]">
+                        <span className="text-[#BA0517]">*</span> = Required Information
+                    </div>
+
+                    <div className="rounded bg-[#F3F3F3] px-3 py-1.5 text-[14px] font-normal text-[#181818]">
+                        About
+                    </div>
+
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label className={labelClass}>Full Name *</label>
@@ -902,6 +952,31 @@ export default function ContactsIndex({
                                 className={inputClass}
                             />
                         </div>
+                        {propertiesEnabled && (
+                            <div>
+                                <label className={labelClass}>Property Role</label>
+                                <select
+                                    value={form.data.property_role}
+                                    onChange={(e) =>
+                                        form.setData('property_role', e.target.value)
+                                    }
+                                    className={inputClass}
+                                >
+                                    <option value="">None</option>
+                                    <option value="tenant">Tenant</option>
+                                    <option value="landlord">Landlord / Owner</option>
+                                    <option value="buyer">Buyer</option>
+                                    <option value="seller">Seller</option>
+                                    <option value="broker">Broker / Agent</option>
+                                    <option value="vendor">Vendor / Maintenance</option>
+                                    <option value="investor">Investor</option>
+                                </select>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="rounded bg-[#F3F3F3] px-3 py-1.5 text-[14px] font-normal text-[#181818]">
+                        Get in Touch
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1286,6 +1361,14 @@ export default function ContactsIndex({
                 contactLists={contactLists}
                 defaultAudienceType="contacts"
                 onSuccess={() => setSelectedIds([])}
+            />
+
+            <CallDialerModal
+                open={Boolean(callingContact)}
+                onClose={() => setCallingContact(null)}
+                contactId={callingContact?.id ?? 0}
+                contactName={callingContact?.name ?? ''}
+                contactPhone={callingContact?.phone}
             />
         </AppLayout>
     );

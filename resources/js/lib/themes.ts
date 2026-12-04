@@ -1,4 +1,4 @@
-import type { AdminTheme } from '@/types';
+import type { AdminTheme, AdminThemeFontFamily } from '@/types';
 
 export interface ThemePreset {
     id: string;
@@ -7,24 +7,35 @@ export interface ThemePreset {
     theme: AdminTheme;
 }
 
+export const FONT_FAMILY_STACKS: Record<AdminThemeFontFamily, string> = {
+    inter: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    plus_jakarta: "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif",
+    dm_sans: "'DM Sans', 'Inter', -apple-system, sans-serif",
+    system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    ibm_plex: "'IBM Plex Sans', 'Inter', -apple-system, sans-serif",
+    jetbrains_mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+};
+
 export const DEFAULT_ADMIN_THEME: AdminTheme = {
     preset: 'polaris-classic',
     mode: 'light',
-    sidebarBg: '#1A1A1A',
-    sidebarText: '#E3E3E3',
-    canvasBg: '#F1F1F1',
+    sidebarBg: '#102D84',
+    sidebarText: '#FFFFFF',
+    canvasBg: '#F3F3F3',
     cardBg: '#FFFFFF',
-    primaryColor: '#303030',
-    accentColor: '#008060',
-    radius: '12',
+    primaryColor: '#102D84',
+    accentColor: '#102D84',
+    radius: '8',
     density: 'compact',
+    fontFamily: 'inter',
+    fontSize: '14',
 };
 
 export const THEME_PRESETS: ThemePreset[] = [
     {
         id: 'polaris-classic',
-        name: 'Polaris Classic',
-        description: 'Deep charcoal sidebar with crisp light canvas and emerald accent',
+        name: 'Enterprise Navy & Blue',
+        description: 'Deep navy app rail paired with crisp white headers and bright blue actions',
         theme: { ...DEFAULT_ADMIN_THEME },
     },
     {
@@ -141,6 +152,14 @@ function relativeLuminance(hex: string): number {
 }
 
 export function normalizeTheme(theme?: Partial<AdminTheme> | null): AdminTheme {
+    if (
+        theme &&
+        (theme.preset === 'polaris-classic' || !theme.preset) &&
+        ((theme.sidebarBg === '#1A1A1A' && theme.primaryColor === '#303030') ||
+            (theme.sidebarBg === '#032D60' && theme.primaryColor === '#0176D3'))
+    ) {
+        return { ...DEFAULT_ADMIN_THEME };
+    }
     return {
         ...DEFAULT_ADMIN_THEME,
         ...(theme ?? {}),
@@ -187,8 +206,20 @@ export function applyAdminTheme(rawTheme?: Partial<AdminTheme> | null): void {
     root.style.setProperty('--crm-accent', theme.accentColor);
     root.style.setProperty('--crm-radius', `${theme.radius}px`);
 
+    const fontFamilyKey: AdminThemeFontFamily = theme.fontFamily ?? 'inter';
+    const fontStack = FONT_FAMILY_STACKS[fontFamilyKey] ?? FONT_FAMILY_STACKS.inter;
+    const fontSizePx = `${theme.fontSize ?? '14'}px`;
+    root.style.setProperty('--crm-font-sans', fontStack);
+    root.style.fontFamily = fontStack;
+    root.style.fontSize = fontSizePx;
+    if (document.body) {
+        document.body.style.fontFamily = fontStack;
+    }
+
     root.dataset.themeMode = theme.mode;
     root.dataset.density = theme.density;
+    root.dataset.fontFamily = fontFamilyKey;
+    root.dataset.fontSize = theme.fontSize ?? '14';
 
     if (isDark) {
         root.classList.add('dark');

@@ -9,27 +9,80 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme-mode="dark"], [data-theme-mode="dark"] *));
 
 @theme {
-    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html,
+body {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+@layer base {
+    h1,
+    h2 {
+        font-weight: 700;
+        letter-spacing: -0.02em;
+    }
+
+    th {
+        font-weight: 600;
+    }
+
+    aside,
+    nav,
+    [role="toolbar"] {
+        line-height: 1.25;
+    }
+}
+
+.fluent-page-title {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.fluent-card-title {
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.fluent-body {
+    font-weight: 400;
+    line-height: 1.5;
+}
+
+.fluent-compact {
+    line-height: 1.25;
+}
+
+.tabular-nums,
+table td,
+.polaris-kpi {
+    font-variant-numeric: tabular-nums;
 }
 
 /* Polaris Classic default CSS tokens */
 :root {
-    --crm-canvas: #F1F1F1;
+    --crm-canvas: #F3F3F3;
     --crm-surface: #FFFFFF;
-    --crm-surface-muted: #F7F7F7;
-    --crm-border: #E3E3E3;
-    --crm-border-strong: #CCCCCC;
-    --crm-text: #303030;
-    --crm-text-muted: #616161;
-    --crm-sidebar-bg: #1A1A1A;
-    --crm-sidebar-surface: #303030;
-    --crm-sidebar-text: #E3E3E3;
-    --crm-sidebar-muted: #B5B5B5;
-    --crm-primary: #303030;
+    --crm-surface-muted: #F3F3F3;
+    --crm-border: #DDDBDA;
+    --crm-border-strong: #C9C7C5;
+    --crm-text: #181818;
+    --crm-text-muted: #444444;
+    --crm-sidebar-bg: #102D84;
+    --crm-sidebar-surface: #1A3FA6;
+    --crm-sidebar-text: #FFFFFF;
+    --crm-sidebar-muted: #C2D1F0;
+    --crm-primary: #102D84;
     --crm-primary-fg: #FFFFFF;
-    --crm-accent: #008060;
-    --crm-radius: 12px;
+    --crm-accent: #102D84;
+    --crm-radius: 8px;
     --crm-row-py: 0.625rem;
     --crm-card-pad: 1rem;
 }
@@ -88,118 +141,123 @@
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
 }
 
-/* Gracefully adapt un-redesigned legacy slate-dark surfaces when in Light mode */
+/* Gracefully adapt un-redesigned legacy slate-dark surfaces when in Light mode (excluding live Page Builder canvas) */
 :where([data-theme-mode="light"], :root:not([data-theme-mode="dark"])) .crm-main-canvas {
-    & .bg-slate-900,
-    & .bg-slate-900\/95,
-    & .bg-slate-900\/90,
-    & .bg-slate-900\/85,
-    & .bg-slate-900\/80,
-    & .bg-slate-900\/75,
-    & .bg-slate-900\/70,
-    & .bg-slate-900\/60,
-    & .bg-slate-900\/50,
-    & .bg-slate-900\/40 {
+    & :is(
+        .bg-slate-900,
+        .bg-slate-900\/95,
+        .bg-slate-900\/90,
+        .bg-slate-900\/85,
+        .bg-slate-900\/80,
+        .bg-slate-900\/75,
+        .bg-slate-900\/70,
+        .bg-slate-900\/60,
+        .bg-slate-900\/50,
+        .bg-slate-900\/40
+    ):not(.fixed):not([data-pb-live-canvas] *) {
         background-color: var(--crm-surface) !important;
         box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
     }
 
-    & .bg-slate-950,
-    & .bg-slate-950\/90,
-    & .bg-slate-950\/80,
-    & .bg-slate-950\/70,
-    & .bg-slate-950\/60,
-    & .bg-slate-950\/50,
-    & .bg-slate-950\/40,
-    & .bg-slate-800,
-    & .bg-slate-800\/80,
-    & .bg-slate-800\/70,
-    & .bg-slate-800\/60,
-    & .bg-slate-800\/50 {
+    & :is(
+        .bg-slate-950,
+        .bg-slate-950\/90,
+        .bg-slate-950\/80,
+        .bg-slate-950\/70,
+        .bg-slate-950\/60,
+        .bg-slate-950\/50,
+        .bg-slate-950\/40,
+        .bg-slate-800,
+        .bg-slate-800\/80,
+        .bg-slate-800\/70,
+        .bg-slate-800\/60,
+        .bg-slate-800\/50
+    ):not(.fixed):not([data-pb-live-canvas] *) {
         background-color: var(--crm-surface-muted) !important;
     }
 
-    & .border-slate-800,
-    & .border-slate-800\/80,
-    & .border-slate-800\/70,
-    & .border-slate-800\/60,
-    & .border-slate-700,
-    & .border-slate-700\/80 {
+    & :is(
+        .border-slate-800,
+        .border-slate-800\/80,
+        .border-slate-800\/70,
+        .border-slate-800\/60,
+        .border-slate-700,
+        .border-slate-700\/80
+    ):not([data-pb-live-canvas] *) {
         border-color: var(--crm-border) !important;
     }
 
-    & .divide-slate-800 > :not(:last-child),
-    & .divide-slate-800\/70 > :not(:last-child) {
+    & .divide-slate-800:not([data-pb-live-canvas] *) > :not(:last-child),
+    & .divide-slate-800\/70:not([data-pb-live-canvas] *) > :not(:last-child) {
         border-color: var(--crm-border) !important;
     }
 
-    & .text-white:not([class*="bg-indigo-500"]):not([class*="bg-indigo-600"]):not([class*="bg-emerald-500"]):not([class*="bg-emerald-600"]):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]):not([class*="bg-amber-500"]):not([class*="bg-sky-500"]):not([class*="bg-violet-500"]):not([class*="bg-violet-600"]):not([style*="background"]),
-    & .text-slate-100,
-    & .text-slate-200 {
+    & :is(.text-slate-100, .text-slate-200):not([data-pb-live-canvas] *) {
         color: var(--crm-text) !important;
     }
 
-    & .text-slate-300 {
+    & :is(button, a, span)[class*="bg-[#102D84]"]:not([class*="bg-[#102D84]/"]):not([data-pb-live-canvas] *),
+    & :is(button, a, span)[class*="bg-[#0176D3]"]:not([class*="bg-[#0176D3]/"]):not([data-pb-live-canvas] *),
+    & :is(button, a, span)[class*="bg-[var(--crm-primary)]"]:not([class*="bg-[var(--crm-primary)]/"]):not([data-pb-live-canvas] *) {
+        color: #FFFFFF !important;
+    }
+
+    & .text-slate-300:not([data-pb-live-canvas] *) {
         color: #4A4A4A !important;
     }
 
-    & .text-slate-400,
-    & .text-slate-500 {
+    & :is(.text-slate-400, .text-slate-500):not([data-pb-live-canvas] *) {
         color: var(--crm-text-muted) !important;
     }
 
-    & .text-indigo-400,
-    & .text-indigo-300 {
+    & :is(.text-indigo-400, .text-indigo-300):not([data-pb-live-canvas] *) {
         color: var(--crm-accent) !important;
     }
 
-    & .text-indigo-200 {
+    & .text-indigo-200:not([data-pb-live-canvas] *) {
         color: #3730A3 !important;
     }
 
-    & .text-emerald-400,
-    & .text-emerald-300 {
+    & :is(.text-emerald-400, .text-emerald-300):not([data-pb-live-canvas] *) {
         color: #0C5132 !important;
     }
 
-    & .text-amber-400,
-    & .text-amber-300 {
+    & :is(.text-amber-400, .text-amber-300):not([data-pb-live-canvas] *) {
         color: #66460D !important;
     }
 
-    & .text-rose-400,
-    & .text-rose-300 {
+    & :is(.text-rose-400, .text-rose-300):not([data-pb-live-canvas] *) {
         color: #8E1F0B !important;
     }
 
-    & .text-sky-400,
-    & .text-sky-300 {
+    & :is(.text-sky-400, .text-sky-300):not([data-pb-live-canvas] *) {
         color: #0369A1 !important;
     }
 
-    & :is(input, select, textarea).bg-slate-950,
-    & :is(input, select, textarea).bg-slate-900 {
+    & :is(input, select, textarea):is(.bg-slate-950, .bg-slate-900):not([data-pb-live-canvas] *) {
         background-color: var(--crm-surface) !important;
         border-color: var(--crm-border-strong) !important;
         color: var(--crm-text) !important;
     }
 
-    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]),
-    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]) {
+    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]):not([data-pb-live-canvas] *),
+    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]):not([data-pb-live-canvas] *) {
         background-color: var(--crm-primary) !important;
         color: var(--crm-primary-fg) !important;
     }
 
-    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]) .text-white,
-    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]) .text-white {
+    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]):not([data-pb-live-canvas] *) .text-white,
+    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]):not([data-pb-live-canvas] *) .text-white {
         color: var(--crm-primary-fg) !important;
     }
 
-    & .hover\:bg-slate-800:hover,
-    & .hover\:bg-slate-800\/80:hover,
-    & .hover\:bg-slate-800\/70:hover,
-    & .hover\:bg-slate-800\/60:hover,
-    & .hover\:bg-slate-800\/50:hover {
+    & :is(
+        .hover\:bg-slate-800,
+        .hover\:bg-slate-800\/80,
+        .hover\:bg-slate-800\/70,
+        .hover\:bg-slate-800\/60,
+        .hover\:bg-slate-800\/50
+    ):not([data-pb-live-canvas] *):hover {
         background-color: var(--crm-surface-muted) !important;
     }
 }
@@ -221,4 +279,13 @@
 
 .crm-live-enter {
     animation: crmLiveTransformIn 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
 }

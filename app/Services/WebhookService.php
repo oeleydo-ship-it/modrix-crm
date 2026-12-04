@@ -56,7 +56,7 @@ class WebhookService
             $signature = hash_hmac('sha256', $jsonBody, (string) $webhook->secret_prefix);
 
             try {
-                Http::timeout(3)
+                $res = Http::timeout(4)
                     ->withHeaders([
                         'Content-Type' => 'application/json',
                         'X-Modrix-Event' => $event,
@@ -64,7 +64,19 @@ class WebhookService
                     ])
                     ->withBody($jsonBody, 'application/json')
                     ->post($webhook->url);
+
+                $webhook->updateQuietly([
+                    'last_triggered_at' => now(),
+                    'last_status_code' => $res->status(),
+                    'last_error' => $res->successful() ? null : 'HTTP '.$res->status(),
+                ]);
             } catch (Throwable $e) {
+                $webhook->updateQuietly([
+                    'last_triggered_at' => now(),
+                    'last_status_code' => null,
+                    'last_error' => mb_substr($e->getMessage(), 0, 480),
+                ]);
+
                 Log::warning('Webhook delivery failed', [
                     'webhook_id' => $webhook->id,
                     'event' => $event,

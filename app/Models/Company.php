@@ -18,6 +18,7 @@ class Company extends Model
         'phone',
         'email',
         'industry',
+        'company_type',
         'size',
         'arr',
         'location',
@@ -93,5 +94,10 @@ class Company extends Model
     public function vaultItems(): HasMany
     {
         return $this->hasMany(CompanyVaultItem::class);
+    }
+
+    public function properties(): HasMany
+    {
+        return $this->hasMany(Property::class, 'owner_company_id');
     }
 }

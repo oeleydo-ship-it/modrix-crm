@@ -11,6 +11,10 @@ use App\Models\Invoice;
 use App\Models\Organization;
 use App\Models\PortalComment;
 use App\Models\Project;
+use App\Models\Property;
+use App\Models\PropertyAgreement;
+use App\Models\PropertyMaintenance;
+use App\Models\PropertyPayment;
 use App\Models\Quote;
 use App\Models\Ticket;
 use App\Models\WorkspacePaymentGateway;
@@ -24,6 +28,7 @@ use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -443,7 +448,7 @@ class ClientPortalController extends Controller
         }
 
         $authenticatedContact = $isClientAuthenticated && $sessionContactId > 0
-            ? Contact::withoutGlobalScopes()->find($sessionContactId, ['id', 'name', 'email', 'role_title'])
+            ? Contact::withoutGlobalScopes()->find($sessionContactId, ['id', 'name', 'email', 'phone', 'role_title'])
             : null;
 
         TenantContext::set($portal->organization);
@@ -541,6 +546,207 @@ class ClientPortalController extends Controller
                     'created_at',
                 ]);
 
+            $propertiesModuleEnabled = (bool) ($portal->organization->resolvedModuleSetup()['modules']['properties'] ?? true);
+            $rentedProperties = [];
+            $ownedProperties = [];
+            $leaseAgreements = [];
+            $rentPayments = [];
+            $propertyMaintenances = [];
+
+            if ($propertiesModuleEnabled) {
+                $today = Carbon::today();
+                $targetCompanyId = $portal->company_id ? (int) $portal->company_id : null;
+
+                $contactIds = collect([$authenticatedContact?->id, $portal->contact_id])
+                    ->filter()
+                    ->map(fn ($id) => (int) $id);
+
+                if ($targetCompanyId) {
+                    $companyContactIds = Contact::query()
+                        ->where('company_id', $targetCompanyId)
+                        ->pluck('id')
+                        ->map(fn ($id) => (int) $id);
+                    $contactIds = $contactIds->merge($companyContactIds);
+                }
+
+                $contactIds = $contactIds->unique()->values()->all();
+
+                $rentedCollection = Property::query()
+                    ->where(function ($q) use ($contactIds, $targetCompanyId) {
+                        $hasClause = false;
+                        if (! empty($contactIds)) {
+                            $q->whereIn('tenant_contact_id', $contactIds);
+                            $hasClause = true;
+                        }
+                        if (! empty($contactIds) || $targetCompanyId) {
+                            $method = $hasClause ? 'orWhereHas' : 'whereHas';
+                            $q->{$method}('agreements', function ($aq) use ($contactIds, $targetCompanyId) {
+                                $aq->whereIn('status', PropertyAgreement::ACTIVE_STATUSES)
+                                    ->where(function ($sq) use ($contactIds, $targetCompanyId) {
+                                        if (! empty($contactIds)) {
+                                            $sq->whereIn('tenant_contact_id', $contactIds);
+                                            if ($targetCompanyId) {
+                                                $sq->orWhere('tenant_company_id', $targetCompanyId);
+                                            }
+                                        } elseif ($targetCompanyId) {
+                                            $sq->where('tenant_company_id', $targetCompanyId);
+                                        }
+                                    });
+                            });
+                        } else {
+                            $q->whereRaw('1 = 0');
+                        }
+                    })
+                    ->with([
+                        'currentAgreement',
+                        'ownerCompany:id,name',
+                        'ownerContact:id,name,email,phone',
+                    ])
+                    ->latest('id')
+                    ->get()
+                    ->each(function (Property $prop) use ($today) {
+                        $endDate = $prop->currentAgreement?->end_date ?? $prop->lease_end_date;
+                        $prop->setAttribute(
+                            'days_until_expiry',
+                            $endDate ? (int) $today->diffInDays(Carbon::parse($endDate)->startOfDay(), false) : null
+                        );
+                    });
+
+                $ownedCollection = Property::query()
+                    ->where(function ($q) use ($contactIds, $targetCompanyId) {
+                        $hasClause = false;
+                        if (! empty($contactIds)) {
+                            $q->whereIn('owner_contact_id', $contactIds);
+                            $hasClause = true;
+                        }
+                        if ($targetCompanyId) {
+                            $method = $hasClause ? 'orWhere' : 'where';
+                            $q->{$method}('owner_company_id', $targetCompanyId);
+                            $hasClause = true;
+                        }
+                        if (! empty($contactIds) || $targetCompanyId) {
+                            $method = $hasClause ? 'orWhereHas' : 'whereHas';
+                            $q->{$method}('owners', function ($oq) use ($contactIds, $targetCompanyId) {
+                                $oq->where(function ($sq) use ($contactIds, $targetCompanyId) {
+                                    if (! empty($contactIds)) {
+                                        $sq->whereIn('contact_id', $contactIds);
+                                        if ($targetCompanyId) {
+                                            $sq->orWhere('company_id', $targetCompanyId);
+                                        }
+                                    } elseif ($targetCompanyId) {
+                                        $sq->where('company_id', $targetCompanyId);
+                                    }
+                                });
+                            });
+                        } else {
+                            $q->whereRaw('1 = 0');
+                        }
+                    })
+                    ->with([
+                        'currentAgreement',
+                        'tenantContact:id,name,email,phone',
+                    ])
+                    ->latest('id')
+                    ->get();
+
+                $agreementsCollection = PropertyAgreement::query()
+                    ->where(function ($q) use ($contactIds, $targetCompanyId) {
+                        $hasClause = false;
+                        if (! empty($contactIds)) {
+                            $q->whereIn('tenant_contact_id', $contactIds)
+                                ->orWhereIn('landlord_contact_id', $contactIds);
+                            $hasClause = true;
+                        }
+                        if ($targetCompanyId) {
+                            if ($hasClause) {
+                                $q->orWhere('tenant_company_id', $targetCompanyId)
+                                    ->orWhere('landlord_company_id', $targetCompanyId);
+                            } else {
+                                $q->where('tenant_company_id', $targetCompanyId)
+                                    ->orWhere('landlord_company_id', $targetCompanyId);
+                                $hasClause = true;
+                            }
+                        }
+                        if (! $hasClause) {
+                            $q->whereRaw('1 = 0');
+                        }
+                    })
+                    ->with([
+                        'property:id,code,name,property_type,status,unit_number,building_name,address,city,country,currency',
+                        'landlordCompany:id,name',
+                        'landlordContact:id,name',
+                        'tenantCompany:id,name',
+                        'tenantContact:id,name',
+                    ])
+                    ->orderByDesc('start_date')
+                    ->orderByDesc('version')
+                    ->orderByDesc('id')
+                    ->get();
+
+                $agreementIds = $agreementsCollection->pluck('id')->all();
+
+                $paymentsCollection = (! empty($contactIds) || ! empty($agreementIds))
+                    ? PropertyPayment::query()
+                        ->where(function ($q) use ($contactIds, $agreementIds) {
+                            $hasClause = false;
+                            if (! empty($contactIds)) {
+                                $q->whereIn('tenant_contact_id', $contactIds);
+                                $hasClause = true;
+                            }
+                            if (! empty($agreementIds)) {
+                                $method = $hasClause ? 'orWhereIn' : 'whereIn';
+                                $q->{$method}('agreement_id', $agreementIds);
+                            }
+                        })
+                        ->with([
+                            'property:id,code,name,unit_number,city,currency',
+                            'agreement:id,agreement_number,rental_type,version',
+                            'invoice:id,number,status,total,amount_paid,payment_token',
+                        ])
+                        ->orderBy('due_date')
+                        ->orderBy('id')
+                        ->get()
+                    : collect();
+
+                $relatedPropertyIds = $rentedCollection->pluck('id')
+                    ->merge($ownedCollection->pluck('id'))
+                    ->merge($agreementsCollection->pluck('property_id'))
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $maintenancesCollection = ! empty($relatedPropertyIds)
+                    ? PropertyMaintenance::query()
+                        ->whereIn('property_id', $relatedPropertyIds)
+                        ->with([
+                            'property:id,code,name,unit_number,city',
+                        ])
+                        ->orderByDesc('reported_date')
+                        ->orderByDesc('id')
+                        ->get([
+                            'id',
+                            'org_id',
+                            'property_id',
+                            'category',
+                            'title',
+                            'description',
+                            'priority',
+                            'status',
+                            'reported_date',
+                            'scheduled_date',
+                            'completion_date',
+                            'created_at',
+                        ])
+                    : collect();
+
+                $rentedProperties = $rentedCollection;
+                $ownedProperties = $ownedCollection;
+                $leaseAgreements = $agreementsCollection;
+                $rentPayments = $paymentsCollection;
+                $propertyMaintenances = $maintenancesCollection;
+            }
+
             return Inertia::render('Portals/PublicPortal', [
                 'portal' => [
                     'id' => $portal->id,
@@ -566,6 +772,12 @@ class ClientPortalController extends Controller
                 'contracts' => $contracts,
                 'tickets' => $tickets,
                 'files' => $files,
+                'propertiesModuleEnabled' => $propertiesModuleEnabled,
+                'rentedProperties' => $rentedProperties,
+                'ownedProperties' => $ownedProperties,
+                'leaseAgreements' => $leaseAgreements,
+                'rentPayments' => $rentPayments,
+                'propertyMaintenances' => $propertyMaintenances,
             ]);
         } finally {
             TenantContext::clear();
@@ -592,6 +804,8 @@ class ClientPortalController extends Controller
             $validated = $request->validate([
                 'action' => ['required', Rule::in(['accept', 'approve', 'decline', 'reject'])],
                 'comment' => ['nullable', 'string', 'max:2000'],
+                'signer_name' => ['nullable', 'string', 'max:160'],
+                'signature_method' => ['nullable', Rule::in(['typed', 'drawn'])],
             ]);
 
             if (in_array($quoteModel->status, ['accepted', 'declined'], true)) {
@@ -605,6 +819,12 @@ class ClientPortalController extends Controller
             ]);
 
             $commentBody = trim((string) ($validated['comment'] ?? ''));
+            $signerName = trim((string) ($validated['signer_name'] ?? ''));
+            $sigMethod = (string) ($validated['signature_method'] ?? 'typed');
+            if ($signerName !== '') {
+                $sigLine = "E-Signature recorded by {$signerName} ({$sigMethod}).";
+                $commentBody = $commentBody !== '' ? "{$sigLine}\n{$commentBody}" : $sigLine;
+            }
             $actor = $this->resolvePortalActor($request, $portal);
             if ($commentBody !== '') {
                 PortalComment::create([
@@ -1098,9 +1318,9 @@ class ClientPortalController extends Controller
     {
         $portal = ClientPortal::withoutGlobalScopes()
             ->with([
-                'organization:id,name,slug,logo_path',
+                'organization:id,name,slug,logo_path,settings,module_setup',
                 'company:id,name,domain,industry,location,address,city,country,phone,email,tax_id',
-                'contact:id,name,email,role_title',
+                'contact:id,name,email,phone,role_title',
             ])
             ->where('token', $token)
             ->first();

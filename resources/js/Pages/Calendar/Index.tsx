@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     Calendar as CalendarIcon,
+    Check,
     ChevronLeft,
     ChevronRight,
     Clock,
+    Copy,
     ExternalLink,
     MapPin,
     Plus,
@@ -12,7 +14,9 @@ import {
     Settings2,
     Trash2,
     Users,
+    Video,
 } from 'lucide-react';
+import axios from 'axios';
 import Badge, { type BadgeVariant } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import AppLayout from '@/Layouts/AppLayout';
@@ -25,6 +29,7 @@ import type {
     CalendarMember,
     CalendarSelectOption,
     CalendarViewMode,
+    MeetingProviderType,
 } from '@/types/calendar';
 
 interface CalendarIndexProps {
@@ -202,12 +207,96 @@ export default function CalendarIndex({
         ends_at: `${todayKey}T10:00`,
         all_day: false,
         location: '',
+        meeting_provider: '' as '' | MeetingProviderType,
+        meeting_url: '',
+        meeting_id: '',
+        meeting_passcode: '',
         contact_id: '' as string | number,
         deal_id: '' as string | number,
         project_id: '' as string | number,
         attendees: [] as number[],
         reminder_minutes: '15' as string,
     });
+
+    // Dedicated Instant / Scheduled Online Meeting (Zoom, Google Meet, Microsoft Teams) modal
+    const [onlineMeetingOpen, setOnlineMeetingOpen] = useState(false);
+    const [onlineProvider, setOnlineProvider] = useState<MeetingProviderType>('zoom');
+    const [onlineMode, setOnlineMode] = useState<'instant' | 'schedule'>('instant');
+    const [onlineTitle, setOnlineTitle] = useState('');
+    const [onlineStartsAt, setOnlineStartsAt] = useState(`${todayKey}T10:00`);
+    const [onlineDuration, setOnlineDuration] = useState(30);
+    const [onlineContactId, setOnlineContactId] = useState<string>('');
+    const [onlineDealId, setOnlineDealId] = useState<string>('');
+    const [onlineProjectId, setOnlineProjectId] = useState<string>('');
+    const [onlineAttendees, setOnlineAttendees] = useState<number[]>([]);
+    const [onlineDesc, setOnlineDesc] = useState('');
+    const [creatingOnline, setCreatingOnline] = useState(false);
+    const [createdOnlineRoom, setCreatedOnlineRoom] = useState<{
+        provider_label: string;
+        meeting_url: string;
+        meeting_id: string;
+        meeting_passcode: string | null;
+    } | null>(null);
+    const [copiedLink, setCopiedLink] = useState<string | null>(null);
+    const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
+
+    const copyMeetingLink = (url: string) => {
+        navigator.clipboard?.writeText(url);
+        setCopiedLink(url);
+        setTimeout(() => setCopiedLink(null), 1800);
+    };
+
+    const openOnlineMeetingModal = (provider: MeetingProviderType = 'zoom') => {
+        setOnlineProvider(provider);
+        setOnlineMode('instant');
+        setOnlineTitle(
+            provider === 'zoom'
+                ? 'Zoom Meeting'
+                : provider === 'google_meet'
+                  ? 'Google Meet Session'
+                  : 'Microsoft Teams Meeting',
+        );
+        setOnlineStartsAt(`${todayKey}T10:00`);
+        setOnlineDuration(30);
+        setOnlineContactId('');
+        setOnlineDealId('');
+        setOnlineProjectId('');
+        setOnlineAttendees([]);
+        setOnlineDesc('');
+        setCreatedOnlineRoom(null);
+        setOnlineMeetingOpen(true);
+    };
+
+    const handleCreateOnlineMeeting = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!canEdit || creatingOnline) return;
+        setCreatingOnline(true);
+        setCreatedOnlineRoom(null);
+        try {
+            const res = await axios.post(
+                '/calendar/online-meetings',
+                {
+                    provider: onlineProvider,
+                    mode: onlineMode,
+                    title: onlineTitle,
+                    starts_at: onlineMode === 'schedule' ? onlineStartsAt : null,
+                    duration_minutes: onlineDuration,
+                    contact_id: onlineContactId ? Number(onlineContactId) : null,
+                    deal_id: onlineDealId ? Number(onlineDealId) : null,
+                    project_id: onlineProjectId ? Number(onlineProjectId) : null,
+                    attendees: onlineAttendees,
+                    description: onlineDesc,
+                },
+                { headers: { Accept: 'application/json' } },
+            );
+            if (res.data?.ok && res.data.room) {
+                setCreatedOnlineRoom(res.data.room);
+                router.reload({ only: ['items'] });
+            }
+        } finally {
+            setCreatingOnline(false);
+        }
+    };
 
     const filteredItems = useMemo(
         () => items.filter((item) => activeTypes.has(item.type)),
@@ -364,6 +453,10 @@ export default function CalendarIndex({
             ends_at: `${dateKey}T10:00`,
             all_day: false,
             location: '',
+            meeting_provider: '',
+            meeting_url: '',
+            meeting_id: '',
+            meeting_passcode: '',
             contact_id: '',
             deal_id: '',
             project_id: '',
@@ -387,6 +480,10 @@ export default function CalendarIndex({
                 : '',
             all_day: ev.all_day,
             location: ev.location ?? '',
+            meeting_provider: (ev.meeting_provider ?? '') as '' | MeetingProviderType,
+            meeting_url: ev.meeting_url ?? '',
+            meeting_id: ev.meeting_id ?? '',
+            meeting_passcode: ev.meeting_passcode ?? '',
             contact_id: ev.contact_id ?? '',
             deal_id: ev.deal_id ?? '',
             project_id: ev.project_id ?? '',
@@ -415,6 +512,10 @@ export default function CalendarIndex({
 
         form.transform((data) => ({
             ...data,
+            meeting_provider: data.meeting_provider || null,
+            meeting_url: data.meeting_url || null,
+            meeting_id: data.meeting_id || null,
+            meeting_passcode: data.meeting_passcode || null,
             contact_id: data.contact_id ? Number(data.contact_id) : null,
             deal_id: data.deal_id ? Number(data.deal_id) : null,
             project_id: data.project_id ? Number(data.project_id) : null,
@@ -503,14 +604,24 @@ export default function CalendarIndex({
                         Sync Now
                     </button>
                     {canEdit && (
-                        <button
-                            type="button"
-                            onClick={() => openCreateModal(todayKey)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
-                        >
-                            <Plus className="h-3.5 w-3.5" />
-                            New Event
-                        </button>
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => openOnlineMeetingModal('zoom')}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-[12.5px] font-semibold text-indigo-800 transition hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-200"
+                            >
+                                <Video className="h-3.5 w-3.5" />
+                                Online Meeting
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => openCreateModal(todayKey)}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
+                            >
+                                <Plus className="h-3.5 w-3.5" />
+                                New Event
+                            </button>
+                        </>
                     )}
                 </div>
             }
@@ -664,7 +775,10 @@ export default function CalendarIndex({
                                         )}
                                     </div>
                                     <div className="space-y-1">
-                                        {dayItems.slice(0, 4).map((item) => {
+                                        {(expandedDates[key]
+                                            ? dayItems
+                                            : dayItems.slice(0, 4)
+                                        ).map((item) => {
                                             const meta = TYPE_META[item.type];
                                             const draggable =
                                                 item.source === 'event' &&
@@ -707,9 +821,21 @@ export default function CalendarIndex({
                                             );
                                         })}
                                         {dayItems.length > 4 && (
-                                            <div className="px-1 text-[11px] font-medium text-[var(--crm-text-muted)]">
-                                                +{dayItems.length - 4} more
-                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setExpandedDates((prev) => ({
+                                                        ...prev,
+                                                        [key]: !prev[key],
+                                                    }));
+                                                }}
+                                                className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-semibold text-[var(--crm-accent)] transition hover:bg-[var(--crm-accent)]/10"
+                                            >
+                                                {expandedDates[key]
+                                                    ? 'Show less'
+                                                    : `+${dayItems.length - 4} more`}
+                                            </button>
                                         )}
                                     </div>
                                 </div>
@@ -921,6 +1047,19 @@ export default function CalendarIndex({
                                                             <span className="truncate text-[14px] font-medium text-[var(--crm-text)]">
                                                                 {item.title}
                                                             </span>
+                                                            {item.meta.meeting_url && (
+                                                                <a
+                                                                    href={item.meta.meeting_url}
+                                                                    target="_blank"
+                                                                    rel="noreferrer"
+                                                                    onClick={(e) => e.stopPropagation()}
+                                                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-accent)]/30 bg-[var(--crm-accent)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--crm-accent)] hover:bg-[var(--crm-accent)]/20"
+                                                                >
+                                                                    <Video className="h-3 w-3" />
+                                                                    Join {item.meta.meeting_provider_label || 'Meeting'}
+                                                                    <ExternalLink className="h-2.5 w-2.5" />
+                                                                </a>
+                                                            )}
                                                         </div>
                                                         <div className="mt-1 flex flex-wrap items-center gap-3 text-[13px] text-[var(--crm-text-muted)]">
                                                             {item.meta
@@ -1124,6 +1263,28 @@ export default function CalendarIndex({
                             />
                         </div>
                         <div>
+                            <label className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-[var(--crm-text)]">
+                                <Video className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                Online Video Meeting
+                            </label>
+                            <select
+                                disabled={!canEdit}
+                                value={form.data.meeting_provider}
+                                onChange={(e) =>
+                                    form.setData(
+                                        'meeting_provider',
+                                        e.target.value as '' | MeetingProviderType,
+                                    )
+                                }
+                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
+                            >
+                                <option value="">None (In-person / Custom)</option>
+                                <option value="zoom">Zoom Meeting</option>
+                                <option value="google_meet">Google Meet</option>
+                                <option value="microsoft_teams">Microsoft Teams</option>
+                            </select>
+                        </div>
+                        <div>
                             <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
                                 Reminder
                             </label>
@@ -1147,6 +1308,68 @@ export default function CalendarIndex({
                             </select>
                         </div>
                     </div>
+
+                    {form.data.meeting_url && (
+                        <div className="rounded-lg border border-[var(--crm-accent)]/30 bg-[var(--crm-accent)]/5 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--crm-text)]">
+                                        <Video className="h-4 w-4 text-[var(--crm-accent)]" />
+                                        <span>
+                                            {form.data.meeting_provider === 'zoom'
+                                                ? 'Zoom Meeting'
+                                                : form.data.meeting_provider === 'google_meet'
+                                                  ? 'Google Meet'
+                                                  : form.data.meeting_provider === 'microsoft_teams'
+                                                    ? 'Microsoft Teams'
+                                                    : 'Online Video Meeting'}
+                                        </span>
+                                        {form.data.meeting_id && (
+                                            <span className="rounded bg-[var(--crm-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--crm-text-muted)]">
+                                                ID: {form.data.meeting_id}
+                                            </span>
+                                        )}
+                                        {form.data.meeting_passcode && (
+                                            <span className="rounded bg-[var(--crm-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--crm-text-muted)]">
+                                                Passcode: {form.data.meeting_passcode}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="mt-1 truncate font-mono text-[12px] text-[var(--crm-accent)]">
+                                        {form.data.meeting_url}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => copyMeetingLink(form.data.meeting_url)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                    >
+                                        {copiedLink === form.data.meeting_url ? (
+                                            <>
+                                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                                Copied
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Copy className="h-3.5 w-3.5" />
+                                                Copy Link
+                                            </>
+                                        )}
+                                    </button>
+                                    <a
+                                        href={form.data.meeting_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--crm-primary)] px-3 py-1 text-[12px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
+                                    >
+                                        Join Meeting
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Linked Records */}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -1302,6 +1525,235 @@ export default function CalendarIndex({
                                 </button>
                             )}
                         </div>
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Quick Create / Schedule Online Meeting Modal (Zoom, Google Meet, Microsoft Teams) */}
+            <Modal
+                open={onlineMeetingOpen}
+                onClose={() => setOnlineMeetingOpen(false)}
+                title="Create or Schedule Online Meeting"
+                maxWidth="xl"
+            >
+                <form onSubmit={handleCreateOnlineMeeting} className="space-y-4">
+                    <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
+                            Video Platform *
+                        </label>
+                        <div className="grid grid-cols-3 gap-2.5">
+                            {(
+                                [
+                                    { key: 'zoom' as const, label: 'Zoom Meeting', sub: 'zoom.us' },
+                                    { key: 'google_meet' as const, label: 'Google Meet', sub: 'meet.google.com' },
+                                    { key: 'microsoft_teams' as const, label: 'Microsoft Teams', sub: 'teams.microsoft.com' },
+                                ]
+                            ).map((p) => {
+                                const selected = onlineProvider === p.key;
+                                return (
+                                    <button
+                                        key={p.key}
+                                        type="button"
+                                        onClick={() => setOnlineProvider(p.key)}
+                                        className={`flex flex-col items-start rounded-lg border p-3 text-left transition ${
+                                            selected
+                                                ? 'border-[var(--crm-primary)] bg-[var(--crm-primary)]/5 ring-1 ring-[var(--crm-primary)]'
+                                                : 'border-[var(--crm-border)] bg-[var(--crm-surface)] hover:bg-[var(--crm-surface-muted)]'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--crm-text)]">
+                                            <Video className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
+                                            {p.label}
+                                        </div>
+                                        <span className="mt-0.5 text-[11px] text-[var(--crm-text-muted)]">
+                                            {p.sub}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-1">
+                        <button
+                            type="button"
+                            onClick={() => setOnlineMode('instant')}
+                            className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition ${
+                                onlineMode === 'instant'
+                                    ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-sm'
+                                    : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
+                            }`}
+                        >
+                            Start Instant Meeting Now
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setOnlineMode('schedule')}
+                            className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition ${
+                                onlineMode === 'schedule'
+                                    ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-sm'
+                                    : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
+                            }`}
+                        >
+                            Schedule for Later
+                        </button>
+                    </div>
+
+                    <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
+                            Meeting Topic / Title *
+                        </label>
+                        <input
+                            type="text"
+                            required
+                            value={onlineTitle}
+                            onChange={(e) => setOnlineTitle(e.target.value)}
+                            placeholder="Product Demo & Discovery Call"
+                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)]"
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        {onlineMode === 'schedule' && (
+                            <div>
+                                <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
+                                    Start Date & Time *
+                                </label>
+                                <input
+                                    type="datetime-local"
+                                    required
+                                    value={onlineStartsAt}
+                                    onChange={(e) => setOnlineStartsAt(e.target.value)}
+                                    className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)]"
+                                />
+                            </div>
+                        )}
+                        <div>
+                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
+                                Duration
+                            </label>
+                            <select
+                                value={onlineDuration}
+                                onChange={(e) => setOnlineDuration(Number(e.target.value))}
+                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)]"
+                            >
+                                <option value={15}>15 minutes</option>
+                                <option value={30}>30 minutes</option>
+                                <option value={45}>45 minutes</option>
+                                <option value={60}>60 minutes</option>
+                                <option value={90}>90 minutes</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
+                                Link to Contact
+                            </label>
+                            <select
+                                value={onlineContactId}
+                                onChange={(e) => setOnlineContactId(e.target.value)}
+                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)]"
+                            >
+                                <option value="">None</option>
+                                {contacts.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
+                                Link to Deal
+                            </label>
+                            <select
+                                value={onlineDealId}
+                                onChange={(e) => setOnlineDealId(e.target.value)}
+                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)]"
+                            >
+                                <option value="">None</option>
+                                {deals.map((d) => (
+                                    <option key={d.id} value={d.id}>
+                                        {d.title}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    {createdOnlineRoom && (
+                        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <p className="text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
+                                        {createdOnlineRoom.provider_label} Room Ready!
+                                    </p>
+                                    <p className="mt-0.5 font-mono text-[12px] text-emerald-800 dark:text-emerald-300">
+                                        {createdOnlineRoom.meeting_url}
+                                    </p>
+                                    <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-emerald-800/90 dark:text-emerald-300/90">
+                                        {createdOnlineRoom.meeting_id && (
+                                            <span>ID: {createdOnlineRoom.meeting_id}</span>
+                                        )}
+                                        {createdOnlineRoom.meeting_passcode && (
+                                            <span>Passcode: {createdOnlineRoom.meeting_passcode}</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => copyMeetingLink(createdOnlineRoom.meeting_url)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-600/30 bg-white px-2.5 py-1.5 text-[12px] font-medium text-emerald-900 hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-200"
+                                    >
+                                        {copiedLink === createdOnlineRoom.meeting_url ? (
+                                            <>
+                                                <Check className="h-3.5 w-3.5" />
+                                                Copied
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Copy className="h-3.5 w-3.5" />
+                                                Copy
+                                            </>
+                                        )}
+                                    </button>
+                                    <a
+                                        href={createdOnlineRoom.meeting_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-emerald-700"
+                                    >
+                                        Join Now
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            onClick={() => setOnlineMeetingOpen(false)}
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                        >
+                            Close
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={creatingOnline}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                        >
+                            <Video className="h-3.5 w-3.5" />
+                            {creatingOnline
+                                ? 'Creating Room...'
+                                : onlineMode === 'instant'
+                                  ? 'Create & Get Join Link'
+                                  : 'Schedule Online Meeting'}
+                        </button>
                     </div>
                 </form>
             </Modal>

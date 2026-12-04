@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WorkspaceDomain;
 use App\Services\CloudflareService;
 use App\Services\PaymentGatewayService;
+use App\Services\WorkspaceStarterTemplateService;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,8 +41,11 @@ class WorkspaceController extends Controller
         $status = trim((string) $request->query('status', ''));
 
         $workspaces = Organization::query()
-            ->withCount(['users', 'domains'])
-            ->with(['domains' => fn ($q) => $q->latest('id')])
+            ->withCount(['users', 'domains', 'contacts', 'deals', 'projects', 'tickets'])
+            ->with([
+                'domains' => fn ($q) => $q->latest('id'),
+                'users:id,name,email,avatar_color,last_login_at',
+            ])
             ->when($search !== '', function ($q) use ($search) {
                 $like = '%'.mb_strtolower($search).'%';
                 $q->where(function ($sub) use ($like) {
@@ -126,6 +130,8 @@ class WorkspaceController extends Controller
             if ($owner) {
                 $org->users()->attach($owner->id, ['role' => 'owner']);
             }
+
+            app(\App\Services\WorkspaceStarterTemplateService::class)->seedForOrganization($org, $owner);
 
             return $org;
         });
@@ -236,6 +242,50 @@ class WorkspaceController extends Controller
         $organization->update(['ai_credits_used' => 0]);
 
         return redirect()->back()->with('success', "Reset AI credits for \"{$organization->name}\".");
+    }
+
+    public function seedStarterTemplates(
+        Organization $organization,
+        WorkspaceStarterTemplateService $starterTemplates,
+    ): RedirectResponse {
+        $owner = $organization->users()->orderBy('users.id')->first();
+        $starterTemplates->seedForOrganization($organization, $owner);
+
+        return redirect()->back()->with('success', "Starter templates provisioned for \"{$organization->name}\".");
+    }
+
+    public function bulkAction(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'in:activate,suspend,reset_ai_credits'],
+            'workspace_ids' => ['required', 'array', 'min:1'],
+            'workspace_ids.*' => ['integer', 'exists:organizations,id'],
+        ]);
+
+        $ids = $validated['workspace_ids'];
+        $count = count($ids);
+
+        if ($validated['action'] === 'activate') {
+            Organization::query()->whereIn('id', $ids)->update([
+                'status' => 'active',
+                'suspended_at' => null,
+            ]);
+
+            return redirect()->back()->with('success', "Activated {$count} workspace(s).");
+        }
+
+        if ($validated['action'] === 'suspend') {
+            Organization::query()->whereIn('id', $ids)->update([
+                'status' => 'suspended',
+                'suspended_at' => now(),
+            ]);
+
+            return redirect()->back()->with('success', "Suspended {$count} workspace(s).");
+        }
+
+        Organization::query()->whereIn('id', $ids)->update(['ai_credits_used' => 0]);
+
+        return redirect()->back()->with('success', "Reset AI credits for {$count} workspace(s).");
     }
 
     public function switchInto(Request $request, Organization $organization): RedirectResponse
