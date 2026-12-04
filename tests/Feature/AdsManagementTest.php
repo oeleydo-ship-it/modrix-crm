@@ -552,6 +552,7 @@ class AdsManagementTest extends TestCase
 
         $acting->patchJson("/deals/{$deal->id}/stage", [
             'stage' => 'won',
+            'reason' => 'Moving stage in test', 'activity_type' => 'note', 'activity_subject' => 'Stage move note',
         ])->assertOk();
 
         $campaign->refresh();

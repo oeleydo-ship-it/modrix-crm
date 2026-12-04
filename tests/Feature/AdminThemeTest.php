@@ -53,12 +53,12 @@ class AdminThemeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('adminTheme.preset', 'polaris-classic')
                 ->where('adminTheme.mode', 'light')
-                ->where('adminTheme.sidebarBg', '#1A1A1A')
-                ->where('adminTheme.canvasBg', '#F1F1F1')
+                ->where('adminTheme.sidebarBg', '#102D84')
+                ->where('adminTheme.canvasBg', '#F3F3F3')
                 ->where('adminTheme.cardBg', '#FFFFFF')
-                ->where('adminTheme.primaryColor', '#303030')
-                ->where('adminTheme.accentColor', '#008060')
-                ->where('adminTheme.radius', '12')
+                ->where('adminTheme.primaryColor', '#102D84')
+                ->where('adminTheme.accentColor', '#102D84')
+                ->where('adminTheme.radius', '8')
                 ->where('adminTheme.density', 'compact')
             );
     }

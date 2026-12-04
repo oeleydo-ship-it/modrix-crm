@@ -565,7 +565,7 @@ class SuperAdminTest extends TestCase
 
         $acting->post('/superadmin/settings/cloudflare/test')
             ->assertRedirect()
-            ->assertSessionHas('success', 'Connected to Cloudflare zone modrixcrm.io (status: active).');
+            ->assertSessionHas('success', 'Connected to DNS zone modrixcrm.io (status: active).');
 
         Http::assertSent(fn ($request) => $request->url() === 'https://api.cloudflare.com/client/v4/zones/zone_live_abc'
             && $request->hasHeader('Authorization', 'Bearer cf_tok_secret_7788'));
@@ -678,7 +678,7 @@ class SuperAdminTest extends TestCase
         $this->actingAs($owner)
             ->withSession(['current_org_id' => $this->acme->id])
             ->post('/organizations', ['name' => 'Provisioned Workspace'])
-            ->assertRedirect('/');
+            ->assertRedirect('/onboarding');
 
         $provisioned = Organization::where('name', 'Provisioned Workspace')->firstOrFail();
         $this->assertSame('pro', $provisioned->plan);

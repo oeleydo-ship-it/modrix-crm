@@ -67,14 +67,14 @@ class CrmFlowTest extends TestCase
         $this->post('/logout')->assertRedirect('/login');
         $this->assertGuest();
 
-        // Registration creates user + owner org
+        // Registration creates user + owner org, then asks to verify the email
         $this->post('/register', [
             'name' => 'Jordan Founder',
             'email' => 'jordan.founder@example.com',
             'password' => 'SecretPass123!',
             'password_confirmation' => 'SecretPass123!',
             'organization_name' => 'Orbit Dynamics',
-        ])->assertRedirect('/');
+        ])->assertRedirect('/verify-email');
 
         $newUser = User::where('email', 'jordan.founder@example.com')->firstOrFail();
         $newOrg = Organization::where('name', 'Orbit Dynamics')->firstOrFail();
@@ -233,12 +233,12 @@ class CrmFlowTest extends TestCase
         $this->assertEquals(110000.0, (float) $deal->value);
 
         // Update Stage -> negotiation (80%) then won (100%)
-        $acting->patch("/deals/{$deal->id}/stage", ['stage' => 'negotiation'])->assertRedirect();
+        $acting->patch("/deals/{$deal->id}/stage", ['stage' => 'negotiation', 'reason' => 'Moving stage in test', 'activity_type' => 'note', 'activity_subject' => 'Stage move note'])->assertRedirect();
         $deal->refresh();
         $this->assertSame('negotiation', $deal->stage);
         $this->assertSame(80, $deal->probability);
 
-        $acting->patch("/deals/{$deal->id}/stage", ['stage' => 'won'])->assertRedirect();
+        $acting->patch("/deals/{$deal->id}/stage", ['stage' => 'won', 'reason' => 'Moving stage in test', 'activity_type' => 'note', 'activity_subject' => 'Stage move note'])->assertRedirect();
         $deal->refresh();
         $this->assertSame('won', $deal->stage);
         $this->assertSame(100, $deal->probability);

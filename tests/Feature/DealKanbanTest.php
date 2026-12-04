@@ -61,6 +61,7 @@ class DealKanbanTest extends TestCase
             ->patch('/deals/reorder', [
                 'stage' => 'proposal',
                 'deal_ids' => [$b->id, $a->id],
+                'reason' => 'Moving stage in test', 'activity_type' => 'note', 'activity_subject' => 'Stage move note',
             ])
             ->assertRedirect();
 
@@ -166,10 +167,11 @@ class DealKanbanTest extends TestCase
 
         $this->actingAs($this->alex)
             ->withSession(['current_org_id' => $this->acme->id])
-            ->patch("/deals/{$moving->id}/stage", ['stage' => 'won'])
+            ->patch("/deals/{$moving->id}/stage", ['stage' => 'won', 'reason' => 'Moving stage in test', 'activity_type' => 'note', 'activity_subject' => 'Stage move note'])
             ->assertRedirect();
 
         $moving->refresh();
+        $existing->refresh(); // positions in the target stage are renumbered 1..n
         $this->assertSame('won', $moving->stage);
         $this->assertSame(100, $moving->probability);
         $this->assertGreaterThan($existing->position, $moving->position);
@@ -185,6 +187,7 @@ class DealKanbanTest extends TestCase
             ->patchJson('/deals/reorder', [
                 'stage' => 'negotiation',
                 'deal_ids' => [$b->id, $a->id],
+                'reason' => 'Moving stage in test', 'activity_type' => 'note', 'activity_subject' => 'Stage move note',
             ])
             ->assertOk()
             ->assertJsonPath('stage', 'negotiation')

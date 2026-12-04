@@ -746,6 +746,11 @@ class Organization extends Model
         return $this->hasMany(Task::class, 'org_id');
     }
 
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class, 'org_id');
+    }
+
     public function quotes(): HasMany
     {
         return $this->hasMany(Quote::class, 'org_id');

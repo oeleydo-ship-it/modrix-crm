@@ -69,7 +69,7 @@ class AutomationTest extends TestCase
                 ->has('runs')
                 ->has('projects')
                 ->has('members')
-                ->has('recipes', 5)
+                ->has('recipes', 6)
             );
 
         $project = Project::withoutGlobalScopes()->where('org_id', $this->acme->id)->firstOrFail();
@@ -169,7 +169,7 @@ class AutomationTest extends TestCase
 
         $this->actingAs($this->maya)
             ->withSession(['current_org_id' => $this->acme->id])
-            ->patch("/deals/{$deal->id}/stage", ['stage' => 'won'])
+            ->patch("/deals/{$deal->id}/stage", ['stage' => 'won', 'reason' => 'Moving stage in test', 'activity_type' => 'note', 'activity_subject' => 'Stage move note'])
             ->assertRedirect();
 
         $this->assertDatabaseHas('tasks', [
