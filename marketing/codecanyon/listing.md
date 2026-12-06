@@ -131,3 +131,30 @@ To charge your own customers for access to ModrixCRM as a SaaS, purchase the **E
 
 **Version 1.0.0 (6 December 2026)**
 - Initial release
+
+## Tags (CodeCanyon: maximum 15, lowercase, comma separated)
+
+crm, saas, laravel, react, invoice, project management, helpdesk, booking, live chat, page builder, multi tenant, sales pipeline, ai assistant, email marketing, client portal
+
+## Message to the reviewer (CodeCanyon "Comments" field)
+
+Hello, and thank you for reviewing ModrixCRM 1.0.0.
+
+ModrixCRM is a multi-tenant SaaS CRM built with Laravel 13 (PHP 8.3+), React 19, TypeScript and Inertia. It can run as a SaaS (Super Admin, workspaces, plans, subdomains and custom domains) or as a CRM for a single company.
+
+How to test:
+1. Upload the contents of the "upload" folder and point the document root to "public" (Apache .htaccess included; an Nginx sample is in the documentation).
+2. Open the site. The 4-step web installer starts automatically: server check, database, migrations, Super Admin account.
+3. On step 3, tick "Seed sample demo workspace data" to load demo companies, contacts, deals, projects and invoices.
+4. Sign in with the Super Admin account you created. The Super Admin panel is at /superadmin, and the workspace CRM opens from "Back to CRM Workspace".
+
+Notes:
+- Compiled assets (public/build) and Composer dependencies (vendor) are included, so no Node.js or Composer is needed.
+- Tested on MySQL/MariaDB, PostgreSQL and SQLite. The automated test suite (259 tests) passes on SQLite and PostgreSQL.
+- No code is encrypted or obfuscated, and there is no license or purchase-code lock.
+- Third-party services (Stripe, PayPal, Razorpay, Square, AI providers, Twilio, Vonage, Google, Microsoft, Zoom) are optional and only used when the buyer enters their own API keys.
+- Page builder template preview photos are loaded from Unsplash under the Unsplash License and are not bundled. Template fonts load from Google Fonts or Bunny Fonts (SIL Open Font License). All other icons and libraries are open source (MIT or ISC); see documentation, Credits.
+- All screenshots and demo data use fictional names.
+- Full documentation is in documentation/index.html (installation, SaaS setup, configuration, module guides, updating, troubleshooting).
+
+Thank you for your time.
