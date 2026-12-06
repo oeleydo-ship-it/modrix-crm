@@ -228,6 +228,7 @@ interface SettingsIndexProps {
     domainConfig?: DomainConfig;
     paymentGateways?: WorkspacePaymentGateway[];
     paymentProviderCatalog?: PaymentProviderCatalogItem[];
+    planSupportEmail?: string;
     aiConnection?: WorkspaceAiConnectionProps;
 }
 
@@ -594,6 +595,7 @@ export default function SettingsIndex({
     domainConfig,
     paymentGateways = [],
     paymentProviderCatalog = [],
+    planSupportEmail = '',
     aiConnection,
 }: SettingsIndexProps) {
     const page = usePage<PageProps & { flash?: { newApiKey?: string | null } }>();
@@ -615,6 +617,8 @@ export default function SettingsIndex({
         | null
         | undefined;
     const isOwner = currentRole === 'owner';
+    // Plans are sold by the platform, so only a Super Admin can switch them.
+    const canChangePlan = Boolean(auth.user?.is_superadmin);
     const isAdmin = currentRole === 'owner' || currentRole === 'admin';
     const resolvedOrgSettings: OrgSettings = {
         ...DEFAULT_ORG_SETTINGS,
@@ -1329,7 +1333,7 @@ export default function SettingsIndex({
     };
 
     const handlePlanSelect = (plan: OrganizationPlan) => {
-        if (!isOwner || plan === workspace?.plan) return;
+        if (!canChangePlan || plan === workspace?.plan) return;
         router.patch(
             '/settings/organization',
             { name: workspace?.name ?? '', plan },
@@ -4299,9 +4303,9 @@ export default function SettingsIndex({
                                 <h3 className="text-[15px] font-semibold text-[var(--crm-text)]">
                                     Subscription plans
                                 </h3>
-                                {!isOwner && (
+                                {!canChangePlan && (
                                     <span className="text-[13px] text-[var(--crm-text-muted)]">
-                                        Only workspace owners can change billing plans
+                                        Plan changes are handled by the platform administrator
                                     </span>
                                 )}
                             </div>
@@ -4382,24 +4386,32 @@ export default function SettingsIndex({
                                                     ))}
                                                 </ul>
                                             </div>
-                                            <button
-                                                type="button"
-                                                disabled={!isOwner || current}
-                                                onClick={() =>
-                                                    handlePlanSelect(plan.key)
-                                                }
-                                                className={`mt-4 w-full rounded-lg px-4 py-2 text-[13px] font-semibold transition ${
-                                                    current
-                                                        ? 'border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]'
-                                                        : isOwner
-                                                          ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)] hover:opacity-90'
-                                                          : 'cursor-not-allowed border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)] opacity-60'
-                                                }`}
-                                            >
-                                                {current
-                                                    ? 'Active Plan'
-                                                    : `Switch to ${plan.name}`}
-                                            </button>
+                                            {current ? (
+                                                <div className="mt-4 w-full rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-4 py-2 text-center text-[13px] font-semibold text-[var(--crm-text-muted)]">
+                                                    Active Plan
+                                                </div>
+                                            ) : canChangePlan ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handlePlanSelect(plan.key)}
+                                                    className="mt-4 w-full rounded-lg bg-[var(--crm-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
+                                                >
+                                                    Switch to {plan.name}
+                                                </button>
+                                            ) : planSupportEmail && isOwner ? (
+                                                <a
+                                                    href={`mailto:${planSupportEmail}?subject=${encodeURIComponent(
+                                                        `Plan change request: ${workspace?.name ?? 'workspace'} to ${plan.name}`,
+                                                    )}`}
+                                                    className="mt-4 block w-full rounded-lg border border-[var(--crm-border-strong)] px-4 py-2 text-center text-[13px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
+                                                >
+                                                    Request {plan.name}
+                                                </a>
+                                            ) : (
+                                                <div className="mt-4 w-full rounded-lg border border-[var(--crm-border)] px-4 py-2 text-center text-[13px] font-medium text-[var(--crm-text-muted)]">
+                                                    Contact your administrator
+                                                </div>
+                                            )}
                                         </div>
                                     );
                                 })}

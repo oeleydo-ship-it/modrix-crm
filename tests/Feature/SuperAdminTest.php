@@ -661,6 +661,17 @@ class SuperAdminTest extends TestCase
                 ->where('plans.1.ai_credits_limit', 9000)
             );
 
+        // Workspace owners cannot change their own plan...
+        $this->actingAs($owner)
+            ->withSession(['current_org_id' => $this->acme->id])
+            ->patch('/settings/organization', [
+                'name' => $this->acme->name,
+                'plan' => 'enterprise',
+            ])
+            ->assertForbidden();
+
+        // ...a Super Admin can, and the configured plan limits are applied.
+        $owner->forceFill(['is_superadmin' => true])->save();
         $this->actingAs($owner)
             ->withSession(['current_org_id' => $this->acme->id])
             ->patch('/settings/organization', [
@@ -668,6 +679,7 @@ class SuperAdminTest extends TestCase
                 'plan' => 'enterprise',
             ])
             ->assertRedirect();
+        $owner->forceFill(['is_superadmin' => false])->save();
 
         $this->acme->refresh();
         $this->assertSame('enterprise', $this->acme->plan);

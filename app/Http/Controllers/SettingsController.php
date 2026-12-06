@@ -113,6 +113,7 @@ class SettingsController extends Controller
             ],
             'paymentGateways' => $paymentGateways,
             'paymentProviderCatalog' => WorkspacePaymentGatewayService::providerCatalog(),
+            'planSupportEmail' => (string) (PlatformSetting::getValue('general.support_email') ?: ''),
             'aiConnection' => $ai->workspaceConnectionView($org),
             'twoFactor' => [
                 'enabled' => $request->user()?->two_factor_confirmed_at !== null,
@@ -131,8 +132,10 @@ class SettingsController extends Controller
         $org = TenantContext::organization();
 
         if (! empty($validated['plan']) && $validated['plan'] !== $org->plan) {
-            if (TenantContext::role() !== 'owner') {
-                abort(403, 'Only organization owners can change the subscription plan.');
+            // Plans are sold by the platform: only a Super Admin may change them, so
+            // a workspace cannot upgrade itself without paying.
+            if (! $request->user()?->is_superadmin) {
+                abort(403, 'Contact the platform administrator to change your plan.');
             }
 
             $limits = $org->planLimits($validated['plan']);

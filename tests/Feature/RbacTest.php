@@ -220,8 +220,22 @@ class RbacTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_owner_can_change_organization_plan_and_update_limits(): void
+    public function test_workspace_owner_cannot_change_their_own_plan(): void
     {
+        $acting = $this->actingAs($this->owner)->withSession(['current_org_id' => $this->acme->id]);
+        $before = $this->acme->plan;
+
+        $acting->patch('/settings/organization', [
+            'name' => 'Acme Corp',
+            'plan' => $before === 'enterprise' ? 'pro' : 'enterprise',
+        ])->assertForbidden();
+
+        $this->assertSame($before, $this->acme->refresh()->plan);
+    }
+
+    public function test_super_admin_can_change_a_workspace_plan_and_update_limits(): void
+    {
+        $this->owner->forceFill(['is_superadmin' => true])->save();
         $acting = $this->actingAs($this->owner)->withSession(['current_org_id' => $this->acme->id]);
 
         $acting->patch('/settings/organization', [

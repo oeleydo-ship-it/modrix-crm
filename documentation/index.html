@@ -265,7 +265,7 @@ td code{white-space:nowrap}
 
   <figure><img src="assets/screenshots/superadmin-workspaces.png" alt="Super Admin workspaces list with plans and status" loading="lazy"><figcaption>Super Admin → Workspaces: every customer on your platform.</figcaption></figure>
 
-  <div class="call note"><b>Plan payments</b><p>Plans control limits and features. A workspace owner can switch plans on <em>Settings → Billing &amp; Quotas</em>, and you can change any workspace’s plan in <em>Super Admin → Workspaces</em>. ModrixCRM does not charge for plan changes automatically. Collect your subscription fees with your preferred billing process, and restrict plan changes to the Super Admin if you charge for upgrades.</p></div>
+  <div class="call note"><b>Only you change plans</b><p>Plans control limits and features, and only a Super Admin can change a workspace’s plan, in <em>Super Admin → Workspaces</em>. Workspace owners see the plans on <em>Settings → Billing &amp; Quotas</em> with a <em>Request</em> button that emails your support address. Take payment with your own billing process, then switch the plan. Customers can never upgrade themselves for free.</p></div>
 </section>
 
 <section class="tab" id="requirements" data-group="Getting started">
@@ -486,9 +486,11 @@ sudo certbot --nginx -d yourcrm.com -d www.yourcrm.com</code></pre>
     <li><b>Open <em>Super Admin → Settings → Plans &amp; Pricing</em></b>Each plan has monthly and yearly prices, a seat limit, AI credits per month and a description.</li>
     <li><b>Edit and save</b>Changes apply to every workspace on that plan immediately.</li>
     <li><b>Gate modules</b>Some modules (for example SMS marketing, landing pages, the page builder) are checked against the workspace plan. Use <em>Modules &amp; Visibility</em> to hide modules for everyone.</li>
+    <li><b>Set your support email</b>In <em>Super Admin → Settings → General</em>. Owners’ <em>Request</em> buttons on the billing page send plan requests there.</li>
+    <li><b>Upgrade a customer</b>After they pay, open <em>Super Admin → Workspaces</em>, find the workspace and choose the new plan. Seats and AI credits update immediately.</li>
   </ol>
   <figure><img src="assets/screenshots/settings-billing.png" alt="Workspace billing page showing seats used, AI credits and three plans" loading="lazy"><figcaption>What workspace owners see in Settings → Billing &amp; Quotas.</figcaption></figure>
-  <div class="call note"><b>Collecting subscription fees</b><p>Plan changes update limits instantly and are not charged automatically. If you sell paid plans, change plans yourself from <em>Super Admin → Workspaces</em> after payment, or connect your own billing flow.</p></div>
+  <div class="call note"><b>Collecting subscription fees</b><p>Workspace owners cannot change their own plan. Invoice them with your preferred payment method, then change the plan in <em>Super Admin → Workspaces</em>.</p></div>
 </section>
 
 <section class="tab" id="domains" data-group="Run it as a SaaS">
@@ -643,7 +645,7 @@ REVERB_SCHEME=https</code></pre>
     <tr><td>Profile &amp; Security</td><td>Password and two-factor authentication.</td></tr>
     <tr><td>Appearance &amp; Theme</td><td>Colors, density and dark mode.</td></tr>
     <tr><td>Team &amp; Roles</td><td>Invite members and assign roles.</td></tr>
-    <tr><td>Billing &amp; Quotas</td><td>Plan, seats and AI credit usage.</td></tr>
+    <tr><td>Billing &amp; Quotas</td><td>Current plan, seats and AI credit usage; request a plan change.</td></tr>
     <tr><td>API Keys, Webhooks, Audit Logs</td><td>Integrations and activity history.</td></tr>
   </table>
   <div class="shots">
