@@ -192,6 +192,41 @@ class LeadFormCustomFieldTest extends TestCase
         $this->assertSame(2, $form->fresh()->submissions_count);
     }
 
+    public function test_lead_form_pages_count_submissions_from_the_audit_log(): void
+    {
+        $form = LeadForm::withoutGlobalScopes()->create([
+            'org_id' => $this->acme->id,
+            'name' => 'Audit Count Form',
+            'slug' => 'audit-count-form',
+            'headline' => 'Talk to us',
+            'fields' => [['key' => 'email', 'label' => 'Email', 'type' => 'email', 'required' => true]],
+            'default_lead_status' => 'new',
+            'create_deal' => false,
+            'active' => true,
+            'submissions_count' => 0,
+        ]);
+
+        \App\Models\AuditLog::withoutGlobalScopes()->create([
+            'org_id' => $this->acme->id,
+            'action' => 'lead_form.submitted',
+            'resource_type' => 'lead_form',
+            'resource_id' => $form->id,
+            'metadata' => [],
+        ]);
+
+        $member = $this->actingAs($this->liam)->withSession(['current_org_id' => $this->acme->id]);
+
+        $member->get('/lead-forms')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('LeadForms/Index')
+                ->where('forms', fn ($forms) => collect($forms)
+                    ->firstWhere('id', $form->id)['analytics']['submissions_30d'] === 1)
+            );
+
+        $member->get("/lead-forms/{$form->id}")->assertOk();
+    }
+
     public function test_inactive_lead_form_returns_404(): void
     {
         LeadForm::withoutGlobalScopes()->create([

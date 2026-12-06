@@ -80,8 +80,8 @@ class LeadFormController extends Controller
             ->get();
 
         $auditLogs = AuditLog::query()
-            ->where('entity_type', 'lead_form')
-            ->where('entity_id', $leadForm->id)
+            ->where('resource_type', 'lead_form')
+            ->where('resource_id', $leadForm->id)
             ->where('action', 'lead_form.submitted')
             ->latest('created_at')
             ->limit(200)
@@ -952,10 +952,10 @@ class LeadFormController extends Controller
 
         $cutoff30d = now()->subDays(30);
         $recentLogs = AuditLog::query()
-            ->where('entity_type', 'lead_form')
+            ->where('resource_type', 'lead_form')
             ->where('action', 'lead_form.submitted')
             ->where('created_at', '>=', $cutoff30d)
-            ->get(['entity_id', 'created_at']);
+            ->get(['resource_id', 'created_at']);
 
         $enrichedForms = $forms->map(function (LeadForm $form) use ($webContacts, $allDeals, $recentLogs, $cutoff30d) {
             $matchedContacts = $webContacts->filter(
@@ -1005,7 +1005,7 @@ class LeadFormController extends Controller
                 }
             }
 
-            $logsForForm = $recentLogs->where('entity_id', $form->id);
+            $logsForForm = $recentLogs->where('resource_id', $form->id);
             $submissions30d = $logsForForm->count();
             $lastSubmittedAt = $form->last_submitted_at?->toIso8601String()
                 ?? $logsForForm->max('created_at')?->toIso8601String()
