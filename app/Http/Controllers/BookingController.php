@@ -204,6 +204,7 @@ class BookingController extends Controller
             ],
             'organization' => [
                 'name' => $org->name,
+                'logo_url' => $org->logo_url,
             ],
         ]);
     }
@@ -386,6 +387,8 @@ class BookingController extends Controller
                 'guest_name' => $result->guest_name,
                 'guest_email' => $result->guest_email,
                 'starts_at' => $startsAtHost->format('D, M j, Y · g:i A'),
+                'starts_at_iso' => $result->starts_at?->toIso8601String(),
+                'ends_at_iso' => $result->ends_at?->toIso8601String(),
                 'timezone' => $hostTz,
                 'duration_minutes' => $page->duration_minutes,
                 'meeting_url' => $result->meeting_url,
