@@ -621,6 +621,7 @@ export type PageProps<
     moduleSetup?: ModuleSetupConfig;
     aiQuota: AiQuota;
     platformBranding?: PlatformBranding;
+    appVersion?: { version: string; update_pending: boolean };
     flash: FlashMessages;
     errors?: Record<string, string>;
 };

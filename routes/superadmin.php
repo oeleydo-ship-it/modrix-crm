@@ -4,6 +4,7 @@ use App\Http\Controllers\SuperAdmin\AuditController as SuperAdminAuditController
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SuperAdmin\LandingPageController as SuperAdminLandingPageController;
 use App\Http\Controllers\SuperAdmin\SettingsController as SuperAdminSettingsController;
+use App\Http\Controllers\SuperAdmin\SystemController as SuperAdminSystemController;
 use App\Http\Controllers\SuperAdmin\UserController as SuperAdminUserController;
 use App\Http\Controllers\SuperAdmin\WorkspaceController as SuperAdminWorkspaceController;
 use Illuminate\Support\Facades\Route;
@@ -47,6 +48,11 @@ Route::middleware(['auth', 'superadmin'])
         Route::post('/audit/clear-failed', [SuperAdminAuditController::class, 'clearFailedJobs'])->name('audit.clear-failed');
 
         // Platform Settings
+        // System & updates (version tracking)
+        Route::get('/system', [SuperAdminSystemController::class, 'index'])->name('system.index');
+        Route::post('/system/update', [SuperAdminSystemController::class, 'update'])->name('system.update');
+        Route::post('/system/check', [SuperAdminSystemController::class, 'check'])->middleware('throttle:10,1')->name('system.check');
+
         Route::get('/settings', [SuperAdminSettingsController::class, 'index'])->name('settings.index');
         Route::patch('/settings/general', [SuperAdminSettingsController::class, 'updateGeneral'])->name('settings.general');
         Route::post('/settings/branding/logo', [SuperAdminSettingsController::class, 'uploadLogo'])->name('settings.branding.upload');

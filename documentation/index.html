@@ -463,6 +463,7 @@ sudo certbot --nginx -d yourcrm.com -d www.yourcrm.com</code></pre>
     <tr><td>Workspaces</td><td>Search all workspaces; change plan, suspend or reactivate, view owners and usage.</td></tr>
     <tr><td>Users</td><td>Every user on the platform; promote or demote Super Admins.</td></tr>
     <tr><td>Audit &amp; System Health</td><td>Platform audit log, queue and storage health.</td></tr>
+    <tr><td>System &amp; Updates</td><td>Installed version, new releases, one-click updates and version history.</td></tr>
     <tr><td>Website &amp; Page Builder</td><td>Your public platform landing page.</td></tr>
     <tr><td>General &amp; Logo</td><td>Platform name, logo, favicon, base domain, sign-up and email verification.</td></tr>
     <tr><td>SMTP Mail</td><td>Platform-wide outgoing email.</td></tr>
@@ -822,15 +823,46 @@ REVERB_SCHEME=https</code></pre>
 <!-- ======================= HELP ======================= -->
 <section class="tab" id="updating" data-group="Help">
   <h1>Updating</h1>
-  <p class="lede">Download the new version from CodeCanyon and follow these steps. Your data and settings are kept.</p>
+  <p class="lede">ModrixCRM tracks which version is installed. When you upload a new release, it tells you an update is waiting and applies it with one click. Your data and settings are kept.</p>
+
+  <h2>Check your version</h2>
+  <p>Open <em>Super Admin → System &amp; Updates</em>. It shows the version your database runs, the version of the uploaded files, the latest release, and the full update history. The version number is also shown at the bottom of the Super Admin sidebar.</p>
+  <figure><img src="assets/screenshots/superadmin-system.png" alt="Super Admin System and Updates page with installed version, uploaded version and version history" loading="lazy"><figcaption>Super Admin → System &amp; Updates.</figcaption></figure>
+  <p>From the command line:</p>
+<pre><code>php artisan modrix:version          # installed vs uploaded version, history
+php artisan modrix:version --check  # also ask the update feed</code></pre>
+
+  <h2>Install an update</h2>
   <ol class="steps">
-    <li><b>Back up</b>Download a copy of your database and of <code>.env</code> and <code>storage/app</code>.</li>
-    <li><b>Upload the new files</b>Overwrite everything from the new <code>upload/</code> folder <strong>except</strong> <code>.env</code> and <code>storage/</code>.</li>
-    <li><b>Run the update</b>Over SSH:
-<pre><code>php artisan modrix:deploy</code></pre>
-      This runs new migrations, refreshes caches and the storage link. Without SSH, ask your host to run <code>php artisan migrate --force</code>, or run it from your panel’s terminal.</li>
-    <li><b>Clear your browser cache</b>Then sign in and check the changelog.</li>
+    <li><b>Back up</b>Download a copy of your database, your <code>.env</code> file and the <code>storage/app</code> folder.</li>
+    <li><b>Upload the new files</b>Download the new version from CodeCanyon and upload the contents of its <code>upload/</code> folder over your installation. Do <strong>not</strong> overwrite <code>.env</code> or <code>storage/</code>.</li>
+    <li><b>Apply the update</b>Open <em>Super Admin → System &amp; Updates</em>. An “Update ready” notice appears (the sidebar item shows an <em>Update</em> badge). Click <em>Apply update</em> and confirm. This runs the new database migrations, records the version and clears cached configuration.
+      <p>Or over SSH:</p>
+<pre><code>php artisan modrix:update</code></pre>
+      Automated deployments can keep using <code>php artisan modrix:deploy</code>, which also records the version.</li>
+    <li><b>Check</b>The history table now lists the new version with the number of migrations applied. Clear your browser cache and review the changelog.</li>
   </ol>
+  <div class="call warn"><b>If an update fails</b><p>Nothing is recorded, and the notice stays. Check <code>storage/logs/laravel.log</code>, fix the cause (often database permissions or PHP version), and apply it again. Restore your backup if you need to roll back.</p></div>
+
+  <h2>Release notifications (optional)</h2>
+  <p>ModrixCRM can check a release feed and tell you when a new version is out. Set the feed address in <code>.env</code>:</p>
+<pre><code>MODRIX_UPDATE_FEED_URL=https://example.com/modrixcrm/latest.json</code></pre>
+  <p>The feed is a small JSON file. Results are cached for 12 hours; use <em>Check now</em> to refresh.</p>
+<pre><code>{
+  "version": "1.1.0",
+  "released_at": "2027-01-15",
+  "notes": ["Faster dashboard", "New booking reminders"],
+  "download_url": "https://codecanyon.net/downloads"
+}</code></pre>
+  <p>Only <code>https://</code> download links are shown. Leave the setting empty to turn checks off.</p>
+
+  <h2>For developers: releasing a new version</h2>
+  <p>The version lives in <code>version.json</code> at the project root and ships with every release. To prepare one:</p>
+<pre><code>php artisan modrix:release minor      # or major, patch, or an exact version like 1.2.0
+# edit CHANGELOG.md, then build
+npm run build
+composer install --no-dev --optimize-autoloader
+php artisan modrix:package            # dist/modrixcrm-codecanyon-v1.1.0.zip</code></pre>
 </section>
 
 <section class="tab" id="troubleshooting" data-group="Help">
@@ -845,6 +877,7 @@ REVERB_SCHEME=https</code></pre>
     <tr><td><b>Emails are not sent</b></td><td>Check SMTP settings and send a test. With the database queue, make sure the worker or queue cron runs.</td></tr>
     <tr><td><b>Reminders or recurring invoices do not run</b></td><td>The cron job is missing or uses the wrong PHP path. Run the command manually to see errors.</td></tr>
     <tr><td><b>Installer keeps reopening</b></td><td>The database is empty or unreachable. Check the credentials in <code>.env</code>.</td></tr>
+    <tr><td><b>“Update ready” does not go away</b></td><td>Apply the update in <em>System &amp; Updates</em> or run <code>php artisan modrix:update</code>; the error message says what blocked it.</td></tr>
     <tr><td><b>Need to reinstall</b></td><td>Delete <code>storage/app/installed.lock</code>, empty the database, and open the site again.</td></tr>
     <tr><td><b>Workspace subdomain shows the landing page</b></td><td>Add wildcard DNS and a wildcard server alias, and set the base domain in Super Admin.</td></tr>
   </table>
@@ -892,6 +925,7 @@ REVERB_SCHEME=https</code></pre>
     <li>Multi-tenant SaaS with Super Admin, plans, subdomains and custom domains.</li>
     <li>CRM, sales, billing, projects, help desk, marketing, live chat, booking links and AI modules.</li>
     <li>4-step web installer with hosting panel detection.</li>
+    <li>Version tracking and one-click updates in Super Admin → System &amp; Updates.</li>
   </ul>
 </section>
 

@@ -16,7 +16,7 @@ use ZipArchive;
 class BuildReleasePackage extends Command
 {
     protected $signature = 'modrix:package
-        {--release= : Version label for the file name (defaults to config app.version)}
+        {--release= : Version label for the file name (defaults to version.json)}
         {--output=dist : Folder, relative to the project, that receives the zip}';
 
     protected $description = 'Build the clean CodeCanyon release zip (documentation + upload folder).';
@@ -74,7 +74,7 @@ class BuildReleasePackage extends Command
     public function handle(): int
     {
         $root = base_path();
-        $release = (string) ($this->option('release') ?: config('app.version', '1.0.0'));
+        $release = (string) ($this->option('release') ?: app(\App\Services\VersionService::class)->codeVersion());
         $outDir = $root.DIRECTORY_SEPARATOR.trim((string) $this->option('output'), '/\\');
 
         if (! File::exists(public_path('build/manifest.json'))) {

@@ -15,6 +15,7 @@ import {
     LogOut,
     Mail,
     Menu,
+    PackageCheck,
     Settings,
     ShieldAlert,
     Sparkles,
@@ -67,6 +68,12 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 href: '/superadmin/audit',
                 icon: Activity,
                 match: (path) => path.startsWith('/superadmin/audit'),
+            },
+            {
+                label: 'System & Updates',
+                href: '/superadmin/system',
+                icon: PackageCheck,
+                match: (path) => path.startsWith('/superadmin/system'),
             },
             {
                 label: 'Website & Page Builder',
@@ -134,7 +141,7 @@ export default function SuperAdminLayout({
     activeSettingsTab,
     children,
 }: SuperAdminLayoutProps) {
-    const { auth, flash, platformBranding } = usePage<PageProps>().props;
+    const { auth, flash, platformBranding, appVersion } = usePage<PageProps>().props;
     const currentUrl = usePage().url;
 
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -247,6 +254,11 @@ export default function SuperAdminLayout({
                                         }`}
                                     />
                                     <span className="truncate">{item.label}</span>
+                                    {item.href === '/superadmin/system' && appVersion?.update_pending && (
+                                        <span className="ml-auto rounded-full bg-amber-400 px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-amber-950">
+                                            Update
+                                        </span>
+                                    )}
                                 </Link>
                             );
                         })}
@@ -256,6 +268,14 @@ export default function SuperAdminLayout({
 
             {/* Footer */}
             <div className="mt-auto space-y-2 border-t border-white/10 p-3">
+                {appVersion?.version && (
+                    <Link
+                        href="/superadmin/system"
+                        className="block px-2 text-[11.5px] text-[var(--crm-sidebar-muted)] hover:text-[var(--crm-sidebar-text)]"
+                    >
+                        Version {appVersion.version}
+                    </Link>
+                )}
                 <Link
                     href="/"
                     onClick={() => isMobile && setMobileMenuOpen(false)}

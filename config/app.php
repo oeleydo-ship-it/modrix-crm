@@ -15,7 +15,29 @@ return [
 
     'name' => env('APP_NAME', 'ModrixCRM'),
 
-    'version' => env('APP_VERSION', '1.0.0'),
+    /*
+    | The code version comes from version.json, which ships with every release
+    | and is replaced on update. It is deliberately not read from .env, because
+    | .env survives updates and would report the old version.
+    */
+    'version' => (static function (): string {
+        $manifest = json_decode((string) @file_get_contents(dirname(__DIR__).'/version.json'), true);
+
+        return is_array($manifest) && is_string($manifest['version'] ?? null) ? $manifest['version'] : '0.0.0';
+    })(),
+
+    'released_at' => (static function (): ?string {
+        $manifest = json_decode((string) @file_get_contents(dirname(__DIR__).'/version.json'), true);
+
+        return is_array($manifest) && is_string($manifest['released_at'] ?? null) ? $manifest['released_at'] : null;
+    })(),
+
+    /*
+    | Optional update feed: a URL that returns JSON such as
+    | {"version":"1.1.0","released_at":"2027-01-10","notes":["..."],"download_url":"https://..."}
+    | Leave empty to turn off remote update checks.
+    */
+    'update_feed_url' => env('MODRIX_UPDATE_FEED_URL'),
 
     /*
     |--------------------------------------------------------------------------

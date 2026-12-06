@@ -54,6 +54,16 @@ class HandleInertiaRequests extends Middleware
                 ]),
             ],
             'platformBranding' => fn () => $this->resolvePlatformBranding(),
+            // Only Super Admins learn whether an update is waiting; the check scans migrations.
+            'appVersion' => function () use ($request): array {
+                $versions = app(\App\Services\VersionService::class);
+                $isSuperAdmin = (bool) $request->user()?->is_superadmin;
+
+                return [
+                    'version' => $versions->codeVersion(),
+                    'update_pending' => $isSuperAdmin ? $this->safeUpdatePending($versions) : false,
+                ];
+            },
             'hostWorkspace' => function () use ($request): ?array {
                 $org = $request->attributes->get('hostWorkspace');
                 if (! $org instanceof Organization) {
@@ -188,6 +198,15 @@ class HandleInertiaRequests extends Middleware
      *     base_domain: string
      * }
      */
+    private function safeUpdatePending(\App\Services\VersionService $versions): bool
+    {
+        try {
+            return $versions->isUpdatePending();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     private function resolvePlatformBranding(): array
     {
         try {

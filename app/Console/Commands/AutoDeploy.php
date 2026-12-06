@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\InstallerService;
+use App\Services\VersionService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 
@@ -17,7 +18,7 @@ class AutoDeploy extends Command
 
     protected $description = 'Auto-deploy ModrixCRM (Ploi, Forge, CloudPanel, cPanel, Docker): detects DB, runs migrations, initializes settings, and prepares first-visit Super Admin setup.';
 
-    public function handle(InstallerService $installer): int
+    public function handle(InstallerService $installer, VersionService $versions): int
     {
         $this->info('Starting ModrixCRM auto-deploy...');
 
@@ -37,10 +38,11 @@ class AutoDeploy extends Command
 
         // 3. Run migrations
         $this->info('Running database migrations...');
-        $output = $installer->runMigrations();
-        if ($output !== '') {
-            $this->line($output);
+        $result = $versions->applyUpdate(null, 'cli');
+        if ($result['output'] !== '') {
+            $this->line($result['output']);
         }
+        $this->line("✓ ModrixCRM version {$result['to']} recorded.");
 
         // 4. Initialize default PlatformSettings without hardcoded superadmin
         $installer->seedDefaultPlatformSettings();
