@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Head, router, useForm } from '@inertiajs/react';
+import React, { useMemo, useState } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Calendar,
     Check,
@@ -12,10 +12,10 @@ import {
     Pencil,
     Plus,
     Power,
+    Search,
     Trash2,
     Users,
     Video,
-    XCircle,
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import Badge from '@/Components/Badge';
@@ -469,94 +469,7 @@ export default function BookingPagesIndex({
                     )}
                 </div>
 
-                {/* Recent Guest Bookings Table */}
-                <div className="polaris-card overflow-hidden">
-                    <div className="border-b border-[var(--crm-border)] px-5 py-4">
-                        <h2 className="text-sm font-semibold text-[var(--crm-text)]">
-                            Scheduled Guest Bookings
-                        </h2>
-                    </div>
-                    {bookings.length === 0 ? (
-                        <div className="px-5 py-8 text-center text-xs text-[var(--crm-text-muted)]">
-                            No guest bookings recorded yet.
-                        </div>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs">
-                                <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 text-[11px] font-semibold uppercase text-[var(--crm-text-muted)]">
-                                    <tr>
-                                        <th className="px-4 py-2.5">Guest</th>
-                                        <th className="px-4 py-2.5">Booking Page</th>
-                                        <th className="px-4 py-2.5">Scheduled Time</th>
-                                        <th className="px-4 py-2.5">Status</th>
-                                        <th className="px-4 py-2.5 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[var(--crm-border)]">
-                                    {bookings.map((b) => (
-                                        <tr key={b.id}>
-                                            <td className="px-4 py-3">
-                                                <div className="font-semibold text-[var(--crm-text)]">
-                                                    {b.guest_name}
-                                                </div>
-                                                <div className="text-[11px] text-[var(--crm-text-muted)]">
-                                                    {b.guest_email}
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3 font-medium">
-                                                {b.booking_page?.title ?? '—'}
-                                            </td>
-                                            <td className="px-4 py-3 tabular-nums">
-                                                {new Date(b.starts_at).toLocaleString()}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <Badge
-                                                    variant={
-                                                        b.status === 'confirmed'
-                                                            ? 'emerald'
-                                                            : 'neutral'
-                                                    }
-                                                >
-                                                    {b.status}
-                                                </Badge>
-                                            </td>
-                                            <td className="px-4 py-3 text-right">
-                                                <div className="inline-flex items-center gap-2">
-                                                    {b.meeting_url && b.status === 'confirmed' && (
-                                                        <a
-                                                            href={b.meeting_url}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="font-semibold text-[var(--crm-accent)] hover:underline"
-                                                        >
-                                                            Join
-                                                        </a>
-                                                    )}
-                                                    {b.status === 'confirmed' && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                router.post(
-                                                                    `/bookings/${b.id}/cancel`,
-                                                                    {},
-                                                                    { preserveScroll: true },
-                                                                )
-                                                            }
-                                                            className="inline-flex items-center gap-1 text-rose-600 hover:underline"
-                                                        >
-                                                            <XCircle className="h-3.5 w-3.5" />
-                                                            Cancel
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
+                <GuestBookingsTable bookings={bookings} />
             </div>
 
             {/* Create / Edit Booking Page Modal */}
@@ -843,5 +756,337 @@ export default function BookingPagesIndex({
                 </form>
             </Modal>
         </AppLayout>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/* Guest bookings table                                                */
+/* ------------------------------------------------------------------ */
+
+type BookingFilter = 'upcoming' | 'past' | 'cancelled' | 'all';
+
+const BOOKING_FILTERS: Array<{ id: BookingFilter; label: string }> = [
+    { id: 'upcoming', label: 'Upcoming' },
+    { id: 'past', label: 'Past' },
+    { id: 'cancelled', label: 'Cancelled' },
+    { id: 'all', label: 'All' },
+];
+
+function bookingState(b: BookingRecord, now: number): 'upcoming' | 'past' | 'cancelled' {
+    if (b.status !== 'confirmed') return 'cancelled';
+    return new Date(b.ends_at || b.starts_at).getTime() < now ? 'past' : 'upcoming';
+}
+
+function relativeDay(d: Date): string {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const day = new Date(d);
+    day.setHours(0, 0, 0, 0);
+    const diff = Math.round((day.getTime() - start.getTime()) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Tomorrow';
+    if (diff === -1) return 'Yesterday';
+    if (diff > 1 && diff < 7) return `In ${diff} days`;
+    if (diff < -1 && diff > -7) return `${-diff} days ago`;
+    return '';
+}
+
+function guestInitials(name: string) {
+    return name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase())
+        .join('');
+}
+
+function GuestBookingsTable({ bookings }: { bookings: BookingRecord[] }) {
+    const [filter, setFilter] = useState<BookingFilter>('upcoming');
+    const [query, setQuery] = useState('');
+    const [confirmId, setConfirmId] = useState<number | null>(null);
+    const [cancellingId, setCancellingId] = useState<number | null>(null);
+    const now = Date.now();
+
+    const counts = useMemo(() => {
+        const c = { upcoming: 0, past: 0, cancelled: 0, all: bookings.length };
+        bookings.forEach((b) => {
+            c[bookingState(b, now)] += 1;
+        });
+        return c;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bookings]);
+
+    const rows = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        const list = bookings.filter((b) => {
+            if (filter !== 'all' && bookingState(b, now) !== filter) return false;
+            if (!q) return true;
+            return [b.guest_name, b.guest_email, b.guest_phone, b.booking_page?.title]
+                .filter(Boolean)
+                .some((v) => String(v).toLowerCase().includes(q));
+        });
+        // Upcoming soonest first; everything else most recent first.
+        return list.sort((a, b) => {
+            const diff = new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime();
+            return filter === 'upcoming' ? diff : -diff;
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bookings, filter, query]);
+
+    const cancel = (id: number) => {
+        setCancellingId(id);
+        router.post(
+            `/bookings/${id}/cancel`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setCancellingId(null);
+                    setConfirmId(null);
+                },
+            },
+        );
+    };
+
+    const emptyText =
+        bookings.length === 0
+            ? 'No one has booked yet. Share a booking link to start getting meetings.'
+            : query
+              ? `No bookings match “${query}”.`
+              : filter === 'upcoming'
+                ? 'No upcoming meetings.'
+                : filter === 'past'
+                  ? 'No past meetings yet.'
+                  : filter === 'cancelled'
+                    ? 'No cancelled bookings.'
+                    : 'No bookings yet.';
+
+    return (
+        <div className="polaris-card overflow-hidden">
+            <div className="flex flex-col gap-3 border-b border-[var(--crm-border)] px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">Guest bookings</h2>
+                    <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
+                        Meetings booked through your booking links.
+                    </p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="inline-flex rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-0.5" role="tablist">
+                        {BOOKING_FILTERS.map((f) => {
+                            const active = filter === f.id;
+                            return (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    onClick={() => setFilter(f.id)}
+                                    className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition ${
+                                        active
+                                            ? 'bg-[var(--crm-surface)] text-[var(--crm-text)] shadow-sm'
+                                            : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
+                                    }`}
+                                >
+                                    {f.label}
+                                    <span className="tabular-nums text-[12px] text-[var(--crm-text-muted)]">{counts[f.id]}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--crm-text-muted)]" />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Search guests"
+                            aria-label="Search guest bookings"
+                            className="h-9 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-9 pr-3 text-[13.5px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] outline-none focus:border-[var(--crm-accent)] sm:w-56"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {rows.length === 0 ? (
+                <div className="flex flex-col items-center px-5 py-12 text-center">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]">
+                        <Calendar className="h-5 w-5" />
+                    </span>
+                    <p className="mt-3 max-w-sm text-[14px] text-[var(--crm-text-muted)]">{emptyText}</p>
+                </div>
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[820px] text-left text-[13.5px]">
+                        <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
+                            <tr>
+                                <th scope="col" className="px-5 py-2.5 font-medium">When</th>
+                                <th scope="col" className="px-4 py-2.5 font-medium">Guest</th>
+                                <th scope="col" className="px-4 py-2.5 font-medium">Meeting</th>
+                                <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
+                                <th scope="col" className="px-5 py-2.5 text-right font-medium">
+                                    <span className="sr-only">Actions</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--crm-border)]">
+                            {rows.map((b) => {
+                                const start = new Date(b.starts_at);
+                                const end = b.ends_at ? new Date(b.ends_at) : null;
+                                const state = bookingState(b, now);
+                                const rel = relativeDay(start);
+                                const provider = b.booking_page?.meeting_provider ?? '';
+                                const ProviderIcon = provider === 'phone' ? Phone : provider === 'in_person' ? MapPin : Video;
+                                const muted = state !== 'upcoming';
+                                return (
+                                    <tr key={b.id} className="align-top transition hover:bg-[var(--crm-surface-muted)]/60">
+                                        {/* When */}
+                                        <td className="px-5 py-3.5">
+                                            <div className="flex items-start gap-3">
+                                                <div
+                                                    className={`flex w-12 shrink-0 flex-col items-center rounded-lg border py-1 ${
+                                                        muted
+                                                            ? 'border-[var(--crm-border)] text-[var(--crm-text-muted)]'
+                                                            : 'border-[var(--crm-primary)]/30 bg-[var(--crm-primary)]/5 text-[var(--crm-primary)]'
+                                                    }`}
+                                                >
+                                                    <span className="text-[11px] font-medium leading-none">
+                                                        {start.toLocaleDateString(undefined, { month: 'short' })}
+                                                    </span>
+                                                    <span className="mt-0.5 text-[18px] font-semibold leading-none tabular-nums">
+                                                        {start.getDate()}
+                                                    </span>
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className={`font-medium tabular-nums ${state === 'cancelled' ? 'text-[var(--crm-text-muted)] line-through' : 'text-[var(--crm-text)]'}`}>
+                                                        {start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                                                        {end && ` – ${end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`}
+                                                    </div>
+                                                    <div className="text-[12.5px] text-[var(--crm-text-muted)]">
+                                                        {start.toLocaleDateString(undefined, { weekday: 'long' })}
+                                                        {rel && ` · ${rel}`}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+
+                                        {/* Guest */}
+                                        <td className="px-4 py-3.5">
+                                            <div className="flex items-start gap-3">
+                                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--crm-surface-muted)] text-[12.5px] font-semibold text-[var(--crm-text)]">
+                                                    {guestInitials(b.guest_name)}
+                                                </span>
+                                                <div className="min-w-0">
+                                                    {b.contact ? (
+                                                        <Link
+                                                            href={`/contacts/${b.contact.id}`}
+                                                            className="font-semibold text-[var(--crm-text)] hover:text-[var(--crm-accent)] hover:underline"
+                                                        >
+                                                            {b.guest_name}
+                                                        </Link>
+                                                    ) : (
+                                                        <span className="font-semibold text-[var(--crm-text)]">{b.guest_name}</span>
+                                                    )}
+                                                    <div className="flex flex-wrap gap-x-3 text-[12.5px] text-[var(--crm-text-muted)]">
+                                                        <a href={`mailto:${b.guest_email}`} className="truncate hover:text-[var(--crm-text)] hover:underline">
+                                                            {b.guest_email}
+                                                        </a>
+                                                        {b.guest_phone && (
+                                                            <a href={`tel:${b.guest_phone}`} className="hover:text-[var(--crm-text)] hover:underline">
+                                                                {b.guest_phone}
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                    {b.guest_notes && (
+                                                        <p
+                                                            className="mt-1 line-clamp-2 max-w-xs text-[12.5px] italic text-[var(--crm-text-muted)]"
+                                                            title={b.guest_notes}
+                                                        >
+                                                            &ldquo;{b.guest_notes}&rdquo;
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </td>
+
+                                        {/* Meeting */}
+                                        <td className="px-4 py-3.5">
+                                            <div className="font-medium text-[var(--crm-text)]">{b.booking_page?.title ?? 'Deleted booking page'}</div>
+                                            <div className="mt-0.5 inline-flex items-center gap-1.5 text-[12.5px] text-[var(--crm-text-muted)]">
+                                                <ProviderIcon className="h-3.5 w-3.5" />
+                                                {PROVIDER_LABELS[provider] ?? 'Meeting'}
+                                                {b.booking_page?.duration_minutes ? ` · ${b.booking_page.duration_minutes} min` : ''}
+                                            </div>
+                                        </td>
+
+                                        {/* Status */}
+                                        <td className="px-4 py-3.5">
+                                            <span
+                                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12.5px] font-medium ${
+                                                    state === 'upcoming'
+                                                        ? 'bg-[#E6F4EC] text-[#1C7A4A]'
+                                                        : state === 'past'
+                                                          ? 'bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]'
+                                                          : 'bg-[#FEF3F2] text-[#B42318]'
+                                                }`}
+                                            >
+                                                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                                                {state === 'upcoming' ? 'Upcoming' : state === 'past' ? 'Completed' : 'Cancelled'}
+                                            </span>
+                                        </td>
+
+                                        {/* Actions */}
+                                        <td className="px-5 py-3.5 text-right">
+                                            {state === 'upcoming' &&
+                                                (confirmId === b.id ? (
+                                                    <div className="inline-flex items-center gap-2">
+                                                        <span className="text-[12.5px] text-[var(--crm-text-muted)]">Cancel meeting?</span>
+                                                        <button
+                                                            type="button"
+                                                            disabled={cancellingId === b.id}
+                                                            onClick={() => cancel(b.id)}
+                                                            className="h-8 rounded-lg bg-[#B42318] px-3 text-[12.5px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                                                        >
+                                                            {cancellingId === b.id ? 'Cancelling...' : 'Yes, cancel'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={cancellingId === b.id}
+                                                            onClick={() => setConfirmId(null)}
+                                                            className="h-8 rounded-lg border border-[var(--crm-border-strong)] px-3 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                        >
+                                                            Keep
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <div className="inline-flex items-center gap-2">
+                                                        {b.meeting_url && (
+                                                            <a
+                                                                href={b.meeting_url}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
+                                                            >
+                                                                <Video className="h-3.5 w-3.5" />
+                                                                Join
+                                                            </a>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setConfirmId(b.id)}
+                                                            className="inline-flex h-8 items-center rounded-lg border border-[var(--crm-border-strong)] px-3 text-[12.5px] font-medium text-[var(--crm-text)] hover:border-[#F5C2C7] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
     );
 }
