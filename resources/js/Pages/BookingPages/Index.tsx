@@ -7,6 +7,8 @@ import {
     Copy,
     ExternalLink,
     Link2,
+    MapPin,
+    Phone,
     Pencil,
     Plus,
     Power,
@@ -82,6 +84,40 @@ interface MemberOption {
 }
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const DAY_FULL_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const DURATION_OPTIONS = [15, 30, 45, 60, 90];
+
+const LOCATION_OPTIONS: Array<{
+    value: BookingPageItem['meeting_provider'];
+    label: string;
+    icon: React.ElementType;
+}> = [
+    { value: 'google_meet', label: 'Google Meet', icon: Video },
+    { value: 'zoom', label: 'Zoom', icon: Video },
+    { value: 'microsoft_teams', label: 'Microsoft Teams', icon: Video },
+    { value: 'phone', label: 'Phone call', icon: Phone },
+    { value: 'in_person', label: 'In person', icon: MapPin },
+];
+
+const TIMEZONES: string[] = (() => {
+    try {
+        const fn = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf;
+        return fn ? fn('timeZone') : [];
+    } catch {
+        return [];
+    }
+})();
+
+const sectionTitle = 'text-[15px] font-semibold text-[var(--crm-text)]';
+const fieldLabel = 'mb-1.5 block text-[13.5px] font-medium text-[var(--crm-text)]';
+const fieldInput =
+    'h-11 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] outline-none transition focus:border-[var(--crm-accent)] focus:ring-2 focus:ring-[var(--crm-accent)]/20';
+const timeInput =
+    'h-11 w-[132px] rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 text-[14px] text-[var(--crm-text)] outline-none transition focus:border-[var(--crm-accent)] focus:ring-2 focus:ring-[var(--crm-accent)]/20';
+const fieldHint = 'mt-1.5 text-[12.5px] text-[var(--crm-text-muted)]';
+const fieldError = 'mt-1.5 text-[12.5px] text-[#D72C0D]';
 
 const PROVIDER_LABELS: Record<string, string> = {
     google_meet: 'Google Meet',
@@ -213,6 +249,24 @@ export default function BookingPagesIndex({
             [dayIdx]: { ...current, ...patch },
         });
     };
+
+    const copyHoursToAll = (fromKey: string) => {
+        const source = form.data.availability[fromKey];
+        if (!source) return;
+        const next: Record<string, DayRule> = { ...form.data.availability };
+        Object.keys(next).forEach((k) => {
+            if (next[k].enabled) next[k] = { ...next[k], start: source.start, end: source.end };
+        });
+        form.setData('availability', next);
+    };
+
+    const bookBaseUrl =
+        typeof window !== 'undefined' ? `${window.location.host}/book/` : '/book/';
+    const slugPlaceholder =
+        form.data.title
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'discovery-call';
 
     return (
         <AppLayout
@@ -509,216 +563,283 @@ export default function BookingPagesIndex({
             <Modal
                 open={modalOpen}
                 onClose={() => setModalOpen(false)}
-                title={editing ? 'Edit Booking Page' : 'Create Booking Page'}
-                subtitle="Configure duration, video meeting provider, and weekly availability."
-                maxWidth="xl"
+                title={editing ? 'Edit booking page' : 'Create booking page'}
+                subtitle="Set what guests book, where you meet, and when you're free."
+                maxWidth="3xl"
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => setModalOpen(false)}
+                            className="h-10 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 text-[14px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            form="booking-page-form"
+                            disabled={form.processing}
+                            className="h-10 rounded-lg bg-[var(--crm-primary)] px-5 text-[14px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                        >
+                            {form.processing ? 'Saving...' : editing ? 'Save changes' : 'Create booking page'}
+                        </button>
+                    </>
+                }
             >
-                <form onSubmit={submit} className="space-y-4 text-xs">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <form id="booking-page-form" onSubmit={submit} className="space-y-7 text-[14px] text-[var(--crm-text)]">
+                    {/* Details */}
+                    <section className="space-y-4">
+                        <h3 className={sectionTitle}>Details</h3>
                         <div>
-                            <label className="mb-1 block font-semibold">Page Title *</label>
+                            <label htmlFor="bp-title" className={fieldLabel}>
+                                Page title <span className="text-[#D72C0D]">*</span>
+                            </label>
                             <input
+                                id="bp-title"
                                 required
                                 value={form.data.title}
                                 onChange={(e) => form.setData('title', e.target.value)}
-                                className="polaris-input w-full"
+                                className={fieldInput}
                             />
+                            {form.errors.title && <p className={fieldError}>{form.errors.title}</p>}
                         </div>
                         <div>
-                            <label className="mb-1 block font-semibold">
-                                Custom URL Slug (optional)
+                            <label htmlFor="bp-slug" className={fieldLabel}>
+                                Booking link
                             </label>
-                            <input
-                                value={form.data.slug}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'slug',
-                                        e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-                                    )
-                                }
-                                placeholder="discovery-call"
-                                className="polaris-input w-full font-mono"
+                            <div className="flex h-11 overflow-hidden rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] focus-within:border-[var(--crm-accent)] focus-within:ring-2 focus-within:ring-[var(--crm-accent)]/20">
+                                <span className="flex shrink-0 items-center border-r border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-3 text-[13px] text-[var(--crm-text-muted)]">
+                                    {bookBaseUrl}
+                                </span>
+                                <input
+                                    id="bp-slug"
+                                    value={form.data.slug}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'slug',
+                                            e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+                                        )
+                                    }
+                                    placeholder={slugPlaceholder}
+                                    className="min-w-0 flex-1 bg-transparent px-3 font-mono text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] outline-none"
+                                />
+                            </div>
+                            <p className={fieldHint}>Leave blank to use the page title.</p>
+                            {form.errors.slug && <p className={fieldError}>{form.errors.slug}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="bp-description" className={fieldLabel}>
+                                Description
+                            </label>
+                            <textarea
+                                id="bp-description"
+                                rows={3}
+                                value={form.data.description}
+                                onChange={(e) => form.setData('description', e.target.value)}
+                                placeholder="What will you cover in this meeting?"
+                                className={`${fieldInput} h-auto py-2.5`}
                             />
                         </div>
-                    </div>
+                    </section>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {/* Meeting */}
+                    <section className="space-y-4 border-t border-[var(--crm-border)] pt-6">
+                        <h3 className={sectionTitle}>Meeting</h3>
                         <div>
-                            <label className="mb-1 block font-semibold">Host</label>
-                            <select
-                                value={form.data.user_id}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'user_id',
-                                        e.target.value ? Number(e.target.value) : '',
-                                    )
-                                }
-                                className="polaris-input w-full"
-                            >
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <div className={fieldLabel}>Duration</div>
+                            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Duration">
+                                {DURATION_OPTIONS.map((mins) => {
+                                    const active = form.data.duration_minutes === mins;
+                                    return (
+                                        <button
+                                            key={mins}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={active}
+                                            onClick={() => form.setData('duration_minutes', mins)}
+                                            className={`h-10 min-w-[76px] rounded-lg border px-3 text-[14px] font-medium transition ${
+                                                active
+                                                    ? 'border-[var(--crm-primary)] bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]'
+                                                    : 'border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
+                                            }`}
+                                        >
+                                            {mins < 60 ? `${mins} min` : mins === 60 ? '1 hr' : `${mins / 60} hr`}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
-                        <div>
-                            <label className="mb-1 block font-semibold">Duration</label>
-                            <select
-                                value={form.data.duration_minutes}
-                                onChange={(e) =>
-                                    form.setData('duration_minutes', Number(e.target.value))
-                                }
-                                className="polaris-input w-full"
-                            >
-                                <option value={15}>15 minutes</option>
-                                <option value={30}>30 minutes</option>
-                                <option value={45}>45 minutes</option>
-                                <option value={60}>60 minutes</option>
-                                <option value={90}>90 minutes</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="mb-1 block font-semibold">Buffer (Minutes)</label>
-                            <select
-                                value={form.data.buffer_minutes}
-                                onChange={(e) =>
-                                    form.setData('buffer_minutes', Number(e.target.value))
-                                }
-                                className="polaris-input w-full"
-                            >
-                                <option value={0}>No buffer</option>
-                                <option value={5}>5 minutes</option>
-                                <option value={10}>10 minutes</option>
-                                <option value={15}>15 minutes</option>
-                                <option value={30}>30 minutes</option>
-                            </select>
-                        </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label className="mb-1 block font-semibold">Meeting Location</label>
-                            <select
-                                value={form.data.meeting_provider}
-                                onChange={(e) =>
-                                    form.setData('meeting_provider', e.target.value as any)
-                                }
-                                className="polaris-input w-full"
-                            >
-                                <option value="google_meet">Google Meet (Auto-generate link)</option>
-                                <option value="zoom">Zoom Video (Auto-generate link)</option>
-                                <option value="microsoft_teams">
-                                    Microsoft Teams (Auto-generate link)
-                                </option>
-                                <option value="phone">Phone Call</option>
-                                <option value="in_person">In-Person Meeting</option>
-                            </select>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label htmlFor="bp-host" className={fieldLabel}>
+                                    Host
+                                </label>
+                                <select
+                                    id="bp-host"
+                                    value={form.data.user_id}
+                                    onChange={(e) =>
+                                        form.setData('user_id', e.target.value ? Number(e.target.value) : '')
+                                    }
+                                    className={fieldInput}
+                                >
+                                    {members.map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                            {m.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="bp-buffer" className={fieldLabel}>
+                                    Break between meetings
+                                </label>
+                                <select
+                                    id="bp-buffer"
+                                    value={form.data.buffer_minutes}
+                                    onChange={(e) => form.setData('buffer_minutes', Number(e.target.value))}
+                                    className={fieldInput}
+                                >
+                                    <option value={0}>No break</option>
+                                    <option value={5}>5 minutes</option>
+                                    <option value={10}>10 minutes</option>
+                                    <option value={15}>15 minutes</option>
+                                    <option value={30}>30 minutes</option>
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <label className="mb-1 block font-semibold">Host Timezone</label>
-                            <input
-                                value={form.data.timezone}
-                                onChange={(e) => form.setData('timezone', e.target.value)}
-                                className="polaris-input w-full"
-                            />
-                        </div>
-                    </div>
 
-                    <div>
-                        <label className="mb-1 block font-semibold">Description</label>
-                        <textarea
-                            rows={2}
-                            value={form.data.description}
-                            onChange={(e) => form.setData('description', e.target.value)}
-                            className="polaris-input w-full"
-                        />
-                    </div>
-
-                    {/* Weekly Availability */}
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/35 p-3">
-                        <div className="mb-2 font-semibold text-[var(--crm-text)]">
-                            Weekly Availability
+                        <div>
+                            <div className={fieldLabel}>Location</div>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Location">
+                                {LOCATION_OPTIONS.map((opt) => {
+                                    const active = form.data.meeting_provider === opt.value;
+                                    const Icon = opt.icon;
+                                    return (
+                                        <button
+                                            key={opt.value}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={active}
+                                            onClick={() => form.setData('meeting_provider', opt.value)}
+                                            className={`flex flex-col items-start gap-2 rounded-lg border p-3 text-left transition ${
+                                                active
+                                                    ? 'border-[var(--crm-primary)] bg-[var(--crm-surface-muted)] ring-1 ring-[var(--crm-primary)]'
+                                                    : 'border-[var(--crm-border-strong)] bg-[var(--crm-surface)] hover:bg-[var(--crm-surface-muted)]'
+                                            }`}
+                                        >
+                                            <Icon className={`h-5 w-5 ${active ? 'text-[var(--crm-primary)]' : 'text-[var(--crm-text-muted)]'}`} />
+                                            <span className="text-[13.5px] font-medium leading-tight">{opt.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <p className={fieldHint}>
+                                {form.data.meeting_provider === 'phone' || form.data.meeting_provider === 'in_person'
+                                    ? 'Add the number or address guests should use.'
+                                    : 'A meeting link is created for each booking.'}
+                            </p>
+                            {(form.data.meeting_provider === 'phone' || form.data.meeting_provider === 'in_person') && (
+                                <input
+                                    aria-label={form.data.meeting_provider === 'phone' ? 'Phone number' : 'Meeting address'}
+                                    value={form.data.location_details}
+                                    onChange={(e) => form.setData('location_details', e.target.value)}
+                                    placeholder={
+                                        form.data.meeting_provider === 'phone'
+                                            ? '+971 50 555 0199'
+                                            : 'Office address or meeting point'
+                                    }
+                                    className={`${fieldInput} mt-2`}
+                                />
+                            )}
                         </div>
-                        <div className="space-y-2">
-                            {DAY_NAMES.map((dayLabel, idx) => {
+                    </section>
+
+                    {/* Availability */}
+                    <section className="space-y-4 border-t border-[var(--crm-border)] pt-6">
+                        <div className="flex flex-wrap items-end justify-between gap-3">
+                            <h3 className={sectionTitle}>Weekly hours</h3>
+                            <div className="w-full sm:w-64">
+                                <label htmlFor="bp-timezone" className={fieldLabel}>
+                                    Time zone
+                                </label>
+                                <input
+                                    id="bp-timezone"
+                                    list="bp-timezones"
+                                    value={form.data.timezone}
+                                    onChange={(e) => form.setData('timezone', e.target.value)}
+                                    className={fieldInput}
+                                />
+                                <datalist id="bp-timezones">
+                                    {TIMEZONES.map((tz) => (
+                                        <option key={tz} value={tz} />
+                                    ))}
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <div className="divide-y divide-[var(--crm-border)] rounded-xl border border-[var(--crm-border)]">
+                            {DAY_ORDER.map((idx) => {
                                 const key = String(idx);
                                 const rule = form.data.availability[key] ?? {
                                     enabled: false,
                                     start: '09:00',
                                     end: '17:00',
                                 };
+                                const invalid = rule.enabled && rule.end <= rule.start;
                                 return (
-                                    <div
-                                        key={key}
-                                        className="flex items-center justify-between gap-3"
-                                    >
-                                        <label className="flex w-20 items-center gap-2 font-medium">
-                                            <input
-                                                type="checkbox"
-                                                checked={rule.enabled}
-                                                onChange={(e) =>
-                                                    updateDayRule(key, {
-                                                        enabled: e.target.checked,
-                                                    })
-                                                }
-                                                className="h-3.5 w-3.5 rounded accent-[var(--crm-primary)]"
-                                            />
-                                            {dayLabel}
+                                    <div key={key} className="flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+                                        <label className="flex w-36 cursor-pointer items-center gap-3">
+                                            <span className="relative inline-flex">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={rule.enabled}
+                                                    onChange={(e) => updateDayRule(key, { enabled: e.target.checked })}
+                                                    className="peer sr-only"
+                                                />
+                                                <span className="h-6 w-10 rounded-full bg-[var(--crm-border-strong)] transition peer-checked:bg-[var(--crm-primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--crm-accent)]" />
+                                                <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+                                            </span>
+                                            <span className="text-[14px] font-medium">{DAY_FULL_NAMES[idx]}</span>
                                         </label>
                                         {rule.enabled ? (
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
                                                 <input
                                                     type="time"
+                                                    aria-label={`${DAY_FULL_NAMES[idx]} start`}
                                                     value={rule.start}
-                                                    onChange={(e) =>
-                                                        updateDayRule(key, {
-                                                            start: e.target.value,
-                                                        })
-                                                    }
-                                                    className="polaris-input py-1 text-xs"
+                                                    onChange={(e) => updateDayRule(key, { start: e.target.value })}
+                                                    className={`${timeInput}`}
                                                 />
-                                                <span className="text-[var(--crm-text-muted)]">
-                                                    to
-                                                </span>
+                                                <span className="text-[var(--crm-text-muted)]">to</span>
                                                 <input
                                                     type="time"
+                                                    aria-label={`${DAY_FULL_NAMES[idx]} end`}
                                                     value={rule.end}
-                                                    onChange={(e) =>
-                                                        updateDayRule(key, {
-                                                            end: e.target.value,
-                                                        })
-                                                    }
-                                                    className="polaris-input py-1 text-xs"
+                                                    onChange={(e) => updateDayRule(key, { end: e.target.value })}
+                                                    className={`${timeInput} ${invalid ? 'border-[#D72C0D]' : ''}`}
                                                 />
+                                                {invalid && (
+                                                    <span className="text-[12.5px] text-[#D72C0D]">End must be after start</span>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyHoursToAll(key)}
+                                                    title={`Use ${DAY_FULL_NAMES[idx]}'s hours for all available days`}
+                                                    className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                                                >
+                                                    <Copy className="h-3.5 w-3.5" />
+                                                    Apply to all
+                                                </button>
                                             </div>
                                         ) : (
-                                            <span className="text-[11px] text-[var(--crm-text-muted)]">
-                                                Unavailable
-                                            </span>
+                                            <span className="text-[14px] text-[var(--crm-text-muted)]">Unavailable</span>
                                         )}
                                     </div>
                                 );
                             })}
                         </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-3.5 py-1.5 font-semibold"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 font-semibold text-[var(--crm-primary-fg)] disabled:opacity-50"
-                        >
-                            {form.processing ? 'Saving...' : 'Save Booking Page'}
-                        </button>
-                    </div>
+                    </section>
                 </form>
             </Modal>
         </AppLayout>

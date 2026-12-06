@@ -141,6 +141,21 @@ table td,
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
 }
 
+/* Shared form field used by older screens */
+.polaris-input {
+    min-height: 2.5rem;
+    border: 1px solid var(--crm-border-strong);
+    border-radius: 0.5rem;
+    background-color: var(--crm-surface);
+    color: var(--crm-text);
+    padding: 0.5rem 0.75rem;
+    font-size: 14px;
+    outline: none;
+}
+.polaris-input:focus {
+    border-color: var(--crm-accent);
+}
+
 /* Gracefully adapt un-redesigned legacy slate-dark surfaces when in Light mode (excluding live Page Builder canvas) */
 :where([data-theme-mode="light"], :root:not([data-theme-mode="dark"])) .crm-main-canvas {
     & :is(
