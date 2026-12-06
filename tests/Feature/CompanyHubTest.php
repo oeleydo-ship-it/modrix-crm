@@ -62,7 +62,7 @@ class CompanyHubTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_company_show_returns_all_perfex_hub_props_and_accurate_statement_running_balance(): void
+    public function test_company_show_returns_all_hub_props_and_accurate_statement_running_balance(): void
     {
         Storage::fake('local');
 

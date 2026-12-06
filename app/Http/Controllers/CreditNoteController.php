@@ -32,8 +32,8 @@ class CreditNoteController extends Controller
                 $like = '%'.mb_strtolower($search).'%';
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(number) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(reference, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(notes, "")) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(reference, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(notes, \'\')) LIKE ?', [$like])
                         ->orWhereHas('company', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('invoice', fn ($iq) => $iq->whereRaw('LOWER(number) LIKE ?', [$like]));
                 });

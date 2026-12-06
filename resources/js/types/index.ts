@@ -1,6 +1,6 @@
 import type { PlatformBranding } from './superadmin';
 import type { ModuleSetupConfig } from './setup';
-import type { FileAttachmentRecord } from './perfex';
+import type { FileAttachmentRecord } from './records';
 import type {
     PropertyAgreement,
     PropertyDocumentRecord,

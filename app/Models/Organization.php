@@ -210,7 +210,7 @@ class Organization extends Model
     }
 
     /**
-     * Default Perfex-style per-module setup & feature controls.
+     * Default per-module setup & feature controls.
      *
      * @return array<string, array<string, mixed>>
      */

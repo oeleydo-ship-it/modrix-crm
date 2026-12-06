@@ -15,7 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-class PerfexModulesTest extends TestCase
+class CrmHubModulesTest extends TestCase
 {
     use RefreshDatabase;
 

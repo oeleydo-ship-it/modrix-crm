@@ -68,7 +68,7 @@ import type {
     User,
 } from '@/types';
 import type { EmailTemplate } from '@/types/reports';
-import type { FileAttachmentRecord } from '@/types/perfex';
+import type { FileAttachmentRecord } from '@/types/records';
 
 export type LeadTemperature = 'hot' | 'warm' | 'cold';
 

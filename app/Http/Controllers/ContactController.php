@@ -176,13 +176,13 @@ class ContactController extends Controller
                 }
             })
             ->latest('id')
-            ->get(['id', 'number', 'title', 'status', 'currency', 'value', 'created_at']);
+            ->get(['id', 'number', 'title', 'status', 'value', 'created_at']);
 
         $projects = $contact->company_id
             ? Project::query()
                 ->where('company_id', $contact->company_id)
                 ->latest('id')
-                ->get(['id', 'name', 'status', 'deadline', 'budget', 'progress'])
+                ->get(['id', 'name', 'status', 'due_date', 'budget'])
             : collect();
 
         $files = FileAttachment::query()

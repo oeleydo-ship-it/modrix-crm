@@ -22,7 +22,7 @@ import type {
     CreditNoteRecord,
     CreditNoteStatus,
     OpenInvoiceOption,
-} from '@/types/perfex';
+} from '@/types/records';
 
 interface CreditNotesIndexProps {
     creditNotes: CreditNoteRecord[];

@@ -701,7 +701,7 @@ class DatabaseSeeder extends Seeder
             SubscriptionSeeder::class,
             ClientPortalSeeder::class,
             ExpenseSeeder::class,
-            PerfexSeeder::class,
+            CrmHubSeeder::class,
         ]);
     }
 }

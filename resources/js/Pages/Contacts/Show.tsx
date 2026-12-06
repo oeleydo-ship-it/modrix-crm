@@ -69,7 +69,7 @@ import type {
 } from '@/types';
 import type { Contract } from '@/types/extras';
 import type { Invoice, Quote } from '@/types/invoicing';
-import type { FileAttachmentRecord } from '@/types/perfex';
+import type { FileAttachmentRecord } from '@/types/records';
 import type { BadgeVariant } from '@/Components/Badge';
 import type { ClientPortal } from '@/types/portals';
 import type {

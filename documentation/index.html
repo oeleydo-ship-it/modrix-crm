@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModrixCRM Documentation: SaaS CRM Platform</title>
+<meta name="description" content="Installation guide, SaaS platform setup and module tutorials for ModrixCRM.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+:root{
+  --ink:#16213b; --ink-2:#47526b; --ink-3:#6b7489;
+  --brand:#1d3fa6; --brand-ink:#ffffff; --brand-soft:#eaf0ff;
+  --paper:#ffffff; --side:#f4f6fa; --rule:#e2e6ee; --rule-2:#cfd5e1;
+  --tip:#0b7a62; --tip-bg:#e9f7f2; --warn:#a14b06; --warn-bg:#fff4e5; --note-bg:#f1f4fb;
+  --code-bg:#0f1a33; --code-ink:#e3e9f7;
+  --radius:10px; --side-w:288px;
+  --mono:ui-monospace,"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;font:15.5px/1.65 var(--sans);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:var(--brand);text-underline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+code{font-family:var(--mono);font-size:.86em;background:#eef1f7;border:1px solid var(--rule);padding:.08em .38em;border-radius:5px;overflow-wrap:anywhere}
+kbd{font-family:var(--mono);font-size:.82em;border:1px solid var(--rule-2);border-bottom-width:2px;padding:.05em .4em;border-radius:5px;background:#fff}
+
+/* ---------- Sidebar ---------- */
+.side{position:fixed;inset:0 auto 0 0;width:var(--side-w);background:var(--side);border-right:1px solid var(--rule);display:flex;flex-direction:column;z-index:20}
+.brand{display:flex;align-items:center;gap:12px;padding:20px 20px 14px}
+.brand-mark{width:38px;height:38px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;letter-spacing:-.02em}
+.brand b{display:block;font-size:16px;letter-spacing:-.01em}
+.brand span{display:block;font-size:12.5px;color:var(--ink-3)}
+.find{margin:0 16px 10px;position:relative}
+.find input{width:100%;height:36px;border:1px solid var(--rule-2);border-radius:8px;background:#fff;padding:0 10px 0 32px;font:inherit;font-size:14px;color:var(--ink)}
+.find svg{position:absolute;left:10px;top:10px;width:16px;height:16px;color:var(--ink-3)}
+nav.toc{overflow-y:auto;padding:4px 10px 24px;flex:1}
+.grp{margin-top:14px}
+.grp>p{margin:0 0 4px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--ink-3)}
+.toc a{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;font-size:14px;line-height:1.35}
+.toc a:hover{background:#e8ecf4;color:var(--ink)}
+.toc a[aria-current="page"]{background:var(--brand);color:var(--brand-ink);font-weight:600}
+.toc a .n{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:11px;font-weight:700;opacity:.75}
+.toc a[aria-current="page"] .n{opacity:1}
+.side-foot{padding:12px 20px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3)}
+
+/* ---------- Main ---------- */
+main{margin-left:var(--side-w);min-height:100vh}
+.wrap{max-width:860px;padding:40px 48px 80px}
+.crumb{font-size:13px;color:var(--ink-3);margin-bottom:6px}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.025em;margin:0 0 10px}
+h2{font-size:22px;line-height:1.25;letter-spacing:-.015em;margin:44px 0 10px;padding-top:6px}
+h3{font-size:17px;margin:28px 0 6px}
+.lede{font-size:17.5px;color:var(--ink-2);margin:0 0 26px;max-width:68ch}
+p,li{max-width:72ch}
+ul,ol{padding-left:22px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--rule);margin:36px 0}
+.tab{display:none}
+.tab.on{display:block;animation:in .18s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tab.on{animation:none}}
+
+/* Steps: real sequences only */
+ol.steps{list-style:none;counter-reset:s;padding:0;margin:20px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 26px 52px;max-width:none}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+ol.steps>li::after{content:"";position:absolute;left:15.5px;top:38px;bottom:6px;width:1px;background:var(--rule-2)}
+ol.steps>li:last-child::after{display:none}
+ol.steps>li>b:first-child{display:block;font-size:16.5px;margin:4px 0 4px}
+
+.call{border-radius:var(--radius);padding:14px 16px 14px 18px;margin:18px 0;border-left:4px solid;font-size:15px}
+.call p{margin:4px 0}
+.call>b:first-child{display:block;margin-bottom:2px}
+.tip{background:var(--tip-bg);border-color:var(--tip)}
+.warn{background:var(--warn-bg);border-color:var(--warn)}
+.note{background:var(--note-bg);border-color:var(--brand)}
+
+pre{position:relative;background:var(--code-bg);color:var(--code-ink);border-radius:var(--radius);padding:16px 18px;overflow:auto;font:13.5px/1.6 var(--mono);margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+.copy{position:absolute;top:8px;right:8px;border:1px solid #33416a;background:#18264a;color:#c9d3ee;border-radius:6px;font:12px var(--sans);padding:4px 9px;cursor:pointer}
+.copy:hover{background:#213260}
+
+figure{margin:20px 0 26px}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:var(--radius);box-shadow:0 1px 2px rgba(22,33,59,.06),0 8px 24px -12px rgba(22,33,59,.18);cursor:zoom-in;background:#f6f7fa}
+figcaption{font-size:13.5px;color:var(--ink-3);margin-top:8px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.shots figure{margin:0}
+
+table{width:100%;border-collapse:collapse;margin:14px 0 22px;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;background:var(--side);border-bottom-color:var(--rule-2)}
+td code{white-space:nowrap}
+
+.feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px 28px;margin:10px 0 0;padding:0;list-style:none}
+.feat li{padding:9px 0;border-bottom:1px solid var(--rule)}
+.feat b{display:block;font-size:15px}
+.feat span{font-size:14px;color:var(--ink-2)}
+
+.saas{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:stretch;gap:10px;margin:22px 0}
+.saas div{border:1px solid var(--rule-2);border-radius:var(--radius);padding:14px 16px;background:#fff}
+.saas div b{display:block}
+.saas div span{font-size:13.5px;color:var(--ink-2)}
+.saas i{align-self:center;font-style:normal;color:var(--ink-3);font-size:20px}
+
+.pager{display:flex;justify-content:space-between;gap:16px;margin-top:56px;padding-top:20px;border-top:1px solid var(--rule)}
+.pager a{display:block;text-decoration:none;border:1px solid var(--rule);border-radius:var(--radius);padding:12px 16px;min-width:200px;max-width:48%}
+.pager a:hover{border-color:var(--brand)}
+.pager small{display:block;color:var(--ink-3);font-size:12.5px}
+.pager b{color:var(--ink)}
+.pager .nx{margin-left:auto;text-align:right}
+
+.menu-btn{display:none}
+#lb{position:fixed;inset:0;background:rgba(11,18,36,.86);display:none;place-items:center;z-index:50;padding:24px;cursor:zoom-out}
+#lb.on{display:grid}
+#lb img{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+
+@media (max-width:900px){
+  .side{transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.2)}
+  body.nav-open .side{transform:none}
+  main{margin-left:0}
+  .wrap{padding:72px 20px 64px}
+  .menu-btn{display:flex;align-items:center;gap:8px;position:fixed;top:12px;left:12px;z-index:30;border:1px solid var(--rule-2);background:#fff;border-radius:8px;padding:8px 12px;font:600 14px var(--sans);color:var(--ink)}
+  h1{font-size:28px}
+  .saas{grid-template-columns:1fr}.saas i{transform:rotate(90deg);justify-self:center}
+}
+@media print{.side,.menu-btn,.pager,.copy{display:none}main{margin:0}.tab{display:block!important}}
+</style>
+</head>
+<body>
+<button class="menu-btn" type="button" aria-expanded="false" aria-controls="side">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu
+</button>
+
+<aside class="side" id="side">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">M</div>
+    <div><b>ModrixCRM</b><span>Documentation · v1.0.0</span></div>
+  </div>
+  <div class="find">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="find" placeholder="Search topics" aria-label="Search topics">
+  </div>
+  <nav class="toc" aria-label="Documentation">
+    <div class="grp"><p>Getting started</p>
+      <a href="#overview">Overview</a>
+      <a href="#saas">How the SaaS platform works</a>
+      <a href="#requirements">Server requirements</a>
+      <a href="#package">What’s in the download</a>
+    </div>
+    <div class="grp"><p>Installation</p>
+      <a href="#install-upload"><span class="n">1</span>Upload the files</a>
+      <a href="#install-database"><span class="n">2</span>Create a database</a>
+      <a href="#install-wizard"><span class="n">3</span>Run the web installer</a>
+      <a href="#install-cron"><span class="n">4</span>Cron job and queue</a>
+      <a href="#install-checklist"><span class="n">5</span>After installing</a>
+      <a href="#hosting">Hosting panel guides</a>
+    </div>
+    <div class="grp"><p>Run it as a SaaS</p>
+      <a href="#superadmin">Super Admin panel</a>
+      <a href="#plans">Plans and limits</a>
+      <a href="#domains">Subdomains and custom domains</a>
+      <a href="#platform-landing">Platform landing page</a>
+      <a href="#signup">Customer sign-up flow</a>
+    </div>
+    <div class="grp"><p>Configuration</p>
+      <a href="#mail">Email (SMTP)</a>
+      <a href="#payments">Payment gateways</a>
+      <a href="#ai">AI providers</a>
+      <a href="#integrations">Calendar, meetings and OAuth</a>
+      <a href="#sms">SMS and WhatsApp</a>
+      <a href="#realtime">Real-time chat (optional)</a>
+      <a href="#workspace-settings">Workspace settings</a>
+    </div>
+    <div class="grp"><p>Using ModrixCRM</p>
+      <a href="#m-crm">Contacts, companies and leads</a>
+      <a href="#m-deals">Deals and properties</a>
+      <a href="#m-billing">Quotes, invoices and payments</a>
+      <a href="#m-delivery">Projects, tasks and tickets</a>
+      <a href="#m-booking">Calendar and booking links</a>
+      <a href="#m-websites">Landing pages and lead forms</a>
+      <a href="#m-marketing">Marketing and automation</a>
+      <a href="#m-chat">Live chat and team chat</a>
+      <a href="#m-ai">AI insights and reports</a>
+      <a href="#m-portals">Client portals</a>
+      <a href="#m-admin">Roles, custom fields and import</a>
+    </div>
+    <div class="grp"><p>Help</p>
+      <a href="#updating">Updating</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+      <a href="#faq">FAQ</a>
+      <a href="#support">Support</a>
+      <a href="#changelog">Changelog</a>
+      <a href="#credits">Credits and licenses</a>
+    </div>
+  </nav>
+  <div class="side-foot">Opens offline. No internet needed.</div>
+</aside>
+
+<main id="main">
+<div class="wrap">
+
+<!-- ======================= GETTING STARTED ======================= -->
+<section class="tab" id="overview" data-group="Getting started">
+  <h1>ModrixCRM</h1>
+  <p class="lede">A complete CRM, sales, billing, marketing and help desk platform that you can run for one company or sell as a <strong>multi-tenant SaaS</strong>. Each customer gets an isolated workspace with its own team, data, branding and domain.</p>
+
+  <figure><img src="assets/screenshots/dashboard.png" alt="ModrixCRM dashboard with pipeline, revenue and task widgets" loading="lazy"><figcaption>The workspace dashboard.</figcaption></figure>
+
+  <h2>Two ways to use it</h2>
+  <table>
+    <tr><th style="width:28%">Mode</th><th>What it looks like</th></tr>
+    <tr><td><b>Single company</b></td><td>Install, create your Super Admin and first workspace, invite your team. Turn off public sign-up in <em>Super Admin → General</em>.</td></tr>
+    <tr><td><b>SaaS platform</b></td><td>Customers register on your domain, each gets their own workspace on a plan you define (Free, Pro, Enterprise), on <code>acme.yourdomain.com</code> or their own domain. You manage everything from the Super Admin panel.</td></tr>
+  </table>
+
+  <h2>Features</h2>
+  <ul class="feat">
+    <li><b>Multi-tenant SaaS</b><span>Super Admin, workspaces, plans, seat and AI-credit quotas, module visibility.</span></li>
+    <li><b>Contacts and companies</b><span>Timeline, files, custom fields, segments, CSV import.</span></li>
+    <li><b>Leads and deals</b><span>Kanban pipeline, AI win score, lead forms that create leads.</span></li>
+    <li><b>Real estate</b><span>Properties, owners, offers, agreements and maintenance.</span></li>
+    <li><b>Quotes and e-signature</b><span>Branded PDFs, online acceptance and signing.</span></li>
+    <li><b>Invoices and payments</b><span>Stripe, PayPal, Razorpay, Square, bank transfer, receipts.</span></li>
+    <li><b>Subscriptions and expenses</b><span>Recurring billing, credit notes, expense tracking.</span></li>
+    <li><b>Contracts</b><span>Templates, e-signature, renewals.</span></li>
+    <li><b>Projects and tasks</b><span>Milestones, task drawer, time tracking, to-do list.</span></li>
+    <li><b>Help desk</b><span>Tickets, replies, watchers, time entries.</span></li>
+    <li><b>Booking links</b><span>Public scheduling pages with Zoom, Meet or Teams.</span></li>
+    <li><b>Calendar sync</b><span>Google and Outlook calendars and mailboxes.</span></li>
+    <li><b>Page builder</b><span>Landing pages and websites with templates.</span></li>
+    <li><b>Email and SMS marketing</b><span>Campaigns, tracking, Twilio or Vonage.</span></li>
+    <li><b>Sequences and automations</b><span>Trigger-based workflows and drip sequences.</span></li>
+    <li><b>Live chat</b><span>Website widget, departments, knowledge base, team chat.</span></li>
+    <li><b>AI assistant</b><span>Claude, OpenAI, DeepSeek, Kimi or Gemini.</span></li>
+    <li><b>Ads ROI</b><span>Meta and Google ads spend versus revenue.</span></li>
+    <li><b>Client portals</b><span>Customers see quotes, invoices and tickets.</span></li>
+    <li><b>Security</b><span>RBAC roles, 2FA, API keys, webhooks, audit logs.</span></li>
+  </ul>
+
+  <h2>Built with</h2>
+  <p>Laravel 13 (PHP 8.3+), Inertia.js, React 19, TypeScript and Tailwind CSS. The download ships with compiled assets and Composer dependencies included, so buyers do <strong>not</strong> need Node.js or Composer on the server.</p>
+</section>
+
+<section class="tab" id="saas" data-group="Getting started">
+  <h1>How the SaaS platform works</h1>
+  <p class="lede">ModrixCRM is multi-tenant from the ground up. One installation serves many customers, each with completely separate data.</p>
+
+  <div class="saas" role="img" aria-label="Super Admin manages Workspaces, which contain Team members">
+    <div><b>Super Admin</b><span>You, the platform owner. Sets plans, branding, mail, payment and AI keys, and manages every workspace.</span></div><i>→</i>
+    <div><b>Workspaces</b><span>One per customer business. Isolated data, own plan, own subdomain or custom domain.</span></div><i>→</i>
+    <div><b>Team members</b><span>Owners, admins and staff invited by the workspace, with role-based permissions.</span></div>
+  </div>
+
+  <h2>Key concepts</h2>
+  <table>
+    <tr><th style="width:26%">Concept</th><th>Explanation</th></tr>
+    <tr><td><b>Super Admin</b></td><td>Created by the installer. Sees the Super Admin panel at <code>/superadmin</code>. The first account ever registered also becomes Super Admin if the installer was skipped.</td></tr>
+    <tr><td><b>Workspace</b></td><td>A tenant (organization). Every record (contact, deal, invoice) belongs to exactly one workspace and is never visible to another.</td></tr>
+    <tr><td><b>Plan</b></td><td>Free, Pro or Enterprise. Each plan sets team seats, monthly AI credits, prices and which modules are available.</td></tr>
+    <tr><td><b>Base domain</b></td><td>Your platform domain, for example <code>yourcrm.com</code>. Workspaces get <code>acme.yourcrm.com</code>.</td></tr>
+    <tr><td><b>Custom domain</b></td><td>A workspace can connect <code>crm.acme.com</code>. SSL is issued through Cloudflare for SaaS when configured.</td></tr>
+    <tr><td><b>Platform landing page</b></td><td>The public marketing page on your base domain, built with the page builder.</td></tr>
+  </table>
+
+  <figure><img src="assets/screenshots/superadmin-workspaces.png" alt="Super Admin workspaces list with plans and status" loading="lazy"><figcaption>Super Admin → Workspaces: every customer on your platform.</figcaption></figure>
+
+  <div class="call note"><b>Plan payments</b><p>Plans control limits and features. A workspace owner can switch plans on <em>Settings → Billing &amp; Quotas</em>, and you can change any workspace’s plan in <em>Super Admin → Workspaces</em>. ModrixCRM does not charge for plan changes automatically. Collect your subscription fees with your preferred billing process, and restrict plan changes to the Super Admin if you charge for upgrades.</p></div>
+</section>
+
+<section class="tab" id="requirements" data-group="Getting started">
+  <h1>Server requirements</h1>
+  <p class="lede">Any modern shared host, VPS or managed Laravel host works. The installer checks all of this for you in step 1.</p>
+  <table>
+    <tr><th style="width:30%">Requirement</th><th>Minimum</th></tr>
+    <tr><td>PHP</td><td>8.3 or newer (8.4 recommended)</td></tr>
+    <tr><td>PHP extensions</td><td><code>pdo</code> <code>mbstring</code> <code>openssl</code> <code>tokenizer</code> <code>xml</code> <code>ctype</code> <code>json</code> <code>bcmath</code> <code>fileinfo</code> <code>curl</code>, plus the database driver: <code>pdo_mysql</code>, <code>pdo_pgsql</code> or <code>pdo_sqlite</code></td></tr>
+    <tr><td>Database</td><td>MySQL 8.0+, MariaDB 10.6+, PostgreSQL 13+ or SQLite 3.35+</td></tr>
+    <tr><td>Web server</td><td>Apache 2.4 with <code>mod_rewrite</code>, LiteSpeed, or Nginx</td></tr>
+    <tr><td>Writable folders</td><td><code>storage/</code> and <code>bootstrap/cache/</code></td></tr>
+    <tr><td>Cron</td><td>One cron entry that runs every minute</td></tr>
+    <tr><td>PHP settings</td><td><code>memory_limit</code> 256M or more, <code>upload_max_filesize</code> 20M or more, <code>max_execution_time</code> 120 or more</td></tr>
+    <tr><td>HTTPS</td><td>Strongly recommended. Required for payment gateways and OAuth logins.</td></tr>
+  </table>
+  <div class="call tip"><b>Recommended for SaaS</b><p>A VPS with 2 GB RAM or more, MySQL or PostgreSQL, a queue worker managed by Supervisor, and a wildcard DNS record <code>*.yourdomain.com</code> for workspace subdomains.</p></div>
+</section>
+
+<section class="tab" id="package" data-group="Getting started">
+  <h1>What’s in the download</h1>
+  <p class="lede">Unzip the file you downloaded from CodeCanyon. You will see:</p>
+  <pre><code>modrixcrm-codecanyon-v1.0.0/
+├── documentation/      ← this guide (open index.html)
+├── upload/             ← the application: upload its CONTENTS to your server
+│   ├── app/  bootstrap/  config/  database/  deploy/
+│   ├── public/         ← your domain's document root
+│   ├── resources/  routes/  storage/  vendor/
+│   ├── .env.example  artisan  composer.json
+└── README.txt</code></pre>
+  <p><code>vendor/</code> (PHP libraries) and <code>public/build/</code> (compiled JavaScript and CSS) are already included. You do not need to run <code>composer install</code> or <code>npm</code>.</p>
+</section>
+
+<!-- ======================= INSTALLATION ======================= -->
+<section class="tab" id="install-upload" data-group="Installation">
+  <div class="crumb">Installation · Step 1 of 5</div>
+  <h1>Upload the files</h1>
+  <p class="lede">Put the application on your server and point your domain at its <code>public</code> folder.</p>
+  <ol class="steps">
+    <li><b>Create the domain or subdomain</b>In your hosting panel, add the domain you will use, for example <code>crm.yourdomain.com</code>. For a SaaS platform, use your main domain, for example <code>yourcrm.com</code>.</li>
+    <li><b>Upload the zip</b>Open <em>File Manager</em>, go to the folder for that domain (for example <code>/home/user/crm.yourdomain.com</code>), and upload a zip of the <strong>contents</strong> of the <code>upload/</code> folder. Extract it there.</li>
+    <li><b>Set the document root to <code>public</code></b>Edit the domain in your panel and change its document root to <code>…/crm.yourdomain.com/public</code>. This keeps your <code>.env</code> file and source code outside the web root.</li>
+    <li><b>Check folder permissions</b>Make <code>storage/</code> and <code>bootstrap/cache/</code> writable by PHP: <code>775</code> for folders and <code>664</code> for files on most hosts.</li>
+  </ol>
+  <div class="call warn"><b>Host forces <code>public_html</code> as the document root?</b><p>Upload the contents of <code>upload/</code> into <code>public_html</code>, then copy <code>deploy/cpanel/.htaccess</code> to <code>public_html/.htaccess</code>. It forwards requests to <code>public/</code> and blocks direct access to <code>.env</code>, <code>vendor/</code> and other private folders.</p></div>
+  <pre><code>chmod -R 775 storage bootstrap/cache</code></pre>
+</section>
+
+<section class="tab" id="install-database" data-group="Installation">
+  <div class="crumb">Installation · Step 2 of 5</div>
+  <h1>Create a database</h1>
+  <p class="lede">The installer needs an empty database and a user with full privileges on it.</p>
+  <h3>cPanel</h3>
+  <ol class="steps">
+    <li><b>Open <em>MySQL® Database Wizard</em></b>Enter a database name, for example <code>modrixcrm</code>. cPanel adds your account prefix, so it becomes <code>cpuser_modrixcrm</code>.</li>
+    <li><b>Create a user</b>Choose a username and generate a strong password. Save both.</li>
+    <li><b>Grant privileges</b>Tick <strong>ALL PRIVILEGES</strong> and finish.</li>
+  </ol>
+  <h3>Plesk, CloudPanel, DirectAdmin, aaPanel</h3>
+  <p>Use the <em>Databases</em> section of your panel to add a MySQL or MariaDB database and a user, as above.</p>
+  <h3>VPS (command line)</h3>
+<pre><code>mysql -u root -p
+CREATE DATABASE modrixcrm CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'modrix'@'localhost' IDENTIFIED BY 'a-strong-password';
+GRANT ALL PRIVILEGES ON modrixcrm.* TO 'modrix'@'localhost';
+FLUSH PRIVILEGES;</code></pre>
+</section>
+
+<section class="tab" id="install-wizard" data-group="Installation">
+  <div class="crumb">Installation · Step 3 of 5</div>
+  <h1>Run the web installer</h1>
+  <p class="lede">Open your domain in a browser. ModrixCRM detects that it is not installed and opens the 4-step installer at <code>/install</code>.</p>
+
+  <ol class="steps">
+    <li><b>Server checks</b>The installer checks your PHP version, required extensions, database drivers and folder permissions, and detects your hosting panel. Fix anything shown in red, then click <em>Continue</em>.
+      <figure><img src="assets/screenshots/install-1-requirements.png" alt="Installer step 1: PHP version and extension checks" loading="lazy"><figcaption>Step 1: every line should say Loaded.</figcaption></figure>
+    </li>
+    <li><b>Environment and database</b>Enter the application name and URL (with <code>https://</code>). Choose <em>Production</em>. On shared hosting keep <em>File</em> sessions and <em>Sync</em> queue. Pick the database engine and enter the name, user and password from step 2. Click <em>Test connection</em>, then <em>Save &amp; continue</em>. The installer writes your <code>.env</code> file and an application key.
+      <figure><img src="assets/screenshots/install-2-database.png" alt="Installer step 2: application settings and database connection form" loading="lazy"><figcaption>Step 2: use the exact database name, including the cPanel prefix.</figcaption></figure>
+    </li>
+    <li><b>Migrate the database</b>Click <em>Run migrations &amp; continue</em> to create all tables, default platform settings and the <code>public/storage</code> link. Leave <em>Seed sample demo data</em> unticked for a real installation. Tick it only on a demo server.
+      <figure><img src="assets/screenshots/install-3-migrate.png" alt="Installer step 3: database engine, name and migration status" loading="lazy"><figcaption>Step 3: migrations take a few seconds.</figcaption></figure>
+    </li>
+    <li><b>Create your Super Admin</b>Enter your name, email and a strong password. Set the <em>Platform name</em> (shown across the app), your <em>Base domain</em> if you will run it as a SaaS, and an optional first workspace. Click <em>Finish installation</em>.
+      <figure><img src="assets/screenshots/install-4-superadmin.png" alt="Installer step 4: Super Admin credentials and platform settings" loading="lazy"><figcaption>Step 4: after this the installer locks itself.</figcaption></figure>
+    </li>
+  </ol>
+  <div class="call tip"><b>The installer locks itself</b><p>When it finishes, <code>storage/app/installed.lock</code> is written and <code>/install</code> is permanently disabled. To reinstall on a fresh database, delete that file.</p></div>
+  <div class="call note"><b>Forge, Ploi, Docker and other preconfigured hosts</b><p>If the database credentials are already in <code>.env</code>, the installer migrates automatically on the first visit and jumps straight to step 4. You can also run <code>php artisan modrix:deploy</code> from your deploy script.</p></div>
+</section>
+
+<section class="tab" id="install-cron" data-group="Installation">
+  <div class="crumb">Installation · Step 4 of 5</div>
+  <h1>Cron job and queue</h1>
+  <p class="lede">Reminders, recurring subscriptions, sequences, calendar and mailbox sync, and WhatsApp follow-ups run on a schedule. Add one cron job.</p>
+  <ol class="steps">
+    <li><b>Open <em>Cron Jobs</em> in your panel</b>Choose <em>Once per minute</em> (<code>* * * * *</code>).</li>
+    <li><b>Paste the command</b>Replace the path with your installation folder and, if needed, the PHP binary (for example <code>/usr/local/bin/php</code> or <code>/opt/cpanel/ea-php84/root/usr/bin/php</code>).
+<pre><code>cd /home/user/crm.yourdomain.com &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre></li>
+    <li><b>Choose how queued jobs run</b>If you chose the <em>Sync</em> queue in the installer, nothing else is needed. If you chose <em>Database</em>, run a worker. On a VPS use Supervisor:
+<pre><code>[program:modrix-worker]
+command=php /var/www/modrixcrm/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+autostart=true
+autorestart=true
+user=www-data
+numprocs=1
+stdout_logfile=/var/www/modrixcrm/storage/logs/worker.log</code></pre>
+      On shared hosting without Supervisor, add a second cron entry instead:
+<pre><code>* * * * * cd /home/user/crm.yourdomain.com &amp;&amp; php artisan queue:work --stop-when-empty --max-time=55 &gt;&gt; /dev/null 2&gt;&amp;1</code></pre></li>
+  </ol>
+  <h3>Scheduled tasks</h3>
+  <table>
+    <tr><th>Command</th><th>Runs</th><th>Purpose</th></tr>
+    <tr><td><code>modrix:reminders</code></td><td>Every minute</td><td>Task, meeting and invoice reminders</td></tr>
+    <tr><td><code>whatsapp:process-followups</code></td><td>Every minute</td><td>Scheduled WhatsApp follow-ups</td></tr>
+    <tr><td><code>modrix:sync-accounts</code></td><td>Every 5 minutes</td><td>Google and Outlook calendar and mailbox sync</td></tr>
+    <tr><td><code>modrix:process-subscriptions</code></td><td>Hourly</td><td>Generate invoices for recurring subscriptions</td></tr>
+  </table>
+</section>
+
+<section class="tab" id="install-checklist" data-group="Installation">
+  <div class="crumb">Installation · Step 5 of 5</div>
+  <h1>After installing</h1>
+  <p class="lede">Ten minutes of setup makes the platform production-ready.</p>
+  <ol class="steps">
+    <li><b>Sign in</b>Go to <code>/login</code> with your Super Admin email and password.
+      <figure><img src="assets/screenshots/login.png" alt="ModrixCRM sign-in page" loading="lazy"></figure></li>
+    <li><b>Confirm production mode</b>Your <code>.env</code> should contain <code>APP_ENV=production</code> and <code>APP_DEBUG=false</code>. Never leave debug on in production.</li>
+    <li><b>Configure email</b>In <em>Super Admin → Settings → SMTP Mail</em>, enter your SMTP server and send a test email. See <a href="#mail">Email (SMTP)</a>.</li>
+    <li><b>Brand the platform</b>Upload your logo and favicon and set the platform name in <em>Super Admin → Settings → General &amp; Logo</em>.</li>
+    <li><b>Set your plans</b>Adjust prices, seats, AI credits and modules in <em>Plans &amp; Pricing</em>. See <a href="#plans">Plans and limits</a>.</li>
+    <li><b>Add keys you need</b>Payment gateways, AI provider, Google or Microsoft OAuth, SMS and WhatsApp. Each one is optional.</li>
+    <li><b>Run the workspace setup</b>Open your workspace and follow <em>Setup → Onboarding &amp; Guide</em> to pick modules, pipeline stages and invite your team.
+      <figure><img src="assets/screenshots/setup.png" alt="Workspace module setup screen" loading="lazy"></figure></li>
+  </ol>
+</section>
+
+<section class="tab" id="hosting" data-group="Installation">
+  <h1>Hosting panel guides</h1>
+  <p class="lede">The installer detects your panel. Here is the short version for each.</p>
+
+  <h2>cPanel</h2>
+  <ol class="steps">
+    <li><b>Domains → Create a new domain</b>Untick “Share document root” and set the document root to <code>crm.yourdomain.com/public</code>.</li>
+    <li><b>MultiPHP Manager</b>Select PHP 8.3 or 8.4 for the domain. In <em>MultiPHP INI Editor</em> raise <code>memory_limit</code> to 256M.</li>
+    <li><b>Upload, database, installer</b>Follow installation steps 1 to 3.</li>
+    <li><b>Cron Jobs</b>Add the schedule command from step 4.</li>
+    <li><b>SSL/TLS Status</b>Run AutoSSL so the domain uses HTTPS.</li>
+  </ol>
+
+  <h2>Plesk</h2>
+  <ol class="steps">
+    <li><b>Websites &amp; Domains → Hosting settings</b>Set <em>Document root</em> to <code>httpdocs/public</code>.</li>
+    <li><b>PHP settings</b>Choose PHP 8.3+ (FPM served by Apache or nginx).</li>
+    <li><b>Databases → Add database</b>Then upload into <code>httpdocs</code> and open the domain.</li>
+    <li><b>Scheduled tasks</b>Add the schedule command to run every minute.</li>
+  </ol>
+
+  <h2>CloudPanel</h2>
+  <ol class="steps">
+    <li><b>Add Site → Create a PHP site</b>Choose the <em>Laravel</em> vhost template and PHP 8.3+. The root is <code>htdocs/your-site/public</code>.</li>
+    <li><b>Databases → Add database</b>Upload files over SFTP and run the installer.</li>
+    <li><b>Cron Jobs</b>Add the schedule command.</li>
+  </ol>
+
+  <h2>VPS with Nginx</h2>
+<pre><code>server {
+    listen 80;
+    server_name yourcrm.com *.yourcrm.com;
+    root /var/www/modrixcrm/public;
+    index index.php;
+    client_max_body_size 25M;
+
+    location / { try_files $uri $uri/ /index.php?$query_string; }
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+    }
+    location ~ /\.(?!well-known) { deny all; }
+}</code></pre>
+<pre><code>sudo chown -R www-data:www-data /var/www/modrixcrm/storage /var/www/modrixcrm/bootstrap/cache
+sudo certbot --nginx -d yourcrm.com -d www.yourcrm.com</code></pre>
+  <p>The <code>deploy/</code> folder also contains ready-made configuration and scripts for aaPanel, CyberPanel, DirectAdmin, FastPanel, Ploi and a zero-downtime Git deployment script.</p>
+</section>
+
+<!-- ======================= SAAS ======================= -->
+<section class="tab" id="superadmin" data-group="Run it as a SaaS">
+  <h1>Super Admin panel</h1>
+  <p class="lede">Your control room for the whole platform at <code>/superadmin</code>. Only Super Admin accounts can open it.</p>
+  <figure><img src="assets/screenshots/superadmin-dashboard.png" alt="Super Admin overview with workspace and user totals" loading="lazy"><figcaption>Overview: workspaces, users, plans and recent activity.</figcaption></figure>
+  <table>
+    <tr><th style="width:30%">Section</th><th>What you do there</th></tr>
+    <tr><td>Overview</td><td>Platform totals, growth and plan mix.</td></tr>
+    <tr><td>Workspaces</td><td>Search all workspaces; change plan, suspend or reactivate, view owners and usage.</td></tr>
+    <tr><td>Users</td><td>Every user on the platform; promote or demote Super Admins.</td></tr>
+    <tr><td>Audit &amp; System Health</td><td>Platform audit log, queue and storage health.</td></tr>
+    <tr><td>Website &amp; Page Builder</td><td>Your public platform landing page.</td></tr>
+    <tr><td>General &amp; Logo</td><td>Platform name, logo, favicon, base domain, sign-up and email verification.</td></tr>
+    <tr><td>SMTP Mail</td><td>Platform-wide outgoing email.</td></tr>
+    <tr><td>Payment Gateways</td><td>Default gateway keys.</td></tr>
+    <tr><td>Plans &amp; Pricing</td><td>Prices, seats, AI credits and features for each plan.</td></tr>
+    <tr><td>Cloudflare &amp; Domains</td><td>Base domain and Cloudflare for SaaS (custom hostnames and SSL).</td></tr>
+    <tr><td>Modules &amp; Visibility</td><td>Turn whole modules on or off across the platform.</td></tr>
+    <tr><td>AI, OAuth, SMS, WhatsApp, Ads</td><td>Platform keys for Claude, OpenAI, DeepSeek, Kimi, Gemini; Google and Microsoft login and sync; Twilio or Vonage; WhatsApp; Meta and Google Ads.</td></tr>
+  </table>
+  <div class="shots">
+    <figure><img src="assets/screenshots/superadmin-settings.png" alt="Super Admin platform settings" loading="lazy"><figcaption>Platform settings.</figcaption></figure>
+    <figure><img src="assets/screenshots/superadmin-users.png" alt="Super Admin user list" loading="lazy"><figcaption>All users.</figcaption></figure>
+    <figure><img src="assets/screenshots/superadmin-audit.png" alt="Super Admin audit log and system health" loading="lazy"><figcaption>Audit and system health.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="plans" data-group="Run it as a SaaS">
+  <h1>Plans and limits</h1>
+  <p class="lede">Three plans, Free, Pro and Enterprise, each with its own price, seat limit, monthly AI credits and feature list.</p>
+  <ol class="steps">
+    <li><b>Open <em>Super Admin → Settings → Plans &amp; Pricing</em></b>Each plan has monthly and yearly prices, a seat limit, AI credits per month and a description.</li>
+    <li><b>Edit and save</b>Changes apply to every workspace on that plan immediately.</li>
+    <li><b>Gate modules</b>Some modules (for example SMS marketing, landing pages, the page builder) are checked against the workspace plan. Use <em>Modules &amp; Visibility</em> to hide modules for everyone.</li>
+  </ol>
+  <figure><img src="assets/screenshots/settings-billing.png" alt="Workspace billing page showing seats used, AI credits and three plans" loading="lazy"><figcaption>What workspace owners see in Settings → Billing &amp; Quotas.</figcaption></figure>
+  <div class="call note"><b>Collecting subscription fees</b><p>Plan changes update limits instantly and are not charged automatically. If you sell paid plans, change plans yourself from <em>Super Admin → Workspaces</em> after payment, or connect your own billing flow.</p></div>
+</section>
+
+<section class="tab" id="domains" data-group="Run it as a SaaS">
+  <h1>Subdomains and custom domains</h1>
+  <p class="lede">Give every workspace its own address.</p>
+  <h2>Workspace subdomains</h2>
+  <ol class="steps">
+    <li><b>Set the base domain</b>In <em>Super Admin → Settings → General</em> (or during install) set <code>yourcrm.com</code>.</li>
+    <li><b>Add wildcard DNS</b>At your DNS provider, create an <code>A</code> record for <code>*</code> pointing to your server IP.</li>
+    <li><b>Add the wildcard to the web server</b>Add <code>*.yourcrm.com</code> as a server alias (Nginx <code>server_name</code>, or a wildcard subdomain in cPanel pointing to the same <code>public</code> folder).</li>
+    <li><b>Wildcard SSL</b>Issue a wildcard certificate (Let’s Encrypt DNS challenge, Cloudflare proxy, or your host’s AutoSSL).</li>
+    <li><b>Done</b>Workspaces now open at <code>acme.yourcrm.com</code>. Reserved names such as <code>www</code>, <code>admin</code> and <code>api</code> are blocked.</li>
+  </ol>
+  <h2>Custom domains</h2>
+  <ol class="steps">
+    <li><b>Workspace owner adds the domain</b>In <em>Settings → Domains</em> they enter <code>crm.acme.com</code> and get DNS instructions.
+      <figure><img src="assets/screenshots/settings-domains.png" alt="Workspace domains settings" loading="lazy"></figure></li>
+    <li><b>Customer creates a CNAME</b>Pointing <code>crm.acme.com</code> to your platform hostname.</li>
+    <li><b>SSL</b>With Cloudflare for SaaS configured in <em>Super Admin → Cloudflare &amp; Domains</em> (API token, zone ID and fallback origin), certificates are issued automatically. Without it, add the domain to your server and issue a certificate manually.</li>
+  </ol>
+</section>
+
+<section class="tab" id="platform-landing" data-group="Run it as a SaaS">
+  <h1>Platform landing page</h1>
+  <p class="lede">Visitors to your base domain see a marketing page you build with the drag-and-drop page builder.</p>
+  <ol class="steps">
+    <li><b>Open <em>Super Admin → Website &amp; Page Builder</em></b>Pick a template and edit text, images, pricing and calls to action.</li>
+    <li><b>Publish</b>The page goes live on <code>yourcrm.com</code>. Signed-in users are sent to their workspace.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/superadmin-landing.png" alt="Super Admin landing page editor" loading="lazy"><figcaption>Editor.</figcaption></figure>
+    <figure><img src="assets/screenshots/public-landing-page.png" alt="Published landing page example" loading="lazy"><figcaption>Published page.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="signup" data-group="Run it as a SaaS">
+  <h1>Customer sign-up flow</h1>
+  <p class="lede">What a new customer goes through on your platform.</p>
+  <ol class="steps">
+    <li><b>Register</b>The customer opens <code>/register</code> and creates an account. Email verification can be required in <em>Super Admin → General</em>.
+      <figure><img src="assets/screenshots/register.png" alt="Registration page" loading="lazy"></figure></li>
+    <li><b>Onboarding</b>They name their workspace, choose their industry and modules, and land in their own dashboard.
+      <figure><img src="assets/screenshots/onboarding.png" alt="Onboarding guide" loading="lazy"></figure></li>
+    <li><b>Invite the team</b>From <em>Settings → Team &amp; Roles</em>, within their plan’s seat limit.</li>
+  </ol>
+  <div class="call tip"><b>Private installation?</b><p>Turn off public registration in <em>Super Admin → General</em>. New users can then join only by invitation.</p></div>
+</section>
+
+<!-- ======================= CONFIGURATION ======================= -->
+<section class="tab" id="mail" data-group="Configuration">
+  <h1>Email (SMTP)</h1>
+  <p class="lede">Password resets, invitations, invoices, quotes and campaigns all need working email.</p>
+  <ol class="steps">
+    <li><b>Open <em>Super Admin → Settings → SMTP Mail</em></b>Choose Custom SMTP, Gmail SMTP or Microsoft 365.</li>
+    <li><b>Enter the server details</b>Host, port (587 for TLS, 465 for SSL), username, password, from address and from name.</li>
+    <li><b>Send a test</b>Use the test button and check your inbox.</li>
+  </ol>
+  <p>Alternatively set it in <code>.env</code>:</p>
+<pre><code>MAIL_MAILER=smtp
+MAIL_HOST=smtp.yourprovider.com
+MAIL_PORT=587
+MAIL_USERNAME=you@yourdomain.com
+MAIL_PASSWORD=your-smtp-password
+MAIL_FROM_ADDRESS="you@yourdomain.com"
+MAIL_FROM_NAME="${APP_NAME}"</code></pre>
+  <p>Each workspace can also connect its own mailbox for sending and syncing in <em>Setup → Module Setup</em> (email and calendar connections).</p>
+</section>
+
+<section class="tab" id="payments" data-group="Configuration">
+  <h1>Payment gateways</h1>
+  <p class="lede">Let your customers’ clients pay invoices and accept quotes online.</p>
+  <table>
+    <tr><th style="width:24%">Gateway</th><th>Where to get keys</th></tr>
+    <tr><td>Stripe</td><td>Dashboard → Developers → API keys (publishable and secret key), plus a webhook signing secret.</td></tr>
+    <tr><td>PayPal</td><td>developer.paypal.com → Apps &amp; Credentials (client ID and secret). Choose sandbox or live.</td></tr>
+    <tr><td>Razorpay</td><td>Dashboard → Account &amp; Settings → API keys.</td></tr>
+    <tr><td>Square</td><td>developer.squareup.com → Applications (access token and location ID).</td></tr>
+    <tr><td>Bank transfer</td><td>No keys. Enter account details in <em>Settings → Banking &amp; Payouts</em>; they print on invoices.</td></tr>
+  </table>
+  <ol class="steps">
+    <li><b>Workspace owner opens <em>Settings → Payment Gateways</em></b>Enable a gateway and paste its keys.
+      <figure><img src="assets/screenshots/settings-payment-gateways.png" alt="Workspace payment gateway settings" loading="lazy"></figure></li>
+    <li><b>Choose methods per document</b>When creating a quote or invoice, pick which payment methods the client may use.</li>
+    <li><b>Client pays</b>The client opens the invoice link and pays. The invoice is marked paid and a receipt is generated.</li>
+  </ol>
+  <div class="call warn"><b>Use test keys first</b><p>Try each gateway in sandbox mode before switching to live keys.</p></div>
+</section>
+
+<section class="tab" id="ai" data-group="Configuration">
+  <h1>AI providers</h1>
+  <p class="lede">AI powers insights, summaries, deal win scores, email drafting and the “Ask AI” assistant.</p>
+  <ol class="steps">
+    <li><b>Get an API key</b>From Anthropic (Claude), OpenAI, DeepSeek, Moonshot (Kimi) or Google (Gemini).</li>
+    <li><b>Platform key</b>In <em>Super Admin → Settings → AI API &amp; Providers</em>, choose the provider and model and paste the key. All workspaces use it, limited by their plan’s monthly AI credits.</li>
+    <li><b>Workspace key (optional)</b>A workspace can use its own key in <em>Settings → AI Connection</em>.
+      <figure><img src="assets/screenshots/settings-ai.png" alt="Workspace AI connection settings" loading="lazy"></figure></li>
+  </ol>
+  <p>Without a key, AI features are hidden or show a setup prompt. Everything else works normally.</p>
+</section>
+
+<section class="tab" id="integrations" data-group="Configuration">
+  <h1>Calendar, meetings and OAuth</h1>
+  <p class="lede">Google and Microsoft sign-in, calendar and mailbox sync, and video meetings.</p>
+  <h2>Google</h2>
+  <ol class="steps">
+    <li><b>Create OAuth credentials</b>In Google Cloud Console → APIs &amp; Services → Credentials, create an OAuth client (Web application). Enable the Gmail and Google Calendar APIs.</li>
+    <li><b>Add redirect URIs</b>Copy the exact redirect URIs shown in <em>Super Admin → Settings → Login Redirect URI</em> and <em>Calendar &amp; Email Sync URI</em> into Google.</li>
+    <li><b>Paste the client ID and secret</b>In <em>Super Admin → OAuth &amp; Integrations</em>, then enable Google login and/or sync.</li>
+  </ol>
+  <h2>Microsoft Outlook / 365</h2>
+  <p>Register an app in Microsoft Entra ID (Azure AD), add the redirect URIs shown in Super Admin, create a client secret, and paste the application (client) ID and secret into <em>Microsoft Outlook / 365</em>.</p>
+  <h2>Zoom, Google Meet and Teams</h2>
+  <p>Workspaces connect meeting providers and calendars in <em>Setup → Module Setup</em>. Booking links can then create the meeting automatically.</p>
+</section>
+
+<section class="tab" id="sms" data-group="Configuration">
+  <h1>SMS and WhatsApp</h1>
+  <h2>SMS</h2>
+  <ol class="steps">
+    <li><b>Choose Twilio or Vonage</b>In <em>Super Admin → Settings → SMS Gateway</em>.</li>
+    <li><b>Enter credentials</b>Twilio: Account SID, auth token and a sender number. Vonage: API key, secret and sender ID.</li>
+    <li><b>Send a campaign</b>Workspaces use <em>Marketing → SMS</em>.</li>
+  </ol>
+  <h2>WhatsApp</h2>
+  <p>Enter your WhatsApp Business API credentials in <em>Super Admin → WhatsApp API &amp; Echo</em>. Conversations and scheduled follow-ups then appear in the workspace.</p>
+</section>
+
+<section class="tab" id="realtime" data-group="Configuration">
+  <h1>Real-time chat (optional)</h1>
+  <p class="lede">Live chat and team chat work without extra setup by refreshing periodically. For instant delivery, run Laravel Reverb (WebSockets) on a VPS.</p>
+<pre><code>BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=modrix
+REVERB_APP_KEY=generate-a-random-key
+REVERB_APP_SECRET=generate-a-random-secret
+REVERB_HOST=ws.yourcrm.com
+REVERB_PORT=443
+REVERB_SCHEME=https</code></pre>
+  <p>Run <code>php artisan reverb:start</code> under Supervisor and proxy <code>ws.yourcrm.com</code> to it. Shared hosting cannot run Reverb; leave <code>BROADCAST_CONNECTION=log</code> there.</p>
+</section>
+
+<section class="tab" id="workspace-settings" data-group="Configuration">
+  <h1>Workspace settings</h1>
+  <p class="lede">Each workspace owner configures their own business in <em>Settings</em>.</p>
+  <figure><img src="assets/screenshots/settings-workspace.png" alt="Workspace settings: brand identity, business profile and regional defaults" loading="lazy"><figcaption>Brand identity, business profile and document defaults.</figcaption></figure>
+  <table>
+    <tr><th style="width:30%">Tab</th><th>Purpose</th></tr>
+    <tr><td>Workspace &amp; Defaults</td><td>Logo, business details, currency, time zone, tax and document numbering.</td></tr>
+    <tr><td>Banking &amp; Payouts</td><td>Bank details printed on invoices.</td></tr>
+    <tr><td>Domains</td><td>Subdomain and custom domain.</td></tr>
+    <tr><td>Payment Gateways</td><td>The workspace’s own gateway keys.</td></tr>
+    <tr><td>AI Connection</td><td>Optional own AI key.</td></tr>
+    <tr><td>Profile &amp; Security</td><td>Password and two-factor authentication.</td></tr>
+    <tr><td>Appearance &amp; Theme</td><td>Colors, density and dark mode.</td></tr>
+    <tr><td>Team &amp; Roles</td><td>Invite members and assign roles.</td></tr>
+    <tr><td>Billing &amp; Quotas</td><td>Plan, seats and AI credit usage.</td></tr>
+    <tr><td>API Keys, Webhooks, Audit Logs</td><td>Integrations and activity history.</td></tr>
+  </table>
+  <div class="shots">
+    <figure><img src="assets/screenshots/settings-banking.png" alt="Banking and payouts settings" loading="lazy"><figcaption>Banking &amp; Payouts.</figcaption></figure>
+    <figure><img src="assets/screenshots/settings-appearance.png" alt="Appearance and theme settings" loading="lazy"><figcaption>Appearance &amp; Theme.</figcaption></figure>
+    <figure><img src="assets/screenshots/settings-team.png" alt="Team members and roles" loading="lazy"><figcaption>Team &amp; Roles.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================= MODULES ======================= -->
+<section class="tab" id="m-crm" data-group="Using ModrixCRM">
+  <h1>Contacts, companies and leads</h1>
+  <p class="lede">The heart of the CRM: every person and business you work with.</p>
+  <ol class="steps">
+    <li><b>Add a company</b><em>Companies → New company</em>. Add name, domain, industry and owner.</li>
+    <li><b>Add contacts</b><em>Contacts → New contact</em>, and link them to the company. Open a contact to see the timeline, deals, quotes, invoices, tickets and files in one place.</li>
+    <li><b>Capture leads</b>Leads come from lead forms, landing pages, live chat, import or manual entry. Qualify a lead and convert it into a contact, company and deal.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/contacts.png" alt="Contacts list" loading="lazy"><figcaption>Contacts.</figcaption></figure>
+    <figure><img src="assets/screenshots/companies.png" alt="Companies list" loading="lazy"><figcaption>Companies.</figcaption></figure>
+    <figure><img src="assets/screenshots/leads.png" alt="Leads list" loading="lazy"><figcaption>Leads.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-deals" data-group="Using ModrixCRM">
+  <h1>Deals and properties</h1>
+  <ol class="steps">
+    <li><b>Open <em>Deals</em></b>Drag deals between pipeline stages. Stages are configured in <em>Setup</em>.</li>
+    <li><b>Track value and probability</b>Each deal has a value, expected close date and an AI win score when AI is configured.</li>
+    <li><b>Close the deal</b>Create a quote directly from the deal; accepted quotes become invoices and projects.</li>
+  </ol>
+  <figure><img src="assets/screenshots/deals.png" alt="Deals pipeline board" loading="lazy"><figcaption>Deals pipeline.</figcaption></figure>
+  <h2>Properties (real estate)</h2>
+  <p>For agencies and property managers: listings, owners, offers, agreements, payments, documents and maintenance, all linked to contacts and deals.</p>
+  <figure><img src="assets/screenshots/properties.png" alt="Properties list" loading="lazy"></figure>
+</section>
+
+<section class="tab" id="m-billing" data-group="Using ModrixCRM">
+  <h1>Quotes, invoices and payments</h1>
+  <ol class="steps">
+    <li><b>Add products</b><em>Products</em>: name, price, tax and category.</li>
+    <li><b>Create a quote</b><em>Quotes → New</em>. Add line items, discounts, tax, terms and allowed payment methods. Send it; the client can accept and sign online.</li>
+    <li><b>Invoice</b>Convert the quote or create an invoice directly. The client pays through the online link, or by bank transfer.</li>
+    <li><b>Recurring billing</b><em>Subscriptions</em> generates invoices automatically each billing cycle (requires the cron job).</li>
+    <li><b>Expenses, credit notes and contracts</b>Track costs, issue refunds as credit notes, and send contracts for e-signature.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/quotes.png" alt="Quotes list" loading="lazy"><figcaption>Quotes.</figcaption></figure>
+    <figure><img src="assets/screenshots/invoices.png" alt="Invoices list" loading="lazy"><figcaption>Invoices.</figcaption></figure>
+    <figure><img src="assets/screenshots/products.png" alt="Products catalog" loading="lazy"><figcaption>Products.</figcaption></figure>
+    <figure><img src="assets/screenshots/subscriptions.png" alt="Subscriptions list" loading="lazy"><figcaption>Subscriptions.</figcaption></figure>
+    <figure><img src="assets/screenshots/expenses.png" alt="Expenses list" loading="lazy"><figcaption>Expenses.</figcaption></figure>
+    <figure><img src="assets/screenshots/contracts.png" alt="Contracts list" loading="lazy"><figcaption>Contracts.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-delivery" data-group="Using ModrixCRM">
+  <h1>Projects, tasks and tickets</h1>
+  <ol class="steps">
+    <li><b>Create a project</b><em>Projects → New</em>. Link it to a company and deal, set budget, dates and milestones.</li>
+    <li><b>Plan tasks</b>Add tasks with assignees, due dates and priorities. Open a task to comment, attach files and log time.</li>
+    <li><b>Support customers</b><em>Tickets</em> collects support requests from email, the client portal and live chat. Assign, reply, add watchers and track time.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/projects.png" alt="Projects list" loading="lazy"><figcaption>Projects.</figcaption></figure>
+    <figure><img src="assets/screenshots/tasks.png" alt="Tasks board" loading="lazy"><figcaption>Tasks.</figcaption></figure>
+    <figure><img src="assets/screenshots/tickets.png" alt="Help desk tickets" loading="lazy"><figcaption>Tickets.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-booking" data-group="Using ModrixCRM">
+  <h1>Calendar and booking links</h1>
+  <p class="lede">Let leads and clients book time on your calendar, Calendly-style.</p>
+  <ol class="steps">
+    <li><b>Open <em>Calendar → Booking links</em></b>Click <em>Create booking page</em>.</li>
+    <li><b>Set it up</b>Title, duration, location (Zoom, Google Meet, Teams, phone or in person), weekly hours, buffer and minimum notice.</li>
+    <li><b>Share the link</b>Copy the public URL and share it, or put it on a landing page.</li>
+    <li><b>Guest books</b>The guest picks a day and time in their own time zone and enters their details. A contact and calendar event are created, and both sides get a confirmation with an .ics file.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/booking-links.png" alt="Booking links page" loading="lazy"><figcaption>Your booking links.</figcaption></figure>
+    <figure><img src="assets/screenshots/public-booking.png" alt="Public booking page with calendar and time slots" loading="lazy"><figcaption>What the guest sees.</figcaption></figure>
+    <figure><img src="assets/screenshots/calendar.png" alt="Calendar month view" loading="lazy"><figcaption>Calendar.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-websites" data-group="Using ModrixCRM">
+  <h1>Landing pages and lead forms</h1>
+  <ol class="steps">
+    <li><b>Create a page</b><em>Websites → Landing pages → New</em>. Start from a template.</li>
+    <li><b>Edit in the page builder</b>Drag sections, change text and images, add a lead form or booking link.</li>
+    <li><b>Publish</b>The page is live on the workspace domain. Submissions become leads.</li>
+    <li><b>Embed forms elsewhere</b><em>Lead forms</em> gives you an embed code for any website.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/landing-pages.png" alt="Landing pages list" loading="lazy"><figcaption>Landing pages.</figcaption></figure>
+    <figure><img src="assets/screenshots/page-builder.png" alt="Drag-and-drop page builder" loading="lazy"><figcaption>Page builder.</figcaption></figure>
+    <figure><img src="assets/screenshots/lead-forms.png" alt="Lead forms list" loading="lazy"><figcaption>Lead forms.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-marketing" data-group="Using ModrixCRM">
+  <h1>Marketing and automation</h1>
+  <ol class="steps">
+    <li><b>Build a segment</b><em>Segments</em>: filter contacts by any field, tag or activity.</li>
+    <li><b>Send a campaign</b><em>Email marketing</em> or <em>SMS marketing</em>: choose a segment, write or pick a template, schedule or send. Opens, clicks and unsubscribes are tracked.</li>
+    <li><b>Nurture with sequences</b><em>Sequences</em> send a series of emails and tasks over days or weeks.</li>
+    <li><b>Automate</b><em>Automations</em>: “when a deal moves to Won, create a project and notify the team”.</li>
+    <li><b>Measure ads</b><em>Ads</em> connects Meta and Google Ads to compare spend with CRM revenue.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/email-marketing.png" alt="Email marketing campaigns" loading="lazy"><figcaption>Email marketing.</figcaption></figure>
+    <figure><img src="assets/screenshots/sms-marketing.png" alt="SMS marketing" loading="lazy"><figcaption>SMS marketing.</figcaption></figure>
+    <figure><img src="assets/screenshots/segments.png" alt="Segments" loading="lazy"><figcaption>Segments.</figcaption></figure>
+    <figure><img src="assets/screenshots/sequences.png" alt="Sequences" loading="lazy"><figcaption>Sequences.</figcaption></figure>
+    <figure><img src="assets/screenshots/automations.png" alt="Automations" loading="lazy"><figcaption>Automations.</figcaption></figure>
+    <figure><img src="assets/screenshots/ads.png" alt="Ads ROI" loading="lazy"><figcaption>Ads ROI.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-chat" data-group="Using ModrixCRM">
+  <h1>Live chat and team chat</h1>
+  <ol class="steps">
+    <li><b>Add your website</b><em>Live chat → Settings</em>: add the site, set colors, greeting, departments and business hours.</li>
+    <li><b>Install the widget</b>Paste the snippet before <code>&lt;/body&gt;</code> on your website.</li>
+    <li><b>Answer visitors</b>Conversations arrive in the live chat inbox with visitor details and page history. Use canned responses and knowledge base articles.</li>
+    <li><b>Talk to your team</b><em>Chat</em> provides channels and direct messages for the workspace.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="assets/screenshots/livechat.png" alt="Live chat inbox" loading="lazy"><figcaption>Live chat inbox.</figcaption></figure>
+    <figure><img src="assets/screenshots/livechat-settings.png" alt="Live chat widget settings" loading="lazy"><figcaption>Widget settings.</figcaption></figure>
+    <figure><img src="assets/screenshots/chat.png" alt="Team chat" loading="lazy"><figcaption>Team chat.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-ai" data-group="Using ModrixCRM">
+  <h1>AI insights and reports</h1>
+  <p>Reports show revenue, pipeline, activity and team performance. Goals track targets per person or team. AI insights summarize what changed and what to do next.</p>
+  <div class="shots">
+    <figure><img src="assets/screenshots/ai-insights.png" alt="AI insights" loading="lazy"><figcaption>AI insights.</figcaption></figure>
+    <figure><img src="assets/screenshots/reports.png" alt="Reports" loading="lazy"><figcaption>Reports.</figcaption></figure>
+    <figure><img src="assets/screenshots/goals.png" alt="Goals" loading="lazy"><figcaption>Goals.</figcaption></figure>
+  </div>
+</section>
+
+<section class="tab" id="m-portals" data-group="Using ModrixCRM">
+  <h1>Client portals</h1>
+  <ol class="steps">
+    <li><b>Create a portal</b><em>Client portals → New</em>, linked to a company or contact. Optionally require a password.</li>
+    <li><b>Choose what they can do</b>View and accept quotes, pay invoices, open tickets, see project progress.</li>
+    <li><b>Share the link</b>The client uses it without needing a CRM account.</li>
+  </ol>
+  <figure><img src="assets/screenshots/client-portals.png" alt="Client portals list" loading="lazy"></figure>
+</section>
+
+<section class="tab" id="m-admin" data-group="Using ModrixCRM">
+  <h1>Roles, custom fields and import</h1>
+  <h2>Roles and permissions</h2>
+  <p><em>Settings → Roles &amp; Access</em>: create roles and choose which modules each can view, create, edit or delete.</p>
+  <figure><img src="assets/screenshots/roles.png" alt="Roles and permissions matrix" loading="lazy"></figure>
+  <h2>Custom fields</h2>
+  <p>Add your own fields (text, number, date, dropdown, checkbox) to contacts, companies, leads, deals and more.</p>
+  <figure><img src="assets/screenshots/custom-fields.png" alt="Custom fields" loading="lazy"></figure>
+  <h2>Import</h2>
+  <ol class="steps">
+    <li><b>Download the template</b>Or use your own CSV export from another CRM.</li>
+    <li><b>Map the columns</b>Match each column to a ModrixCRM field.</li>
+    <li><b>Import</b>Review the summary; duplicates are detected by email.</li>
+  </ol>
+  <figure><img src="assets/screenshots/import.png" alt="CSV import" loading="lazy"></figure>
+</section>
+
+<!-- ======================= HELP ======================= -->
+<section class="tab" id="updating" data-group="Help">
+  <h1>Updating</h1>
+  <p class="lede">Download the new version from CodeCanyon and follow these steps. Your data and settings are kept.</p>
+  <ol class="steps">
+    <li><b>Back up</b>Download a copy of your database and of <code>.env</code> and <code>storage/app</code>.</li>
+    <li><b>Upload the new files</b>Overwrite everything from the new <code>upload/</code> folder <strong>except</strong> <code>.env</code> and <code>storage/</code>.</li>
+    <li><b>Run the update</b>Over SSH:
+<pre><code>php artisan modrix:deploy</code></pre>
+      This runs new migrations, refreshes caches and the storage link. Without SSH, ask your host to run <code>php artisan migrate --force</code>, or run it from your panel’s terminal.</li>
+    <li><b>Clear your browser cache</b>Then sign in and check the changelog.</li>
+  </ol>
+</section>
+
+<section class="tab" id="troubleshooting" data-group="Help">
+  <h1>Troubleshooting</h1>
+  <table>
+    <tr><th style="width:34%">Problem</th><th>Fix</th></tr>
+    <tr><td><b>500 Server Error</b></td><td>Check <code>storage/logs/laravel.log</code>. Usually <code>storage/</code> or <code>bootstrap/cache/</code> is not writable, or the PHP version is below 8.3.</td></tr>
+    <tr><td><b>404 on every page except home</b></td><td>The document root is not <code>public/</code>, or <code>mod_rewrite</code> is off. On Nginx, check <code>try_files</code>.</td></tr>
+    <tr><td><b>Page loads without styles</b></td><td><code>APP_URL</code> in <code>.env</code> must match your real URL, including <code>https://</code>. Make sure <code>public/build</code> was uploaded.</td></tr>
+    <tr><td><b>“419 Page Expired”</b></td><td>Session cookie problem. Ensure <code>APP_URL</code> is correct, HTTPS is consistent, and <code>storage/framework/sessions</code> is writable.</td></tr>
+    <tr><td><b>Uploaded images do not show</b></td><td>Run <code>php artisan storage:link</code>, or create a symlink <code>public/storage → storage/app/public</code>.</td></tr>
+    <tr><td><b>Emails are not sent</b></td><td>Check SMTP settings and send a test. With the database queue, make sure the worker or queue cron runs.</td></tr>
+    <tr><td><b>Reminders or recurring invoices do not run</b></td><td>The cron job is missing or uses the wrong PHP path. Run the command manually to see errors.</td></tr>
+    <tr><td><b>Installer keeps reopening</b></td><td>The database is empty or unreachable. Check the credentials in <code>.env</code>.</td></tr>
+    <tr><td><b>Need to reinstall</b></td><td>Delete <code>storage/app/installed.lock</code>, empty the database, and open the site again.</td></tr>
+    <tr><td><b>Workspace subdomain shows the landing page</b></td><td>Add wildcard DNS and a wildcard server alias, and set the base domain in Super Admin.</td></tr>
+  </table>
+  <p>To see a detailed error temporarily, set <code>APP_DEBUG=true</code> in <code>.env</code>, reload, then set it back to <code>false</code>.</p>
+</section>
+
+<section class="tab" id="faq" data-group="Help">
+  <h1>Frequently asked questions</h1>
+  <h3>Can I sell this as a SaaS?</h3>
+  <p>Yes, that is what it is built for, but it depends on your CodeCanyon license. Charging your own end users for access to the item requires an <strong>Extended License</strong>. Read Envato’s license terms before you start selling.</p>
+  <h3>Do I need Node.js or Composer?</h3>
+  <p>No. Compiled assets and PHP dependencies are included.</p>
+  <h3>Does it work on shared hosting?</h3>
+  <p>Yes, with PHP 8.3+ and a cron job. Real-time WebSockets (Reverb) need a VPS but are optional.</p>
+  <h3>Which databases are supported?</h3>
+  <p>MySQL, MariaDB, PostgreSQL and SQLite. The test suite runs against SQLite and PostgreSQL.</p>
+  <h3>Is workspace data really isolated?</h3>
+  <p>Yes. Every tenant-owned record has a workspace ID and is filtered automatically on every query.</p>
+  <h3>Can I translate or rebrand it?</h3>
+  <p>You can change the platform name, logo, favicon, colors and landing page without editing code.</p>
+  <h3>Is there an API?</h3>
+  <p>Yes, a REST API at <code>/api/v1</code> authenticated by workspace API keys, plus outgoing webhooks.</p>
+</section>
+
+<section class="tab" id="support" data-group="Help">
+  <h1>Support</h1>
+  <p class="lede">We are happy to help with installation and bugs.</p>
+  <ol class="steps">
+    <li><b>Check this guide</b>Especially <a href="#troubleshooting">Troubleshooting</a>.</li>
+    <li><b>Collect details</b>Your PHP version, hosting type, the error from <code>storage/logs/laravel.log</code>, and steps to reproduce.</li>
+    <li><b>Contact us</b>Use the <em>Support</em> tab on the item’s CodeCanyon page. Include your purchase code.</li>
+  </ol>
+  <table>
+    <tr><th>Included in support</th><th>Not included</th></tr>
+    <tr><td>Answering questions about features<br>Help with installation issues<br>Fixing bugs and reported issues<br>Updates for the item</td><td>Customization and new features<br>Server administration<br>Third-party service accounts<br>Issues caused by modified code</td></tr>
+  </table>
+  <p>Item support follows the <a href="https://codecanyon.net/page/item_support_policy" rel="noopener">Envato item support policy</a>.</p>
+</section>
+
+<section class="tab" id="changelog" data-group="Help">
+  <h1>Changelog</h1>
+  <h3>Version 1.0.0 · 6 December 2026</h3>
+  <ul>
+    <li>Initial release.</li>
+    <li>Multi-tenant SaaS with Super Admin, plans, subdomains and custom domains.</li>
+    <li>CRM, sales, billing, projects, help desk, marketing, live chat, booking links and AI modules.</li>
+    <li>4-step web installer with hosting panel detection.</li>
+  </ul>
+</section>
+
+<section class="tab" id="credits" data-group="Help">
+  <h1>Credits and licenses</h1>
+  <p class="lede">ModrixCRM is built on these open-source projects. Thank you to their authors.</p>
+  <table>
+    <tr><th>Project</th><th>License</th></tr>
+    <tr><td>Laravel Framework, Reverb, Tinker</td><td>MIT</td></tr>
+    <tr><td>Inertia.js</td><td>MIT</td></tr>
+    <tr><td>React and React DOM</td><td>MIT</td></tr>
+    <tr><td>Tailwind CSS</td><td>MIT</td></tr>
+    <tr><td>Vite and laravel-vite-plugin</td><td>MIT</td></tr>
+    <tr><td>Lucide icons (lucide-react)</td><td>ISC</td></tr>
+    <tr><td>Laravel Echo, Pusher JS</td><td>MIT</td></tr>
+    <tr><td>Axios</td><td>MIT</td></tr>
+    <tr><td>Symfony components, Guzzle, Carbon, League packages (via Composer)</td><td>MIT</td></tr>
+  </table>
+  <p>Template preview photos in the page builder are loaded from Unsplash under the <a href="https://unsplash.com/license" rel="noopener">Unsplash License</a>; they are not included in the download. Web fonts in page builder templates load from Google Fonts or Bunny Fonts (SIL Open Font License). Screenshots in this guide use fictional demo data.</p>
+</section>
+
+<nav class="pager" aria-label="Previous and next topic"></nav>
+</div>
+</main>
+
+<div id="lb" role="dialog" aria-modal="true" aria-label="Enlarged screenshot"><img alt=""></div>
+
+<script>
+(function(){
+  var tabs=[].slice.call(document.querySelectorAll('.tab'));
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var pager=document.querySelector('.pager');
+  var titleBase=document.title;
+  function label(a){return a.textContent.replace(/^\d/,'').trim();}
+  function show(id,scroll){
+    var t=document.getElementById(id); if(!t||!t.classList.contains('tab')){id=tabs[0].id;t=tabs[0];}
+    tabs.forEach(function(s){s.classList.toggle('on',s===t);});
+    var idx=-1;
+    links.forEach(function(a,i){var on=a.getAttribute('href')==='#'+id;if(on){a.setAttribute('aria-current','page');idx=i;}else a.removeAttribute('aria-current');});
+    var prev=links[idx-1],next=links[idx+1];
+    pager.innerHTML=(prev?'<a href="'+prev.getAttribute('href')+'"><small>Previous</small><b>'+label(prev)+'</b></a>':'')+
+                    (next?'<a class="nx" href="'+next.getAttribute('href')+'"><small>Next</small><b>'+label(next)+'</b></a>':'');
+    t.appendChild(pager);
+    var h=t.querySelector('h1'); document.title=(h?h.textContent+' · ':'')+titleBase;
+    if(links[idx]) links[idx].scrollIntoView({block:'nearest'});
+    if(scroll!==false) window.scrollTo(0,0);
+    document.body.classList.remove('nav-open');
+    document.querySelector('.menu-btn').setAttribute('aria-expanded','false');
+  }
+  window.addEventListener('hashchange',function(){show(location.hash.slice(1));});
+  show(location.hash.slice(1)||'overview',false);
+
+  // Sidebar filter
+  var find=document.getElementById('find');
+  find.addEventListener('input',function(){
+    var q=find.value.trim().toLowerCase();
+    document.querySelectorAll('.grp').forEach(function(g){
+      var any=false;
+      g.querySelectorAll('a').forEach(function(a){
+        var sec=document.getElementById(a.getAttribute('href').slice(1));
+        var hit=!q||a.textContent.toLowerCase().indexOf(q)>-1||(sec&&sec.textContent.toLowerCase().indexOf(q)>-1);
+        a.style.display=hit?'':'none'; if(hit) any=true;
+      });
+      g.style.display=any?'':'none';
+    });
+  });
+  find.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){var first=[].slice.call(document.querySelectorAll('.toc a')).filter(function(a){return a.style.display!=='none';})[0]; if(first) location.hash=first.getAttribute('href');}
+  });
+
+  // Mobile menu
+  var btn=document.querySelector('.menu-btn');
+  btn.addEventListener('click',function(){var o=document.body.classList.toggle('nav-open');btn.setAttribute('aria-expanded',String(o));});
+
+  // Copy buttons
+  document.querySelectorAll('pre').forEach(function(pre){
+    var b=document.createElement('button');b.type='button';b.className='copy';b.textContent='Copy';
+    b.addEventListener('click',function(){
+      var txt=pre.querySelector('code').innerText;
+      (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){b.textContent='Copied';},function(){b.textContent='Select and copy';});
+      setTimeout(function(){b.textContent='Copy';},1600);
+    });
+    pre.appendChild(b);
+  });
+
+  // Lightbox
+  var lb=document.getElementById('lb'),lbImg=lb.querySelector('img');
+  document.addEventListener('click',function(e){
+    var img=e.target.closest('figure img'); if(!img) return;
+    lbImg.src=img.src; lbImg.alt=img.alt; lb.classList.add('on');
+  });
+  lb.addEventListener('click',function(){lb.classList.remove('on');});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){lb.classList.remove('on');document.body.classList.remove('nav-open');}});
+})();
+</script>
+</body>
+</html>

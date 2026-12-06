@@ -90,7 +90,7 @@ import type {
     CompanyVaultRecord,
     CreditNoteRecord,
     FileAttachmentRecord,
-} from '@/types/perfex';
+} from '@/types/records';
 import type { Subscription } from '@/types/subscriptions';
 import type { Ticket } from '@/types/tickets';
 

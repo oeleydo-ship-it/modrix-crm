@@ -70,7 +70,7 @@ import ProjectPmoModules, {
 } from '@/Components/Projects/ProjectPmoModules';
 import ProjectAiSidebar from '@/Components/Projects/ProjectAiSidebar';
 import AppLayout, { openAiCopilot } from '@/Layouts/AppLayout';
-import type { FileAttachmentRecord } from '@/types/perfex';
+import type { FileAttachmentRecord } from '@/types/records';
 import type {
     Activity,
     ActivityType,

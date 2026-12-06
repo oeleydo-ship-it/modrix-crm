@@ -1493,7 +1493,7 @@ export const MODULE_GUIDE_CATALOG: ModuleCatalogItem[] = [
         coreEssential: true,
         tagline: 'Guided column-mapping wizard to migrate spreadsheets and legacy CRM exports in minutes.',
         overview:
-            'Moving from Excel, Google Sheets, HubSpot, Salesforce, or Perfex? Upload your CSV file, map columns visually, preview rows, skip or merge duplicates, and import thousands of records cleanly.',
+            'Moving from Excel, Google Sheets, HubSpot or Salesforce? Upload your CSV file, map columns visually, preview rows, skip or merge duplicates, and import thousands of records cleanly.',
         bestFor: ['New Workspace Migration', 'Event Lead Lists'],
         keyFeatures: [
             'Visual CSV column mapper with smart header auto-detection',

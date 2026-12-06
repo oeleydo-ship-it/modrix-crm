@@ -39,8 +39,8 @@ class ExpenseController extends Controller
                 $like = '%'.mb_strtolower($search).'%';
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(title) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(vendor, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(notes, "")) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(vendor, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(notes, \'\')) LIKE ?', [$like])
                         ->orWhereHas('project', fn ($pq) => $pq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('company', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('submitter', fn ($uq) => $uq->whereRaw('LOWER(name) LIKE ?', [$like]));

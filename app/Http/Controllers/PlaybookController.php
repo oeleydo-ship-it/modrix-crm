@@ -36,7 +36,7 @@ class PlaybookController extends Controller
                 $like = '%'.mb_strtolower($search).'%';
                 $query->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(title) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(summary, "")) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(summary, \'\')) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(content) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(category) LIKE ?', [$like])
                         ->orWhereHas('author', fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', [$like]));

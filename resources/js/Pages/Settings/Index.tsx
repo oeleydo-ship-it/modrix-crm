@@ -1015,9 +1015,9 @@ export default function SettingsIndex({
         logoForm.clearErrors('logo');
         setLogoClientError(null);
         if (file) {
-            const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+            const allowed = ['image/png', 'image/jpeg', 'image/webp'];
             if (!allowed.includes(file.type)) {
-                setLogoClientError('Choose a PNG, JPG, WebP or SVG image.');
+                setLogoClientError('Choose a PNG, JPG or WebP image.');
                 file = null;
             } else if (file.size > 2 * 1024 * 1024) {
                 setLogoClientError('That image is larger than 2 MB. Choose a smaller file.');
@@ -1687,7 +1687,7 @@ export default function SettingsIndex({
                                     <input
                                         ref={logoInputRef}
                                         type="file"
-                                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                        accept="image/png,image/jpeg,image/webp"
                                         onChange={handleLogoFileChange}
                                         disabled={!isAdmin}
                                         className="sr-only"
@@ -1744,7 +1744,7 @@ export default function SettingsIndex({
                                         )}
                                     </label>
                                     <p className="text-[11.5px] leading-snug text-[var(--crm-text-muted)]">
-                                        PNG, JPG, WebP or SVG, up to 2 MB. A wide logo on a transparent background works best.
+                                        PNG, JPG or WebP, up to 2 MB. A wide logo on a transparent background works best.
                                     </p>
                                     {(logoClientError || logoForm.errors.logo) && (
                                         <p role="alert" className="text-[12px] text-[#D72C0D] dark:text-rose-400">

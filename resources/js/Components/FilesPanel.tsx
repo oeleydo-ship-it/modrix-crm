@@ -16,7 +16,7 @@ import {
     X,
 } from 'lucide-react';
 import { Badge } from '@/Components/Badge';
-import type { FileAttachableType, FileAttachmentRecord } from '@/types/perfex';
+import type { FileAttachableType, FileAttachmentRecord } from '@/types/records';
 
 export interface FilesPanelProps {
     files: FileAttachmentRecord[];

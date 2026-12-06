@@ -27,8 +27,8 @@ class ProductController extends Controller
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(name) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(sku) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(category, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(description, "")) LIKE ?', [$like]);
+                        ->orWhereRaw('LOWER(COALESCE(category, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like]);
                 });
             })
             ->when($status !== '', fn ($q) => $q->where('status', $status))
@@ -81,7 +81,7 @@ class ProductController extends Controller
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(name) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(sku) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(category, "")) LIKE ?', [$like]);
+                        ->orWhereRaw('LOWER(COALESCE(category, \'\')) LIKE ?', [$like]);
                 });
             })
             ->orderBy('name')

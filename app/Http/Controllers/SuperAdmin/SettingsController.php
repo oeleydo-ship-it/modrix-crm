@@ -132,7 +132,7 @@ class SettingsController extends Controller
     {
         $validated = $request->validate([
             'type' => ['required', 'in:logo_light,logo_dark,favicon'],
-            'file' => ['required', 'file', 'mimes:png,jpg,jpeg,webp,svg,ico', 'max:2048'],
+            'file' => ['required', 'file', 'mimes:png,jpg,jpeg,webp,ico', 'max:2048'],
         ]);
 
         $type = $validated['type'];

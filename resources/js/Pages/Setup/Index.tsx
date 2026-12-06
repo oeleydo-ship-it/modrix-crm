@@ -517,7 +517,7 @@ export default function SetupIndex({
     return (
         <AppLayout
             title="CRM Module Setup & Controls"
-            subtitle="Perfex-style centralized configuration for modules, customers, contacts, deals, sales & billing, projects, tasks, and support."
+            subtitle="Centralized configuration for modules, customers, contacts, deals, sales & billing, projects, tasks, and support."
             headerIcon={
                 <SlidersHorizontal className="h-5 w-5 text-[var(--crm-text-muted)]" />
             }
@@ -564,7 +564,7 @@ export default function SetupIndex({
             )}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Left Perfex-style Setup Navigation Sidebar */}
+                {/* Left Setup Navigation Sidebar */}
                 <aside className="space-y-4 lg:col-span-3">
                     <div className="polaris-card overflow-hidden p-2">
                         <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
@@ -599,7 +599,7 @@ export default function SetupIndex({
                         </nav>
                     </div>
 
-                    {/* Related Platform Setup Shortcuts (Perfex Setup menu links) */}
+                    {/* Related Platform Setup Shortcuts  */}
                     <div className="polaris-card p-3">
                         <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
                             System & Access Setup
@@ -802,7 +802,7 @@ export default function SetupIndex({
 
                             <TagListEditor
                                 label="Customer Groups"
-                                hint="Segment companies into customer tiers or groups (similar to Perfex Customer Groups)."
+                                hint="Segment companies into customer tiers or groups."
                                 items={config.companies.customer_groups}
                                 disabled={!isAdmin}
                                 placeholder="e.g. VIP, Enterprise, Wholesaler..."
@@ -2439,7 +2439,7 @@ export default function SetupIndex({
 
                             <TagListEditor
                                 label="Support Departments"
-                                hint="Configure support departments (Perfex Support -> Departments)."
+                                hint="Configure support departments."
                                 items={config.support.departments}
                                 disabled={!isAdmin}
                                 placeholder="e.g. DevOps & Infrastructure..."

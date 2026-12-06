@@ -1017,7 +1017,7 @@ class AiService
         $companiesCount = Company::withoutGlobalScopes()->where('org_id', $org->id)->count();
         $totalArr = (float) Company::withoutGlobalScopes()->where('org_id', $org->id)->sum('arr');
         $adCampaignsCount = AdCampaign::withoutGlobalScopes()->where('org_id', $org->id)->count();
-        $automationsCount = Automation::withoutGlobalScopes()->where('org_id', $org->id)->where('is_active', true)->count();
+        $automationsCount = Automation::withoutGlobalScopes()->where('org_id', $org->id)->where('active', true)->count();
 
         return [
             'summary' => [

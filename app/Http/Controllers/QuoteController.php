@@ -46,10 +46,10 @@ class QuoteController extends Controller
                 $like = '%'.mb_strtolower($search).'%';
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(number) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(title, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(po_number, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(reference, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(notes, "")) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(title, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(po_number, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(reference, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(notes, \'\')) LIKE ?', [$like])
                         ->orWhereHas('company', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('contact', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('deal', fn ($dq) => $dq->whereRaw('LOWER(title) LIKE ?', [$like]));
@@ -98,7 +98,7 @@ class QuoteController extends Controller
         $clientPortal = $quote->company_id
             ? \App\Models\ClientPortal::query()
                 ->where('company_id', $quote->company_id)
-                ->where('is_active', true)
+                ->where('active', true)
                 ->first(['id', 'name', 'token', 'allow_quote_acceptance'])
             : null;
 

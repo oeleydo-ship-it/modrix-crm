@@ -27,7 +27,7 @@ import {
     X,
 } from 'lucide-react';
 import { Badge, type BadgeVariant, PriorityBadge } from '@/Components/Badge';
-import type { FileAttachmentRecord } from '@/types/perfex';
+import type { FileAttachmentRecord } from '@/types/records';
 import type {
     Milestone,
     PriorityLevel,

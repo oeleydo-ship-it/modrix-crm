@@ -15,7 +15,7 @@ use App\Support\TenantContext;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 
-class PerfexSeeder extends Seeder
+class CrmHubSeeder extends Seeder
 {
     public function run(): void
     {

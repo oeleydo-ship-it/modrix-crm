@@ -59,7 +59,7 @@ class TicketController extends Controller
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(number) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(subject) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(description, "")) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like])
                         ->orWhereHas('company', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('contact', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('project', fn ($pq) => $pq->whereRaw('LOWER(name) LIKE ?', [$like]));

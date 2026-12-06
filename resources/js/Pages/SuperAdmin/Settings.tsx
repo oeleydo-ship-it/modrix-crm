@@ -1450,7 +1450,7 @@ export default function SuperAdminSettings({
                                 type: 'favicon' as const,
                                 title: 'Platform Favicon',
                                 description:
-                                    'Square icon (PNG, SVG, ICO) up to 2MB for browser tabs.',
+                                    'Square icon (PNG or ICO) up to 2MB for browser tabs.',
                                 currentUrl: branding?.favicon_url,
                                 bgPreview: 'bg-[var(--crm-surface-muted)] border-[var(--crm-border)]',
                             },
@@ -1500,7 +1500,7 @@ export default function SuperAdminSettings({
                                 <div className="mt-4 space-y-2.5">
                                     <input
                                         type="file"
-                                        accept=".png,.jpg,.jpeg,.webp,.svg,.ico"
+                                        accept=".png,.jpg,.jpeg,.webp,.ico"
                                         onChange={(e) =>
                                             handleFileSelect(
                                                 item.type,

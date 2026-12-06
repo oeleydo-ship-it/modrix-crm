@@ -66,12 +66,12 @@ class PropertyController extends Controller
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(code) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(name) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(address, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(building_name, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(area_community, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(city, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(unit_number, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(permit_number, "")) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(address, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(building_name, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(area_community, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(unit_number, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(permit_number, \'\')) LIKE ?', [$like])
                         ->orWhereHas('ownerCompany', fn ($oq) => $oq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('ownerContact', fn ($oq) => $oq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('tenantContact', fn ($tq) => $tq->whereRaw('LOWER(name) LIKE ?', [$like]));

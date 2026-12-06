@@ -30,7 +30,7 @@ import type {
     FileAttachableType,
     FileAttachmentRecord,
     MediaCategory,
-} from '@/types/perfex';
+} from '@/types/records';
 
 interface MediaKpis {
     totalFiles: number;

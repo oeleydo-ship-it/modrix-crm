@@ -1,10 +1,18 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "modrix/modrixcrm",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "description": "ModrixCRM: multi-tenant SaaS CRM with sales, invoicing, projects, booking links, website builder, live chat and AI assistant.",
+    "keywords": [
+        "crm",
+        "saas",
+        "laravel",
+        "inertia",
+        "react",
+        "invoicing",
+        "multi-tenant"
+    ],
+    "license": "proprietary",
     "require": {
         "php": "^8.3",
         "inertiajs/inertia-laravel": "*",
@@ -80,6 +88,9 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "platform": {
+            "php": "8.3.0"
         }
     },
     "minimum-stability": "dev",

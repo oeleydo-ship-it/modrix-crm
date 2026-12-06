@@ -49,10 +49,10 @@ class InvoiceController extends Controller
                 $like = '%'.mb_strtolower($search).'%';
                 $q->where(function ($sub) use ($like) {
                     $sub->whereRaw('LOWER(number) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(title, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(po_number, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(reference, "")) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(notes, "")) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(title, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(po_number, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(reference, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(notes, \'\')) LIKE ?', [$like])
                         ->orWhereHas('company', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('contact', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]))
                         ->orWhereHas('project', fn ($pq) => $pq->whereRaw('LOWER(name) LIKE ?', [$like]));

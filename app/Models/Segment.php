@@ -224,8 +224,9 @@ class Segment extends Model
         }
 
         if ($operator === 'contains') {
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $lowerValue);
-            $group->whereRaw("LOWER(COALESCE({$field}, '')) LIKE ? ESCAPE '\\'", ["%{$escaped}%"], $boolean);
+            // '!' as the escape character works the same on SQLite, MySQL and PostgreSQL.
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $lowerValue);
+            $group->whereRaw("LOWER(COALESCE({$field}, '')) LIKE ? ESCAPE '!'", ["%{$escaped}%"], $boolean);
 
             return;
         }

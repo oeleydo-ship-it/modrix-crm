@@ -523,7 +523,7 @@ class WebsitePageController extends Controller
     public function uploadMedia(Request $request): JsonResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,gif,svg,ico', 'max:8192'],
+            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,gif,ico', 'max:8192'],
         ]);
 
         $file = $request->file('file');
@@ -556,7 +556,7 @@ class WebsitePageController extends Controller
                     continue;
                 }
                 $ext = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
-                if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'avif'], true)) {
+                if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'], true)) {
                     continue;
                 }
                 $seenPaths[$path] = true;
@@ -609,7 +609,7 @@ class WebsitePageController extends Controller
         }
 
         $ext = strtolower((string) pathinfo($att->original_name, PATHINFO_EXTENSION)) ?: 'png';
-        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'avif'], true)) {
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'], true)) {
             return response()->json(['message' => 'Only image files can be embedded on public pages.'], 422);
         }
 

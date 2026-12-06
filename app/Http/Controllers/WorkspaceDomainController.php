@@ -369,7 +369,7 @@ class WorkspaceDomainController extends Controller
     public function uploadOrgLogo(Request $request, AuditService $audit): RedirectResponse
     {
         $request->validate([
-            'logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp,svg,ico', 'max:2048'],
+            'logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp,ico', 'max:2048'],
         ]);
 
         $org = TenantContext::organization();

@@ -1,7 +1,7 @@
 import type { Company, Contact, Project, User } from './index';
 import type { Contract } from './extras';
 import type { Invoice, Quote } from './invoicing';
-import type { FileAttachmentRecord } from './perfex';
+import type { FileAttachmentRecord } from './records';
 import type { PublicCheckoutGateway } from './paymentGateways';
 import type {
     Property,
