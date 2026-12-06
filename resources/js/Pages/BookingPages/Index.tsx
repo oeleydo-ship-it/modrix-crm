@@ -11,14 +11,12 @@ import {
     Phone,
     Pencil,
     Plus,
-    Power,
     Search,
     Trash2,
     Users,
     Video,
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
-import Badge from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 
 interface DayRule {
@@ -149,6 +147,7 @@ export default function BookingPagesIndex({
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<BookingPageItem | null>(null);
     const [copiedId, setCopiedId] = useState<number | null>(null);
+    const [deleteId, setDeleteId] = useState<number | null>(null);
 
     const browserTz =
         typeof Intl !== 'undefined'
@@ -277,194 +276,217 @@ export default function BookingPagesIndex({
                 <button
                     type="button"
                     onClick={openCreate}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
                 >
                     <Plus className="h-4 w-4" />
-                    New Booking Page
+                    New booking page
                 </button>
             }
         >
             <Head title="Booking Links" />
 
             <div className="space-y-6">
-                {/* Summary KPIs */}
+                {/* Summary */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="polaris-card p-4">
-                        <div className="text-xs font-medium text-[var(--crm-text-muted)]">
-                            Active Booking Links
+                    {[
+                        { label: 'Active links', value: bookingPages.filter((p) => p.is_active).length },
+                        {
+                            label: 'Upcoming meetings',
+                            value: bookings.filter(
+                                (b) => b.status === 'confirmed' && new Date(b.ends_at || b.starts_at).getTime() >= Date.now(),
+                            ).length,
+                        },
+                        { label: 'Total bookings', value: bookingPages.reduce((sum, p) => sum + p.bookings_count, 0) },
+                    ].map((kpi) => (
+                        <div key={kpi.label} className="polaris-card px-4 py-3.5">
+                            <div className="text-[12.5px] font-medium text-[var(--crm-text-muted)]">{kpi.label}</div>
+                            <div className="mt-1 text-[20px] font-semibold tabular-nums text-[var(--crm-text)]">{kpi.value}</div>
                         </div>
-                        <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--crm-text)]">
-                            {bookingPages.filter((p) => p.is_active).length}
-                        </div>
-                    </div>
-                    <div className="polaris-card p-4">
-                        <div className="text-xs font-medium text-[var(--crm-text-muted)]">
-                            Total Scheduled Meetings
-                        </div>
-                        <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--crm-text)]">
-                            {bookings.filter((b) => b.status === 'confirmed').length}
-                        </div>
-                    </div>
-                    <div className="polaris-card p-4">
-                        <div className="text-xs font-medium text-[var(--crm-text-muted)]">
-                            Total Lifetime Bookings
-                        </div>
-                        <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--crm-text)]">
-                            {bookingPages.reduce((sum, p) => sum + p.bookings_count, 0)}
-                        </div>
-                    </div>
+                    ))}
                 </div>
 
-                {/* Booking Pages Grid */}
-                <div className="polaris-card p-5">
-                    <div className="mb-4 flex items-center justify-between">
-                        <div>
-                            <h2 className="text-sm font-semibold text-[var(--crm-text)]">
-                                Scheduling Links
-                            </h2>
-                            <p className="text-xs text-[var(--crm-text-muted)]">
-                                Share a public booking URL with leads and clients to auto-schedule Zoom, Google Meet, or Microsoft Teams sessions.
-                            </p>
-                        </div>
+                {/* Scheduling links */}
+                <div className="polaris-card overflow-hidden">
+                    <div className="border-b border-[var(--crm-border)] px-5 py-4">
+                        <h2 className="text-[15px] font-semibold text-[var(--crm-text)]">Scheduling links</h2>
+                        <p className="mt-0.5 text-[13px] text-[var(--crm-text-muted)]">
+                            Share a link so leads and clients can pick a time on your calendar.
+                        </p>
                     </div>
 
                     {bookingPages.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-[var(--crm-border)] py-10 text-center">
-                            <Calendar className="mx-auto h-8 w-8 text-[var(--crm-text-muted)]" />
-                            <h3 className="mt-2 text-sm font-semibold text-[var(--crm-text)]">
-                                No booking links yet
-                            </h3>
-                            <p className="mt-1 text-xs text-[var(--crm-text-muted)]">
-                                Create your first booking page to let prospects pick a time on your calendar.
+                        <div className="flex flex-col items-center px-5 py-12 text-center">
+                            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]">
+                                <Calendar className="h-5 w-5" />
+                            </span>
+                            <h3 className="mt-3 text-[14px] font-semibold text-[var(--crm-text)]">No booking links yet</h3>
+                            <p className="mt-1 max-w-sm text-[13px] text-[var(--crm-text-muted)]">
+                                Create a booking page and share its link to start getting meetings.
                             </p>
                             <button
                                 type="button"
                                 onClick={openCreate}
-                                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--crm-primary-fg)]"
+                                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
                             >
-                                <Plus className="h-3.5 w-3.5" />
-                                Create Booking Page
+                                <Plus className="h-4 w-4" />
+                                Create booking page
                             </button>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                            {bookingPages.map((page) => (
-                                <div
-                                    key={page.id}
-                                    className="flex flex-col justify-between rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4 shadow-2xs"
-                                >
-                                    <div>
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <h3 className="text-sm font-semibold text-[var(--crm-text)]">
-                                                    {page.title}
-                                                </h3>
-                                                <p className="mt-0.5 text-xs text-[var(--crm-text-muted)]">
-                                                    Host: {page.host?.name ?? 'Workspace'}
-                                                </p>
+                        <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
+                            {bookingPages.map((page) => {
+                                const hostName = page.host?.name ?? 'Workspace';
+                                const ProviderIcon =
+                                    page.meeting_provider === 'phone'
+                                        ? Phone
+                                        : page.meeting_provider === 'in_person'
+                                          ? MapPin
+                                          : Video;
+                                return (
+                                    <div
+                                        key={page.id}
+                                        className="flex flex-col rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] transition hover:border-[var(--crm-border-strong)]"
+                                    >
+                                        <div className={`flex-1 p-4 ${page.is_active ? '' : 'opacity-60'}`}>
+                                            <div className="flex items-start gap-3">
+                                                <span
+                                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold text-white"
+                                                    style={{ backgroundColor: page.host?.avatar_color || 'var(--crm-primary)' }}
+                                                    aria-hidden
+                                                >
+                                                    {guestInitials(hostName)}
+                                                </span>
+                                                <div className="min-w-0 flex-1">
+                                                    <h3 className="truncate text-[14px] font-semibold text-[var(--crm-text)]" title={page.title}>
+                                                        {page.title}
+                                                    </h3>
+                                                    <p className="truncate text-[12.5px] text-[var(--crm-text-muted)]">with {hostName}</p>
+                                                </div>
                                             </div>
-                                            <Badge variant={page.is_active ? 'emerald' : 'neutral'}>
-                                                {page.is_active ? 'Active' : 'Paused'}
-                                            </Badge>
-                                        </div>
 
-                                        {page.description && (
-                                            <p className="mt-2 line-clamp-2 text-xs text-[var(--crm-text-muted)]">
-                                                {page.description}
+                                            <p className="mt-3 line-clamp-2 min-h-[2.5rem] text-[13px] leading-5 text-[var(--crm-text-muted)]">
+                                                {page.description || 'No description.'}
                                             </p>
-                                        )}
 
-                                        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[var(--crm-text-muted)]">
-                                            <span className="inline-flex items-center gap-1 rounded bg-[var(--crm-surface-muted)] px-2 py-0.5 font-medium">
-                                                <Clock className="h-3 w-3" />
-                                                {page.duration_minutes} min
-                                            </span>
-                                            <span className="inline-flex items-center gap-1 rounded bg-[var(--crm-surface-muted)] px-2 py-0.5 font-medium">
-                                                <Video className="h-3 w-3" />
-                                                {PROVIDER_LABELS[page.meeting_provider] ?? page.meeting_provider}
-                                            </span>
-                                            <span className="inline-flex items-center gap-1 rounded bg-[var(--crm-surface-muted)] px-2 py-0.5 font-medium tabular-nums">
-                                                <Users className="h-3 w-3" />
-                                                {page.bookings_count} booked
-                                            </span>
+                                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-[var(--crm-text-muted)]">
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    <Clock className="h-3.5 w-3.5" />
+                                                    {page.duration_minutes} min
+                                                </span>
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    <ProviderIcon className="h-3.5 w-3.5" />
+                                                    {PROVIDER_LABELS[page.meeting_provider] ?? page.meeting_provider}
+                                                </span>
+                                                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                                                    <Users className="h-3.5 w-3.5" />
+                                                    {page.bookings_count} {page.bookings_count === 1 ? 'booking' : 'bookings'}
+                                                </span>
+                                            </div>
                                         </div>
 
-                                        <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 px-2.5 py-1.5 text-[11px]">
-                                            <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
-                                            <span className="flex-1 truncate font-mono text-[var(--crm-text)]">
-                                                {page.public_url}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => copyLink(page)}
-                                                className="inline-flex items-center gap-1 rounded bg-[var(--crm-surface)] px-2 py-0.5 font-semibold text-[var(--crm-text)] hover:opacity-80"
-                                            >
-                                                {copiedId === page.id ? (
-                                                    <>
-                                                        <Check className="h-3 w-3 text-emerald-600" />
-                                                        Copied
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <Copy className="h-3 w-3" />
-                                                        Copy
-                                                    </>
-                                                )}
-                                            </button>
+                                        {/* Link */}
+                                        <div className="px-4 pb-4">
+                                            <div className="flex h-9 items-center gap-2 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] pl-3 pr-1">
+                                                <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
+                                                <span className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--crm-text)]" title={page.public_url}>
+                                                    {page.public_url.replace(/^https?:\/\//, '')}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyLink(page)}
+                                                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--crm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] shadow-sm hover:bg-[var(--crm-surface-muted)]"
+                                                >
+                                                    {copiedId === page.id ? (
+                                                        <>
+                                                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                                            Copied
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Copy className="h-3.5 w-3.5" />
+                                                            Copy
+                                                        </>
+                                                    )}
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* Footer */}
+                                        <div className="flex items-center justify-between gap-2 border-t border-[var(--crm-border)] px-4 py-2.5">
+                                            <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[var(--crm-text)]">
+                                                <span className="relative inline-flex">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={page.is_active}
+                                                        onChange={() =>
+                                                            router.patch(`/booking-pages/${page.id}/toggle`, {}, { preserveScroll: true })
+                                                        }
+                                                        className="peer sr-only"
+                                                        aria-label={page.is_active ? 'Pause link' : 'Turn link on'}
+                                                    />
+                                                    <span className="h-5 w-9 rounded-full bg-[var(--crm-border-strong)] transition peer-checked:bg-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--crm-accent)]" />
+                                                    <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+                                                </span>
+                                                {page.is_active ? 'Active' : 'Paused'}
+                                            </label>
+
+                                            {deleteId === page.id ? (
+                                                <div className="inline-flex items-center gap-1.5">
+                                                    <span className="text-[12.5px] text-[var(--crm-text-muted)]">Delete link?</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            router.delete(`/booking-pages/${page.id}`, {
+                                                                preserveScroll: true,
+                                                                onFinish: () => setDeleteId(null),
+                                                            })
+                                                        }
+                                                        className="h-7 rounded-md bg-[#B42318] px-2.5 text-[12.5px] font-semibold text-white hover:opacity-90"
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDeleteId(null)}
+                                                        className="h-7 rounded-md border border-[var(--crm-border-strong)] px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                    >
+                                                        Keep
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div className="inline-flex items-center gap-0.5">
+                                                    <a
+                                                        href={page.public_url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                    >
+                                                        <ExternalLink className="h-3.5 w-3.5" />
+                                                        Preview
+                                                    </a>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEdit(page)}
+                                                        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                    >
+                                                        <Pencil className="h-3.5 w-3.5" />
+                                                        Edit
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDeleteId(page.id)}
+                                                        aria-label={`Delete ${page.title}`}
+                                                        title="Delete"
+                                                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--crm-text-muted)] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                                                    >
+                                                        <Trash2 className="h-3.5 w-3.5" />
+                                                    </button>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
-
-                                    <div className="mt-4 flex items-center justify-between border-t border-[var(--crm-border)] pt-3 text-xs">
-                                        <a
-                                            href={page.public_url}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 font-semibold text-[var(--crm-accent)] hover:underline"
-                                        >
-                                            Preview
-                                            <ExternalLink className="h-3 w-3" />
-                                        </a>
-                                        <div className="flex items-center gap-1.5">
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    router.patch(
-                                                        `/booking-pages/${page.id}/toggle`,
-                                                        {},
-                                                        { preserveScroll: true },
-                                                    )
-                                                }
-                                                className="rounded p-1.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                                title={page.is_active ? 'Pause link' : 'Enable link'}
-                                            >
-                                                <Power className="h-3.5 w-3.5" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => openEdit(page)}
-                                                className="rounded p-1.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                                title="Edit"
-                                            >
-                                                <Pencil className="h-3.5 w-3.5" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (confirm(`Delete "${page.title}"?`)) {
-                                                        router.delete(`/booking-pages/${page.id}`, {
-                                                            preserveScroll: true,
-                                                        });
-                                                    }
-                                                }}
-                                                className="rounded p-1.5 text-rose-600 hover:bg-rose-50"
-                                                title="Delete"
-                                            >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </div>
