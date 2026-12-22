@@ -129,6 +129,9 @@ To charge your own customers for access to ModrixCRM as a SaaS, purchase the **E
 
 ### Changelog
 
+**Version 1.0.3 (22 December 2026)**
+- Fixed payment receipts, contact emails and campaigns that were not being sent
+
 **Version 1.0.2 (22 December 2026)**
 - Security update: stricter separation between workspaces
 - Fixes for Super Admins without a workspace and for creating workspaces
@@ -150,7 +153,7 @@ crm, saas, laravel, react, invoice, project management, helpdesk, booking, live 
 
 ## Message to the reviewer (CodeCanyon "Comments" field)
 
-Hello, and thank you for reviewing ModrixCRM 1.0.2.
+Hello, and thank you for reviewing ModrixCRM 1.0.3.
 
 ModrixCRM is a multi-tenant SaaS CRM built with Laravel 13 (PHP 8.3+), React 19, TypeScript and Inertia. It can run as a SaaS (Super Admin, workspaces, plans, subdomains and custom domains) or as a CRM for a single company.
 
@@ -162,7 +165,7 @@ How to test:
 
 Notes:
 - Compiled assets (public/build) and Composer dependencies (vendor) are included, so no Node.js or Composer is needed.
-- Supports MySQL, MariaDB, PostgreSQL and SQLite. The automated test suite (296 tests) passes on SQLite, and has also been run on PostgreSQL.
+- Supports MySQL, MariaDB, PostgreSQL and SQLite. The automated test suite (299 tests) passes on SQLite, and has also been run on PostgreSQL.
 - No code is encrypted or obfuscated, and there is no license or purchase-code lock.
 - Third-party services (Stripe, PayPal, Razorpay, Square, AI providers, Twilio, Vonage, Google, Microsoft, Zoom) are optional and only used when the buyer enters their own API keys.
 - Page builder template preview photos are loaded from Unsplash under the Unsplash License and are not bundled. Template fonts load from Google Fonts or Bunny Fonts (SIL Open Font License). All other icons and libraries are open source (MIT or ISC); see documentation, Credits.

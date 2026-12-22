@@ -135,7 +135,7 @@ td code{white-space:nowrap}
 <aside class="side" id="side">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">M</div>
-    <div><b>ModrixCRM</b><span>Documentation · v1.0.2</span></div>
+    <div><b>ModrixCRM</b><span>Documentation · v1.0.3</span></div>
   </div>
   <div class="find">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -288,7 +288,7 @@ td code{white-space:nowrap}
 <section class="tab" id="package" data-group="Getting started">
   <h1>What’s in the download</h1>
   <p class="lede">Unzip the file you downloaded from CodeCanyon. You will see:</p>
-  <pre><code>modrixcrm-codecanyon-v1.0.2/
+  <pre><code>modrixcrm-codecanyon-v1.0.3/
 ├── documentation/      ← this guide (open index.html)
 ├── upload/             ← the application: upload its CONTENTS to your server
 │   ├── app/  bootstrap/  config/  database/  deploy/
@@ -922,6 +922,10 @@ php artisan modrix:package            # dist/modrixcrm-codecanyon-v1.1.0.zip</co
 
 <section class="tab" id="changelog" data-group="Help">
   <h1>Changelog</h1>
+  <h3>Version 1.0.3 · 22 December 2026</h3>
+  <ul>
+    <li>Payment receipts, invoice emails, contact emails, sequences and marketing campaigns are sent again. They failed while the message was being built.</li>
+  </ul>
   <h3>Version 1.0.2 · 22 December 2026</h3>
   <ul>
     <li>Users who belong to no workspace could see records from every workspace on the dashboard, search and several list pages. They now see a "no workspace" page instead.</li>

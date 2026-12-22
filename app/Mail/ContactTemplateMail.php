@@ -36,7 +36,8 @@ class ContactTemplateMail extends Mailable
     {
         return new Content(
             htmlString: nl2br(e($this->emailBody)),
-            textString: $this->emailBody,
+            text: 'emails.plain',
+            with: ['plainText' => $this->emailBody],
         );
     }
 }

@@ -73,7 +73,8 @@ HTML;
 
         return new Content(
             htmlString: $html,
-            textString: $this->emailBody.($this->unsubscribeUrl ? "\n\nUnsubscribe: {$this->unsubscribeUrl}" : ''),
+            text: 'emails.plain',
+            with: ['plainText' => $this->emailBody.($this->unsubscribeUrl ? "\n\nUnsubscribe: {$this->unsubscribeUrl}" : '')],
         );
     }
 }

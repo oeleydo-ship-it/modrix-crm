@@ -2,6 +2,12 @@
 
 All notable changes to ModrixCRM are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] - 2026-12-22
+
+### Fixed
+
+- Payment receipts, invoice emails, contact emails, sequences and marketing campaigns are sent again. They failed while the message was being built.
+
 ## [1.0.2] - 2026-12-22
 
 ### Security
