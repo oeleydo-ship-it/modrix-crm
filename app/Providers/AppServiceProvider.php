@@ -6,6 +6,7 @@ use App\Models\PlatformSetting;
 use App\Services\InstallerService;
 use App\Support\TenantContext;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
 
@@ -32,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
             $installer->bootstrapEnvironmentIfNeeded();
             $installer->ensureSafeDriversBeforeInstall();
         }
+
+        // "php artisan serve" hides these from the app, which leaves Windows
+        // without a writable temp folder and breaks file uploads.
+        array_push(ServeCommand::$passthroughVariables, 'TEMP', 'TMP');
 
         PlatformSetting::applyRuntimeConfig();
 

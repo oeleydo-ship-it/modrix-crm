@@ -11,7 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureOrganizationContext
 {
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * "org:platform" also lets a super admin without a workspace through, for
+     * tools shared with the super admin console. Those must handle a null
+     * workspace themselves.
+     */
+    public function handle(Request $request, Closure $next, string $mode = ''): Response
     {
         $user = $request->user();
 
@@ -90,6 +95,10 @@ class EnsureOrganizationContext
             );
         } else {
             TenantContext::clear();
+
+            if ($mode === 'platform' && $user->isSuperAdmin()) {
+                return $next($request);
+            }
 
             // Never continue without a workspace: tenant models are only
             // filtered while one is set, so every tenant's data would show.

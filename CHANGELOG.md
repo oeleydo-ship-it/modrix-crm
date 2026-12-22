@@ -2,15 +2,18 @@
 
 All notable changes to ModrixCRM are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.2] - 2026-12-22
 
 ### Security
 
 - Users who belong to no workspace could see records from every workspace on the dashboard, search and several list pages. They now see a "no workspace" page instead.
+- Page builder image uploads are kept separate for each workspace, and viewers can no longer upload.
 
 ### Fixed
 
 - Contacts, Deals, Settings, Lead Forms and Roles no longer fail with a server error for a Super Admin without a workspace.
+- Creating a workspace no longer fails with "unable to open database file" on SQLite servers without a writable temp folder.
+- The page builder media library shows the workspace's own photos, and its AI writer uses the workspace's AI connection.
 
 ## [1.0.1] - 2026-12-22
 

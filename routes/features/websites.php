@@ -8,7 +8,7 @@ Route::get('/p/{slug}', [WebsitePageController::class, 'publicShow'])->name('web
 Route::post('/p/{slug}/submit', [WebsitePageController::class, 'publicSubmit'])->name('website-pages.public.submit');
 
 // Media upload, Media Library & AI Assistant for both Workspace & SuperAdmin Page Builders
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'org:platform'])->group(function () {
     Route::post('/website-pages/upload-media', [WebsitePageController::class, 'uploadMedia'])
         ->name('website-pages.upload-media');
     Route::get('/website-pages/media-library', [WebsitePageController::class, 'mediaLibrary'])

@@ -42,6 +42,10 @@ return [
             'journal_mode' => 'WAL',
             'synchronous' => 'NORMAL',
             'transaction_mode' => 'DEFERRED',
+            // Keep temporary data in memory. Large transactions otherwise need a
+            // writable temp folder, and fail with "unable to open database file"
+            // where there is none, such as under "php artisan serve" on Windows.
+            'pragmas' => ['temp_store' => 'MEMORY'],
         ],
 
         'mysql' => [

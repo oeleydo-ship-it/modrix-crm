@@ -520,8 +520,46 @@ class WebsitePageController extends Controller
         return redirect()->back()->with('success', "Deleted \"{$title}\".");
     }
 
+    /**
+     * Viewers may look at the media library but not change anything.
+     */
+    private function denyViewers(): void
+    {
+        abort_if(TenantContext::role() === 'viewer', 403, 'Viewers cannot edit pages.');
+    }
+
+    /**
+     * Image files the page builder may offer. A workspace gets its own folder.
+     * Older uploads all went into the shared platform folder, so from there it
+     * only gets images its own pages use; the rest may be another customer's.
+     *
+     * @return list<string>
+     */
+    private function builderImagePaths(?Organization $org): array
+    {
+        $disk = Storage::disk('public');
+        $shared = $disk->files('page-builder');
+
+        if (! $org) {
+            return $shared;
+        }
+
+        $usedByOrg = WebsitePage::query()
+            ->where('org_id', $org->id)
+            ->get(['id', 'blocks', 'theme', 'seo'])
+            ->map(fn (WebsitePage $page): string => (string) json_encode([$page->blocks, $page->theme, $page->seo]))
+            ->implode(' ');
+
+        return array_merge(
+            $disk->files("page-builder/org_{$org->id}"),
+            array_values(array_filter($shared, fn (string $path): bool => str_contains($usedByOrg, basename($path)))),
+        );
+    }
+
     public function uploadMedia(Request $request): JsonResponse
     {
+        $this->denyViewers();
+
         $request->validate([
             'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,gif,ico', 'max:8192'],
         ]);
@@ -544,29 +582,17 @@ class WebsitePageController extends Controller
         $org = TenantContext::organization();
         $publicItems = [];
 
-        $dirs = $org ? ["page-builder/org_{$org->id}", 'page-builder'] : ['page-builder'];
-        $seenPaths = [];
-
-        foreach ($dirs as $dir) {
-            if (! Storage::disk('public')->exists($dir)) {
+        foreach ($this->builderImagePaths($org) as $path) {
+            $ext = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+            if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'], true)) {
                 continue;
             }
-            foreach (Storage::disk('public')->files($dir) as $path) {
-                if (isset($seenPaths[$path])) {
-                    continue;
-                }
-                $ext = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
-                if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'], true)) {
-                    continue;
-                }
-                $seenPaths[$path] = true;
-                $publicItems[] = [
-                    'id' => 'pub_'.md5($path),
-                    'name' => basename($path),
-                    'url' => '/storage/'.ltrim($path, '/'),
-                    'source' => 'uploaded',
-                ];
-            }
+            $publicItems[] = [
+                'id' => 'pub_'.md5($path),
+                'name' => basename($path),
+                'url' => '/storage/'.ltrim($path, '/'),
+                'source' => 'uploaded',
+            ];
         }
 
         $workspaceItems = [];
@@ -597,6 +623,8 @@ class WebsitePageController extends Controller
 
     public function importWorkspaceMedia(Request $request, int $fileAttachment): JsonResponse
     {
+        $this->denyViewers();
+
         $org = TenantContext::organization();
         abort_if(! $org, 403);
 
@@ -627,6 +655,8 @@ class WebsitePageController extends Controller
 
     public function aiGenerate(Request $request, AiService $ai): JsonResponse
     {
+        $this->denyViewers();
+
         $validated = $request->validate([
             'mode' => ['required', 'in:full_page,rewrite_block'],
             'prompt' => ['nullable', 'string', 'max:2000'],
