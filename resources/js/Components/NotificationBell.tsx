@@ -147,7 +147,7 @@ export default function NotificationBell({
     const buttonClass =
         tone === 'sidebar'
             ? 'relative flex h-8 w-8 items-center justify-center rounded-lg text-[var(--crm-sidebar-muted)] transition hover:bg-[var(--crm-sidebar-surface)] hover:text-[var(--crm-sidebar-text)] focus:outline-none focus:ring-2 focus:ring-[var(--crm-accent)]'
-            : 'relative flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)] focus:outline-none focus:ring-2 focus:ring-[var(--crm-accent)]';
+            : 'relative flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)] focus:outline-none focus:ring-2 focus:ring-[var(--crm-accent)]';
 
     const dropdownPosition =
         placement === 'up-left'
@@ -164,7 +164,7 @@ export default function NotificationBell({
                 title="Notifications"
                 className={buttonClass}
             >
-                <Bell className="h-4 w-4" />
+                <Bell className={tone === 'sidebar' ? 'h-4 w-4' : 'h-5 w-5'} />
                 {unreadCount > 0 && (
                     <span
                         className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E51C00] px-1 text-[10px] font-bold leading-none text-white ring-2 ${

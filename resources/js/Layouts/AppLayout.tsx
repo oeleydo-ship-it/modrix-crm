@@ -1368,15 +1368,15 @@ export default function AppLayout({
                             </div>
 
                             {/* Right: Utility Icons */}
-                            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                            <div className="flex shrink-0 items-center gap-1 sm:relative sm:top-1 sm:gap-1.5">
                                 <button
                                     type="button"
                                     onClick={() => setSearchOpen(true)}
                                     title="Search"
                                     aria-label="Search"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:hidden"
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:hidden"
                                 >
-                                    <Search className="h-4 w-4" />
+                                    <Search className="h-5 w-5" />
                                 </button>
                                 <button
                                     type="button"
@@ -1386,39 +1386,39 @@ export default function AppLayout({
                                         setCopilotOpen(true);
                                     }}
                                     title="Modrix AI Copilot (General Workspace)"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
+                                    className="hidden h-9 w-9 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
-                                    <Sparkles className="h-4 w-4" />
+                                    <Sparkles className="h-5 w-5" />
                                 </button>
                                 <Link
                                     href="/import"
                                     title="Import Data (CSV)"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] md:inline-flex"
+                                    className="hidden h-9 w-9 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] md:inline-flex"
                                 >
-                                    <Upload className="h-4 w-4" />
+                                    <Upload className="h-5 w-5" />
                                 </Link>
                                 <button
                                     type="button"
                                     onClick={() => setThemeModalOpen(true)}
                                     title="Customize Theme"
                                     aria-label="Customize Theme"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
+                                    className="hidden h-9 w-9 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
-                                    <Palette className="h-4 w-4" />
+                                    <Palette className="h-5 w-5" />
                                 </button>
                                 <Link
                                     href="/setup"
                                     title="Module Setup & Integrations"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
+                                    className="hidden h-9 w-9 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
-                                    <SlidersHorizontal className="h-4 w-4" />
+                                    <SlidersHorizontal className="h-5 w-5" />
                                 </Link>
                                 <Link
                                     href="/settings"
                                     title="Workspace Settings"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
+                                    className="hidden h-9 w-9 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
-                                    <Settings className="h-4 w-4" />
+                                    <Settings className="h-5 w-5" />
                                 </Link>
 
                                 {moduleSetup?.modules?.collaboration !== false &&
@@ -1428,9 +1428,9 @@ export default function AppLayout({
                                         onClick={() => setChatChooserOpen(true)}
                                         title="Team Chat & Live Support"
                                         aria-label="Team Chat & Collaboration"
-                                        className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
+                                        className="hidden h-9 w-9 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                     >
-                                        <MessageSquare className="h-4 w-4" />
+                                        <MessageSquare className="h-5 w-5" />
                                     </button>
                                 )}
 
@@ -1441,7 +1441,7 @@ export default function AppLayout({
                                         type="button"
                                         onClick={() => setUserMenuOpen((o) => !o)}
                                         title={auth.user?.name ?? 'Account'}
-                                        className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[11px] font-bold text-white ring-2 ring-white transition hover:opacity-90"
+                                        className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-[13px] font-bold text-white ring-2 ring-white transition hover:opacity-90"
                                         style={{
                                             backgroundColor:
                                                 auth.user?.avatar_color || '#032D60',
@@ -1704,9 +1704,9 @@ export default function AppLayout({
                             <Link
                                 href="/setup"
                                 title="Customize navigation tabs"
-                                className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#444444] transition hover:bg-[#F3F3F3] hover:text-[#102D84] sm:inline-flex"
+                                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#444444] transition hover:bg-[#F3F3F3] hover:text-[#102D84] sm:inline-flex"
                             >
-                                <SlidersHorizontal className="h-3.5 w-3.5" />
+                                <SlidersHorizontal className="h-[18px] w-[18px]" />
                             </Link>
                         </div>
                     </header>
