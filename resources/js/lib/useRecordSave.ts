@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import type { PageProps } from '@/types';
+import type { FlashMessages, PageProps } from '@/types';
 
 type Payload = Parameters<typeof router.post>[1];
 
@@ -9,7 +9,7 @@ export function useRecordSave(shownErrors: string[]) {
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    const save = (method: 'post' | 'put', url: string, payload: Payload, onSaved: () => void) => {
+    const save = (method: 'post' | 'put', url: string, payload: Payload, onSaved: (flash?: FlashMessages) => void) => {
         setErrors({});
         router[method](url, payload, {
             preserveScroll: true,
@@ -19,9 +19,9 @@ export function useRecordSave(shownErrors: string[]) {
             onError: (messages) => setErrors(messages),
             onSuccess: (page) => {
                 // A refused save (a full plan, for example) comes back as a message.
-                const refused = (page.props as unknown as PageProps).flash?.error;
-                if (refused) setErrors({ form: refused });
-                else onSaved();
+                const flash = (page.props as unknown as PageProps).flash;
+                if (flash?.error) setErrors({ form: flash.error });
+                else onSaved(flash);
             },
         });
     };

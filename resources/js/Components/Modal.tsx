@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 export interface ModalProps {
@@ -24,6 +24,10 @@ const maxWidthClasses: Record<NonNullable<ModalProps['maxWidth']>, string> = {
     wide: 'max-w-[1440px]',
 };
 
+/** Open windows, the one on top last. */
+const openWindows: symbol[] = [];
+let pageOverflow = '';
+
 export default function Modal({
     open,
     onClose,
@@ -34,24 +38,33 @@ export default function Modal({
     children,
     footer,
 }: ModalProps) {
+    const close = useRef(onClose);
+    useEffect(() => {
+        close.current = onClose;
+    });
+
     useEffect(() => {
         if (!open) return;
 
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                onClose();
-            }
-        };
+        const self = Symbol('window');
+        if (openWindows.length === 0) {
+            pageOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+        }
+        openWindows.push(self);
 
+        // With one window over another, Escape closes the top one only.
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && openWindows.at(-1) === self) close.current();
+        };
         document.addEventListener('keydown', handleKeyDown);
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
 
         return () => {
             document.removeEventListener('keydown', handleKeyDown);
-            document.body.style.overflow = prevOverflow;
+            openWindows.splice(openWindows.indexOf(self), 1);
+            if (openWindows.length === 0) document.body.style.overflow = pageOverflow;
         };
-    }, [open, onClose]);
+    }, [open]);
 
     if (!open) return null;
 

@@ -45,22 +45,30 @@ const valuesOf = (company: Company | null) =>
 /** New Company, or Edit Company when a company is given. Render it only while it is open. */
 export default function CompanyFormModal({
     company,
+    defaultName = '',
     showEntityType,
+    onCreated,
     onClose,
 }: {
     company: Company | null;
+    /** Name a new company starts with. */
+    defaultName?: string;
     showEntityType: boolean;
+    /** Called with the id of the new company, by a form that needs it. */
+    onCreated?: (id: number) => void;
     onClose: () => void;
 }) {
-    const [data, setData] = useState(() => valuesOf(company));
+    const [data, setData] = useState(() => (company ? valuesOf(company) : { ...valuesOf(null), name: defaultName }));
     const { saving, errors, otherErrors, save } = useRecordSave(
         FIELDS.filter((key) => key !== 'company_type' || showEntityType),
     );
 
     const submit = (addAnother: boolean) =>
-        save(company ? 'put' : 'post', company ? `/companies/${company.id}` : '/companies', data, () =>
-            addAnother ? setData(valuesOf(null)) : onClose(),
-        );
+        save(company ? 'put' : 'post', company ? `/companies/${company.id}` : '/companies', data, (flash) => {
+            if (flash?.createdCompanyId) onCreated?.(flash.createdCompanyId);
+            if (addAnother) setData(valuesOf(null));
+            else onClose();
+        });
 
     const control = (key: Field) => ({
         value: data[key],
@@ -91,7 +99,7 @@ export default function CompanyFormModal({
             onSubmit={submit}
             saving={saving}
             errors={otherErrors}
-            allowSaveAndNew={!company}
+            allowSaveAndNew={!company && !onCreated}
         >
             <FormSection title="About">
                 {text('name', 'Company Name')}

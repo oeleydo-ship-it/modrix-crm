@@ -32,6 +32,7 @@ import {
     recordInputClass,
     splitName,
 } from '@/Components/RecordForm';
+import CompanyField from '@/Components/Companies/CompanyField';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import {
@@ -1013,20 +1014,13 @@ export default function ContactsIndex({
                         onChange={(key, value) => form.setData(key, value)}
                         error={formErrors.name}
                     />
-                    <FormField label="Company" error={formErrors.company_id}>
-                        <select
-                            value={form.data.company_id}
-                            onChange={(e) => form.setData('company_id', e.target.value)}
-                            className={recordInputClass}
-                        >
-                            <option value="">--None--</option>
-                            {companies.map((co) => (
-                                <option key={co.id} value={co.id}>
-                                    {co.name}
-                                </option>
-                            ))}
-                        </select>
-                    </FormField>
+                    <CompanyField
+                        companies={companies}
+                        value={form.data.company_id}
+                        onChange={(companyId) => form.setData('company_id', companyId)}
+                        error={formErrors.company_id}
+                        enteredName={editingContact?.company_name}
+                    />
                     <FormField label="Title" error={formErrors.role_title}>
                         <input
                             type="text"

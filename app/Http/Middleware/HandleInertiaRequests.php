@@ -132,6 +132,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'createdCompanyId' => fn () => $request->session()->get('createdCompanyId'),
                 'newApiKey' => fn () => $request->session()->get('newApiKey'),
             ],
         ];

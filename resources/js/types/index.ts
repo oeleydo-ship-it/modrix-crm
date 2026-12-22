@@ -598,6 +598,7 @@ export interface AiQuota {
 export interface FlashMessages {
     success?: string | null;
     error?: string | null;
+    createdCompanyId?: number | null;
 }
 
 export type PageProps<

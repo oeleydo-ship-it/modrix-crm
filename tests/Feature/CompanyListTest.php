@@ -78,6 +78,19 @@ class CompanyListTest extends TestCase
         $this->post("/companies/{$company->id}/contacts", ['ids' => [$linked->id]])->assertForbidden();
     }
 
+    public function test_a_company_added_from_a_lead_form_can_be_chosen_there(): void
+    {
+        $page = $this->from('/leads')->followingRedirects()->post('/companies', ['name' => 'Fresh Co'])->assertOk();
+        $id = Company::where('name', 'Fresh Co')->value('id');
+
+        $page->assertInertia(fn ($inertia) => $inertia->component('Leads/Index')
+            ->where('flash.createdCompanyId', $id)
+            ->where('companies.0.id', $id));
+
+        $this->post('/leads', ['name' => 'Ann Lee', 'company_id' => $id])->assertSessionHasNoErrors();
+        $this->assertSame($id, Contact::where('name', 'Ann Lee')->value('company_id'));
+    }
+
     public function test_list_sorts_by_known_columns_only(): void
     {
         $this->make(Company::class, ['name' => 'beta', 'city' => 'Austin']);

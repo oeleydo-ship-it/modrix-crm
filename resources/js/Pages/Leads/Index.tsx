@@ -41,6 +41,7 @@ import {
     recordInputClass,
     splitName,
 } from '@/Components/RecordForm';
+import CompanyField from '@/Components/Companies/CompanyField';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import {
@@ -281,7 +282,7 @@ const labelClass = 'mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]'
 const SHOWN_ERRORS = [
     'name',
     'lead_status',
-    'company_name',
+    'company_id',
     'role_title',
     'website',
     'notes',
@@ -729,7 +730,7 @@ export default function LeadsIndex({
             email: lead.email ?? '',
             phone: lead.phone ?? '',
             role_title: lead.role_title ?? '',
-            company_name: lead.company_name ?? lead.company?.name ?? '',
+            company_name: lead.company_name ?? '',
             company_id: lead.company_id ? String(lead.company_id) : '',
             owner_id: lead.owner_id ? String(lead.owner_id) : '',
             lead_status: lead.lead_status ?? 'new',
@@ -2367,14 +2368,13 @@ export default function LeadsIndex({
                         onChange={(key, value) => leadForm.setData(key, value)}
                         error={formErrors.name}
                     />
-                    <FormField label="Company" error={formErrors.company_name}>
-                        <input
-                            type="text"
-                            value={leadForm.data.company_name}
-                            onChange={(e) => leadForm.setData('company_name', e.target.value)}
-                            className={recordInputClass}
-                        />
-                    </FormField>
+                    <CompanyField
+                        companies={companies}
+                        value={leadForm.data.company_id}
+                        onChange={(companyId) => leadForm.setData('company_id', companyId)}
+                        error={formErrors.company_id}
+                        enteredName={leadForm.data.company_name}
+                    />
                     <FormField label="Title" error={formErrors.role_title}>
                         <input
                             type="text"

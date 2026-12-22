@@ -425,7 +425,9 @@ class CompanyController extends Controller
             'name' => $company->name,
         ]);
 
-        return redirect()->back()->with('success', "Company \"{$company->name}\" created.");
+        return redirect()->back()
+            ->with('success', "Company \"{$company->name}\" created.")
+            ->with('createdCompanyId', $company->id);
     }
 
     public function update(Request $request, Company $company, AuditService $audit): RedirectResponse

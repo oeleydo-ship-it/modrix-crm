@@ -9,6 +9,7 @@ All notable changes to ModrixCRM are documented here. Versions follow [Semantic 
 - Recently viewed records: the home page lists the records you opened last, and Contacts has a "Recently Viewed" list view. Run `php artisan migrate` after updating.
 - Salutation and Website for leads and contacts: in the forms, on the record page, in the API and in CSV import and export.
 - Add existing contacts or leads to a company from its Contacts tab, or from the New Contact window there.
+- Add a new company from the Company field of a lead or contact, in a window of its own; it is chosen in the form when saved.
 - Labels for companies: assign or remove one for many companies at once, and filter the list by it.
 
 ### Changed

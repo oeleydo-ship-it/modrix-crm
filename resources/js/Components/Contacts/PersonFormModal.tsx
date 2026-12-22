@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import CompanyField from '@/Components/Companies/CompanyField';
 import {
     FormField,
     FormSection,
@@ -166,20 +167,25 @@ export default function PersonFormModal({
                     onChange={(key, value) => setData((prev) => ({ ...prev, [key]: value }))}
                     error={errors.name}
                 />
-                <FormField
-                    label="Company"
-                    error={errors.company_id}
-                    hint={person?.company_name && !data.company_id ? `Entered as "${person.company_name}"` : undefined}
-                >
-                    <select {...control('company_id')} disabled={Boolean(companyId)}>
-                        <option value="">--None--</option>
-                        {companies.map((company) => (
-                            <option key={company.id} value={company.id}>
-                                {company.name}
-                            </option>
-                        ))}
-                    </select>
-                </FormField>
+                {companyId ? (
+                    <FormField label="Company" error={errors.company_id}>
+                        <select {...control('company_id')} disabled>
+                            {companies.map((company) => (
+                                <option key={company.id} value={company.id}>
+                                    {company.name}
+                                </option>
+                            ))}
+                        </select>
+                    </FormField>
+                ) : (
+                    <CompanyField
+                        companies={companies}
+                        value={data.company_id}
+                        onChange={(company_id) => setData((prev) => ({ ...prev, company_id }))}
+                        error={errors.company_id}
+                        enteredName={person?.company_name}
+                    />
+                )}
                 <FormField label="Title" error={errors.role_title}>
                     <input type="text" maxLength={255} {...control('role_title')} />
                 </FormField>
