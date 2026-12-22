@@ -925,7 +925,7 @@ export default function CompanyShow({
                     <aside className="w-full lg:w-[320px] xl:w-[350px] shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--crm-border)] p-5 space-y-5 print:hidden">
                         {/* Stats */}
                         <section>
-                            <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
+                            <h2 className="text-[15px] font-bold text-[var(--list-ink)]">
                                 Stats
                             </h2>
                             <ul className="mt-2.5 space-y-1.5 text-[13px] text-[var(--crm-text)]">
@@ -982,7 +982,7 @@ export default function CompanyShow({
                         {/* Basic Info */}
                         <section>
                             <div className="flex items-center justify-between">
-                                <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
+                                <h2 className="text-[15px] font-bold text-[var(--list-ink)]">
                                     Basic Info
                                 </h2>
                                 {canMutate && (
@@ -1274,7 +1274,7 @@ export default function CompanyShow({
                                     <div className="flex items-start gap-2.5">
                                         <Tag className="mt-0.5 h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
                                         <div className="min-w-0 flex-1">
-                                            <div className="text-[11px] text-[var(--crm-text-muted)]">
+                                            <div className="text-[13px] font-semibold text-[var(--list-ink)]">
                                                 Property Entity Type
                                             </div>
                                             <div className="mt-0.5 text-[var(--crm-text)]">
@@ -1343,7 +1343,7 @@ export default function CompanyShow({
                         {/* Description */}
                         <section>
                             <div className="flex items-center justify-between">
-                                <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
+                                <h2 className="text-[15px] font-bold text-[var(--list-ink)]">
                                     Description
                                 </h2>
                                 {canMutate && !inlineEditingFields.description && (
@@ -1429,7 +1429,7 @@ export default function CompanyShow({
 
                         {/* Other Info */}
                         <section>
-                            <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
+                            <h2 className="text-[15px] font-bold text-[var(--list-ink)]">
                                 Other Info
                             </h2>
                             <div className="mt-3 space-y-3 text-[13px]">
@@ -4210,7 +4210,7 @@ function InlineInfoRow({
         >
             <span className="mt-0.5 shrink-0">{icon}</span>
             <div className="min-w-0 flex-1">
-                <div className="text-[11px] text-[var(--crm-text-muted)]">{label}</div>
+                <div className="text-[13px] font-semibold text-[var(--list-ink)]">{label}</div>
                 <div className="mt-0.5">{editing ? editor : value}</div>
             </div>
             {canMutate &&
