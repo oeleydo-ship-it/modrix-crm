@@ -291,7 +291,7 @@ export function SendMarketingEmailModal({
                 </div>
 
                 <div>
-                    <label className={labelCls}>Email Subject *</label>
+                    <label className={labelCls}>Email Subject</label>
                     <input
                         type="text"
                         required
@@ -305,7 +305,7 @@ export function SendMarketingEmailModal({
                 <div>
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                         <label className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                            Email Message *
+                            Email Message
                         </label>
                         <div className="flex flex-wrap items-center gap-1">
                             <span className="inline-flex items-center gap-1 text-[11px] text-[var(--crm-text-muted)]">
@@ -570,7 +570,7 @@ export function AssignContactGroupModal({
                 ) : (
                     <div className="space-y-3">
                         <div>
-                            <label className={labelCls}>Group / List Name *</label>
+                            <label className={labelCls}>Group / List Name</label>
                             <input
                                 type="text"
                                 required

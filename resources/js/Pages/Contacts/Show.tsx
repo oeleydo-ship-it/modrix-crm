@@ -4141,7 +4141,7 @@ export default function ContactShow({
 
                     <div>
                         <label className={labelClass}>
-                            Client Login Email *
+                            Client Login Email
                         </label>
                         <input
                             type="email"
@@ -4272,7 +4272,7 @@ export default function ContactShow({
             >
                 <form onSubmit={handleSendWhatsApp} className="space-y-4">
                     <div>
-                        <label className={labelClass}>Message *</label>
+                        <label className={labelClass}>Message</label>
                         <textarea
                             rows={4}
                             required
@@ -4314,7 +4314,7 @@ export default function ContactShow({
             >
                 <form onSubmit={handleScheduleMeeting} className="space-y-4">
                     <div>
-                        <label className={labelClass}>Meeting Title *</label>
+                        <label className={labelClass}>Meeting Title</label>
                         <input
                             type="text"
                             required
@@ -4324,7 +4324,7 @@ export default function ContactShow({
                         />
                     </div>
                     <div>
-                        <label className={labelClass}>Date &amp; Time *</label>
+                        <label className={labelClass}>Date &amp; Time</label>
                         <input
                             type="datetime-local"
                             required

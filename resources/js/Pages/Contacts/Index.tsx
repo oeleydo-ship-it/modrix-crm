@@ -1200,7 +1200,7 @@ export default function ContactsIndex({
                     )}
 
                     <div>
-                        <label className={labelClass}>Client Login Email *</label>
+                        <label className={labelClass}>Client Login Email</label>
                         <input
                             type="email"
                             required

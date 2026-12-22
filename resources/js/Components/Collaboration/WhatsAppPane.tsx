@@ -1059,7 +1059,7 @@ export function WhatsAppAccountModal({
                     </div>
                     <div>
                         <label className="mb-1 block text-xs font-medium text-[var(--crm-text)]">
-                            WhatsApp Phone Number *
+                            WhatsApp Phone Number
                         </label>
                         <input
                             type="text"
@@ -1072,7 +1072,7 @@ export function WhatsAppAccountModal({
                     </div>
                     <div>
                         <label className="mb-1 block text-xs font-medium text-[var(--crm-text)]">
-                            Meta Phone Number ID *
+                            Meta Phone Number ID
                         </label>
                         <input
                             type="text"
@@ -1310,7 +1310,7 @@ export function NewWhatsAppClientModal({
                 </div>
                 <div>
                     <label className="mb-1 block text-xs font-medium text-[var(--crm-text)]">
-                        Client WhatsApp Number *
+                        Client WhatsApp Number
                     </label>
                     <input
                         type="text"

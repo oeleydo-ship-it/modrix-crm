@@ -866,7 +866,7 @@ export default function CustomFieldsIndex({
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]">
-                                Field Label *
+                                Field Label
                             </label>
                             <input
                                 type="text"
@@ -932,7 +932,7 @@ export default function CustomFieldsIndex({
                     {needsOptions && (
                         <div>
                             <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]">
-                                Options (comma-separated) *
+                                Options (comma-separated)
                             </label>
                             <input
                                 type="text"

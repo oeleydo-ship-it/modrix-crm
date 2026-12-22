@@ -3944,7 +3944,7 @@ export default function PropertyShow({
                 <form onSubmit={handleCreateAgreement} className="space-y-3.5">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={labelCls}>Agreement Type *</label>
+                            <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Agreement Type</label>
                             <select
                                 value={agrRentalType}
                                 onChange={(e) =>
@@ -3975,7 +3975,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
-                            <label className={labelCls}>Tenant Contact (Existing CRM Contact) *</label>
+                            <label className={labelCls}>Tenant Contact (Existing CRM Contact)</label>
                             <SearchableContactSelect
                                 required={!agrTenantCompanyId}
                                 contacts={contacts}
@@ -4013,7 +4013,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <div>
-                            <label className={labelCls}>Rental Amount ({currency}) *</label>
+                            <label className={labelCls}>Rental Amount ({currency})</label>
                             <input
                                 type="number"
                                 required
@@ -4025,7 +4025,7 @@ export default function PropertyShow({
                             />
                         </div>
                         <div>
-                            <label className={labelCls}>Payment Frequency *</label>
+                            <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Payment Frequency</label>
                             <select
                                 value={agrFrequency}
                                 onChange={(e) =>
@@ -4066,7 +4066,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={labelCls}>Start Date *</label>
+                            <label className={labelCls}>Start Date</label>
                             <input
                                 type="date"
                                 required
@@ -4076,7 +4076,7 @@ export default function PropertyShow({
                             />
                         </div>
                         <div>
-                            <label className={labelCls}>End / Expiry Date *</label>
+                            <label className={labelCls}>End / Expiry Date</label>
                             <input
                                 type="date"
                                 required
@@ -4187,7 +4187,7 @@ export default function PropertyShow({
                 <form onSubmit={handleRenewAgreement} className="space-y-3.5">
                     <div className="grid grid-cols-3 gap-3">
                         <div>
-                            <label className={labelCls}>New Rent Amount ({currency}) *</label>
+                            <label className={labelCls}>New Rent Amount ({currency})</label>
                             <input
                                 type="number"
                                 required
@@ -4199,7 +4199,7 @@ export default function PropertyShow({
                             />
                         </div>
                         <div>
-                            <label className={labelCls}>Payment Frequency *</label>
+                            <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Payment Frequency</label>
                             <select
                                 value={renewFrequency}
                                 onChange={(e) =>
@@ -4229,7 +4229,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-3 gap-3">
                         <div>
-                            <label className={labelCls}>New Start Date *</label>
+                            <label className={labelCls}>New Start Date</label>
                             <input
                                 type="date"
                                 required
@@ -4239,7 +4239,7 @@ export default function PropertyShow({
                             />
                         </div>
                         <div>
-                            <label className={labelCls}>New End Date *</label>
+                            <label className={labelCls}>New End Date</label>
                             <input
                                 type="date"
                                 required
@@ -4310,7 +4310,7 @@ export default function PropertyShow({
             >
                 <form onSubmit={handleTerminateAgreement} className="space-y-3.5">
                     <div>
-                        <label className={labelCls}>Vacating / Termination Date *</label>
+                        <label className={labelCls}>Vacating / Termination Date</label>
                         <input
                             type="date"
                             required
@@ -4320,7 +4320,7 @@ export default function PropertyShow({
                         />
                     </div>
                     <div>
-                        <label className={labelCls}>Reason for Vacating / Termination *</label>
+                        <label className={labelCls}>Reason for Vacating / Termination</label>
                         <textarea
                             rows={3}
                             required
@@ -4407,7 +4407,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={labelCls}>Amount Due ({currency}) *</label>
+                            <label className={labelCls}>Amount Due ({currency})</label>
                             <input
                                 type="number"
                                 required
@@ -4443,7 +4443,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={labelCls}>Due Date *</label>
+                            <label className={labelCls}>Due Date</label>
                             <input
                                 type="date"
                                 required
@@ -4550,7 +4550,7 @@ export default function PropertyShow({
                 <form onSubmit={handleSaveMaintenance} className="space-y-3.5">
                     <div className="grid grid-cols-3 gap-3">
                         <div className="col-span-2">
-                            <label className={labelCls}>Issue Title *</label>
+                            <label className={labelCls}>Issue Title</label>
                             <input
                                 type="text"
                                 required
@@ -4744,7 +4744,7 @@ export default function PropertyShow({
                 <form onSubmit={handleRecordOffer} className="space-y-3.5">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={labelCls}>Buyer Contact *</label>
+                            <label className={labelCls}>Buyer Contact</label>
                             <SearchableContactSelect
                                 required={!offerBuyerCompanyId}
                                 contacts={contacts}
@@ -4772,7 +4772,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-3 gap-3">
                         <div>
-                            <label className={labelCls}>Offer Amount ({currency}) *</label>
+                            <label className={labelCls}>Offer Amount ({currency})</label>
                             <input
                                 type="number"
                                 required
@@ -4898,7 +4898,7 @@ export default function PropertyShow({
                 <form onSubmit={handleCompleteSale} className="space-y-3.5">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={labelCls}>Buyer Contact (CRM) *</label>
+                            <label className={labelCls}>Buyer Contact (CRM)</label>
                             <SearchableContactSelect
                                 required={!soldBuyerCompanyId}
                                 contacts={contacts}
@@ -4926,7 +4926,7 @@ export default function PropertyShow({
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={labelCls}>Final Sold Price ({currency}) *</label>
+                            <label className={labelCls}>Final Sold Price ({currency})</label>
                             <input
                                 type="number"
                                 required
@@ -4938,7 +4938,7 @@ export default function PropertyShow({
                             />
                         </div>
                         <div>
-                            <label className={labelCls}>Sale Completion Date *</label>
+                            <label className={labelCls}>Sale Completion Date</label>
                             <input
                                 type="date"
                                 required
@@ -5056,7 +5056,7 @@ export default function PropertyShow({
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className={labelCls}>
-                                    Amount Paid ({quickPayTarget.currency || currency}) *
+                                    Amount Paid ({quickPayTarget.currency || currency})
                                 </label>
                                 <input
                                     type="number"
@@ -5075,7 +5075,7 @@ export default function PropertyShow({
                                 </p>
                             </div>
                             <div>
-                                <label className={labelCls}>Paid Date *</label>
+                                <label className={labelCls}>Paid Date</label>
                                 <input
                                     type="date"
                                     required

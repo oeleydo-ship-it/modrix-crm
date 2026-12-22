@@ -2718,7 +2718,7 @@ export default function LiveChatSettings({
                 >
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="mb-1 block font-medium">Website Name *</label>
+                            <label className="mb-1 block font-medium">Website Name</label>
                             <input
                                 required
                                 value={newSiteName}
@@ -2728,7 +2728,7 @@ export default function LiveChatSettings({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block font-medium">Website URL *</label>
+                            <label className="mb-1 block font-medium">Website URL</label>
                             <input
                                 required
                                 value={newSiteUrl}
@@ -2826,7 +2826,7 @@ export default function LiveChatSettings({
                     className="space-y-3 text-xs"
                 >
                     <div>
-                        <label className="mb-1 block font-medium">Department Name *</label>
+                        <label className="mb-1 block font-medium">Department Name</label>
                         <input
                             required
                             value={deptName}

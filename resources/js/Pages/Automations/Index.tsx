@@ -1471,7 +1471,7 @@ export default function AutomationsIndex({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                             <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]">
-                                Workflow Name *
+                                Workflow Name
                             </label>
                             <input
                                 type="text"
@@ -1497,8 +1497,8 @@ export default function AutomationsIndex({
                         </div>
 
                         <div>
-                            <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]">
-                                Trigger Event *
+                            <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]"><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>
+                                Trigger Event
                             </label>
                             <select
                                 value={triggerEvent}

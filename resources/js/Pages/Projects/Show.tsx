@@ -3398,7 +3398,7 @@ export default function ProjectShow({
                 <form onSubmit={handleCreateTask} className="space-y-4">
                     <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Task Title *
+                            Task Title
                         </label>
                         <input
                             type="text"
@@ -3981,7 +3981,7 @@ export default function ProjectShow({
                 >
                     <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Title *
+                            Title
                         </label>
                         <input
                             type="text"

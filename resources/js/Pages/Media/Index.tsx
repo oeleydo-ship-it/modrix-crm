@@ -966,7 +966,7 @@ export default function MediaIndex({
 
                         {attachableType !== 'workspace' && (
                             <div>
-                                <label className={labelClass}>Select Target Record *</label>
+                                <label className={labelClass}>Select Target Record</label>
                                 <select
                                     required
                                     value={attachableId}

@@ -563,7 +563,7 @@ export default function PortalsIndex({
                 <form id="client-portal-form" onSubmit={handleSubmit} className="space-y-4">
                     <div>
                         <label htmlFor="portal-name" className={labelClass}>
-                            Portal Name *
+                            Portal Name
                         </label>
                         <input
                             id="portal-name"
@@ -579,7 +579,7 @@ export default function PortalsIndex({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label htmlFor="portal-company" className={labelClass}>
-                                Company *
+                                Company
                             </label>
                             <select
                                 id="portal-company"

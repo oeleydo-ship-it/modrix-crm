@@ -934,7 +934,7 @@ export default function TicketShow({
                 <form onSubmit={handleConfirmResolve} className="space-y-4">
                     <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Resolution Summary *
+                            Resolution Summary
                         </label>
                         <textarea
                             rows={4}
@@ -998,7 +998,7 @@ export default function TicketShow({
                 <form onSubmit={handleConvertToTask} className="space-y-4">
                     <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Target Project *
+                            Target Project
                         </label>
                         <select
                             required

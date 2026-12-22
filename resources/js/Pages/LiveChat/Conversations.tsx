@@ -2210,7 +2210,7 @@ export default function LiveChatConversations({
                     {(crmModal === 'convert_contact' || crmModal === 'convert_lead') && (
                         <>
                             <div>
-                                <label className="mb-1 block font-medium">Full Name *</label>
+                                <label className="mb-1 block font-medium">Full Name</label>
                                 <input
                                     required
                                     value={crmName}
@@ -2256,7 +2256,7 @@ export default function LiveChatConversations({
                     {crmModal === 'create_deal' && (
                         <>
                             <div>
-                                <label className="mb-1 block font-medium">Deal Title *</label>
+                                <label className="mb-1 block font-medium">Deal Title</label>
                                 <input
                                     required
                                     value={dealTitle}
@@ -2281,7 +2281,7 @@ export default function LiveChatConversations({
                     {crmModal === 'create_task' && (
                         <>
                             <div>
-                                <label className="mb-1 block font-medium">Task Title *</label>
+                                <label className="mb-1 block font-medium">Task Title</label>
                                 <input
                                     required
                                     value={taskTitle}
@@ -2398,7 +2398,7 @@ export default function LiveChatConversations({
 
                     <div className="grid grid-cols-3 gap-2.5">
                         <div className="col-span-2">
-                            <label className="mb-1 block font-medium">Meeting Title *</label>
+                            <label className="mb-1 block font-medium">Meeting Title</label>
                             <input
                                 required
                                 value={meetingTitle}
@@ -2423,7 +2423,7 @@ export default function LiveChatConversations({
 
                     {meetingMode === 'schedule' && (
                         <div>
-                            <label className="mb-1 block font-medium">Start Date &amp; Time *</label>
+                            <label className="mb-1 block font-medium">Start Date &amp; Time</label>
                             <input
                                 type="datetime-local"
                                 required

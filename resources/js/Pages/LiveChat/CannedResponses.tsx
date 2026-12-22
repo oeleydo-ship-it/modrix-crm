@@ -172,7 +172,7 @@ export default function LiveChatCannedResponses({
                 <form onSubmit={handleSubmit} className="space-y-3 text-xs">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="mb-1 block font-medium">Shortcut (without /) *</label>
+                            <label className="mb-1 block font-medium">Shortcut (without /)</label>
                             <input
                                 required
                                 value={shortcut}
@@ -182,7 +182,7 @@ export default function LiveChatCannedResponses({
                             />
                         </div>
                         <div>
-                            <label className="mb-1 block font-medium">Category *</label>
+                            <label className="mb-1 block font-medium">Category</label>
                             <input
                                 required
                                 value={category}
@@ -193,7 +193,7 @@ export default function LiveChatCannedResponses({
                         </div>
                     </div>
                     <div>
-                        <label className="mb-1 block font-medium">Title *</label>
+                        <label className="mb-1 block font-medium">Title</label>
                         <input
                             required
                             value={title}
@@ -203,7 +203,7 @@ export default function LiveChatCannedResponses({
                         />
                     </div>
                     <div>
-                        <label className="mb-1 block font-medium">Message Body *</label>
+                        <label className="mb-1 block font-medium">Message Body</label>
                         <textarea
                             required
                             rows={4}

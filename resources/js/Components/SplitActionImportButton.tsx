@@ -225,8 +225,8 @@ export default function SplitActionImportButton({
                     </div>
 
                     <div>
-                        <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--crm-text)]">
-                            CSV File *
+                        <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--crm-text)]"><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>
+                            CSV File
                         </label>
                         <input
                             type="file"

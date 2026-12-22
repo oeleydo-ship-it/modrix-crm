@@ -660,7 +660,7 @@ export default function ContractsIndex({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                             <label htmlFor="contract-title" className={labelClass}>
-                                Contract Title *
+                                Contract Title
                             </label>
                             <input
                                 id="contract-title"
@@ -755,7 +755,7 @@ export default function ContractsIndex({
 
                         <div>
                             <label htmlFor="contract-value" className={labelClass}>
-                                Total Contract Value (USD) *
+                                Total Contract Value (USD)
                             </label>
                             <input
                                 id="contract-value"
@@ -808,8 +808,8 @@ export default function ContractsIndex({
                         </div>
 
                         <div className="sm:col-span-2">
-                            <label htmlFor="contract-terms" className={labelClass}>
-                                Agreement Terms &amp; Clauses (Rich Text + Templates) *
+                            <label htmlFor="contract-terms" className={labelClass}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>
+                                Agreement Terms &amp; Clauses (Rich Text + Templates)
                             </label>
                             <ContractRichTextEditor
                                 value={terms}
@@ -901,7 +901,7 @@ export default function ContractsIndex({
 
                     <div>
                         <label htmlFor="ai-construct-prompt" className={labelClass}>
-                            Contract Request / Prompt *
+                            Contract Request / Prompt
                         </label>
                         <textarea
                             id="ai-construct-prompt"

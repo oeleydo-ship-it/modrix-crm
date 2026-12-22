@@ -1538,8 +1538,8 @@ export default function CalendarIndex({
             >
                 <form onSubmit={handleCreateOnlineMeeting} className="space-y-4">
                     <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Video Platform *
+                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]"><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>
+                            Video Platform
                         </label>
                         <div className="grid grid-cols-3 gap-2.5">
                             {(
@@ -1601,7 +1601,7 @@ export default function CalendarIndex({
 
                     <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Meeting Topic / Title *
+                            Meeting Topic / Title
                         </label>
                         <input
                             type="text"
@@ -1617,7 +1617,7 @@ export default function CalendarIndex({
                         {onlineMode === 'schedule' && (
                             <div>
                                 <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                    Start Date & Time *
+                                    Start Date & Time
                                 </label>
                                 <input
                                     type="datetime-local"

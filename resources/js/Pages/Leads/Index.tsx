@@ -2128,7 +2128,7 @@ export default function LeadsIndex({
 
                         {companyMode === 'existing' ? (
                             <div>
-                                <label className={labelClass}>Select Existing Company *</label>
+                                <label className={labelClass}>Select Existing Company</label>
                                 <select
                                     required
                                     value={convertCompanyId}
@@ -2147,7 +2147,7 @@ export default function LeadsIndex({
                         ) : (
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div className="sm:col-span-2">
-                                    <label className={labelClass}>New Company Name *</label>
+                                    <label className={labelClass}>New Company Name</label>
                                     <input
                                         type="text"
                                         required
@@ -2232,7 +2232,7 @@ export default function LeadsIndex({
                         {createDeal && (
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div className="sm:col-span-3">
-                                    <label className={labelClass}>Deal Title *</label>
+                                    <label className={labelClass}>Deal Title</label>
                                     <input
                                         type="text"
                                         required={createDeal}
@@ -2569,7 +2569,7 @@ export default function LeadsIndex({
                     </div>
                     <div>
                         <label className="mb-1.5 block text-[12.5px] font-medium text-[var(--crm-text)]">
-                            Summary / Subject *
+                            Summary / Subject
                         </label>
                         <input
                             type="text"

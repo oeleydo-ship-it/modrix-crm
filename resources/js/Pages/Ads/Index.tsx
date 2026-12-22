@@ -1674,7 +1674,7 @@ export default function AdsIndex({
                     )}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                            <label className={labelCls}>Website Label *</label>
+                            <label className={labelCls}>Website Label</label>
                             <input
                                 type="text"
                                 required
@@ -1685,7 +1685,7 @@ export default function AdsIndex({
                             />
                         </div>
                         <div>
-                            <label className={labelCls}>Website URL *</label>
+                            <label className={labelCls}>Website URL</label>
                             <input
                                 type="text"
                                 required
@@ -2109,7 +2109,7 @@ export default function AdsIndex({
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label className={labelCls}>Account Name *</label>
+                                <label className={labelCls}>Account Name</label>
                                 <input
                                     type="text"
                                     required

@@ -3374,7 +3374,7 @@ export default function PublicPortal({
                             htmlFor="ticket-subject"
                             className="mb-1.5 block text-[13px] font-medium text-[#303030]"
                         >
-                            Subject *
+                            Subject
                         </label>
                         <input
                             id="ticket-subject"
@@ -3764,7 +3764,7 @@ export default function PublicPortal({
 
                         <div>
                             <label className="mb-1 block text-[12.5px] font-medium text-[#303030]">
-                                Full Legal Name *
+                                Full Legal Name
                             </label>
                             <input
                                 type="text"

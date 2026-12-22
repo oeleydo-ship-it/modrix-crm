@@ -603,7 +603,7 @@ export default function PlaybooksIndex({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                             <label htmlFor="pb-title" className={labelClass}>
-                                Title *
+                                Title
                             </label>
                             <input
                                 id="pb-title"
@@ -617,8 +617,8 @@ export default function PlaybooksIndex({
                         </div>
 
                         <div>
-                            <label htmlFor="pb-category" className={labelClass}>
-                                Category *
+                            <label htmlFor="pb-category" className={labelClass}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>
+                                Category
                             </label>
                             <select
                                 id="pb-category"
@@ -668,7 +668,7 @@ export default function PlaybooksIndex({
 
                         <div className="sm:col-span-2">
                             <label htmlFor="pb-content" className={labelClass}>
-                                Playbook Content *
+                                Playbook Content
                             </label>
                             <textarea
                                 id="pb-content"
@@ -740,7 +740,7 @@ export default function PlaybooksIndex({
                     )}
                     <div>
                         <label htmlFor="pb-ai-topic" className={labelClass}>
-                            Playbook Topic *
+                            Playbook Topic
                         </label>
                         <input
                             id="pb-ai-topic"

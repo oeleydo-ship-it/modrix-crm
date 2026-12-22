@@ -38,6 +38,7 @@ export function RecordFormModal({
     submitLabel = 'Save',
     canSubmit = true,
     showRequiredNote = true,
+    after,
     children,
 }: {
     open: boolean;
@@ -50,6 +51,8 @@ export function RecordFormModal({
     submitLabel?: string;
     canSubmit?: boolean;
     showRequiredNote?: boolean;
+    /** Shown below the form, for parts that save on their own. */
+    after?: React.ReactNode;
     children: React.ReactNode;
 }) {
     const formId = useId();
@@ -112,6 +115,7 @@ export function RecordFormModal({
             <form
                 id={formId}
                 ref={formRef}
+                data-record-form
                 // Enter in a field saves and closes, like the Save button.
                 onKeyDown={(e) => {
                     if (e.key === 'Enter') addAnother.current = false;
@@ -139,6 +143,7 @@ export function RecordFormModal({
                 )}
                 {children}
             </form>
+            {after && <div className="mt-4 sm:px-4">{after}</div>}
         </Modal>
     );
 }

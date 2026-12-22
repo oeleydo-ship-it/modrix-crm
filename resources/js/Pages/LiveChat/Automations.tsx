@@ -215,7 +215,7 @@ export default function LiveChatAutomations({
             >
                 <form onSubmit={handleSubmit} className="space-y-3 text-xs">
                     <div>
-                        <label className="mb-1 block font-medium">Rule Name *</label>
+                        <label className="mb-1 block font-medium">Rule Name</label>
                         <input
                             required
                             value={name}

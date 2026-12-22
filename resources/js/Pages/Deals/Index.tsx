@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import {
     AlertTriangle,
@@ -9,7 +9,6 @@ import {
     Briefcase,
     Building2,
     Calendar,
-    Check,
     CheckCircle2,
     ChevronDown,
     ChevronLeft,
@@ -40,7 +39,7 @@ import { useCreateFromLink } from '@/lib/createFromLink';
 import { ScoreBadge, StageBadge } from '@/Components/Badge';
 import DealWorkspaceModal from '@/Components/Deals/DealWorkspaceModal';
 import Modal from '@/Components/Modal';
-import CustomFieldsCard from '@/Components/CustomFieldsCard';
+import DealFormModal from '@/Components/Deals/DealFormModal';
 import type {
     ActivityType,
     Company,
@@ -347,7 +346,7 @@ export default function DealsIndex({
     members = [],
     filters = {},
 }: DealsIndexProps) {
-    const { currentRole, moduleSetup } = usePage<PageProps>().props;
+    const { auth, currentRole, moduleSetup } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
     const propertiesEnabled = moduleSetup?.modules?.properties !== false;
 
@@ -421,8 +420,7 @@ export default function DealsIndex({
     const [bulkMoveReason, setBulkMoveReason] = useState('');
     const [bulkMoveError, setBulkMoveError] = useState<string | null>(null);
     const [bulkMoving, setBulkMoving] = useState(false);
-    const [companyQuery, setCompanyQuery] = useState('');
-    const [companyDropdownOpen, setCompanyDropdownOpen] = useState(false);
+    const [createStage, setCreateStage] = useState<DealStage>('lead');
 
     const activeWorkspaceDeal = useMemo(
         () => boardDeals.find((d) => d.id === workspaceDealId) ?? null,
@@ -447,67 +445,6 @@ export default function DealsIndex({
         setTimeout(() => {
             setRecentlyMovedId((cur) => (cur === updatedDeal.id ? null : cur));
         }, 500);
-    };
-
-    const form = useForm({
-        title: '',
-        deal_type: '',
-        value: '25000',
-        stage: 'lead' as DealStage,
-        probability: '20',
-        company_id: '',
-        contact_id: '',
-        property_id: '',
-        owner_id: '',
-        expected_close_date: '',
-        notes: '',
-    });
-
-    const companySuggestions = useMemo(() => {
-        const q = companyQuery.trim().toLowerCase();
-        if (!q) return companies.slice(0, 8);
-        return companies
-            .filter(
-                (c) =>
-                    c.name.toLowerCase().includes(q) ||
-                    (c.domain ?? '').toLowerCase().includes(q) ||
-                    (c.industry ?? '').toLowerCase().includes(q) ||
-                    (c.location ?? '').toLowerCase().includes(q),
-            )
-            .slice(0, 8);
-    }, [companies, companyQuery]);
-
-    const companyContacts = useMemo(() => {
-        if (!form.data.company_id) return [];
-        return contacts.filter(
-            (c) => String(c.company_id ?? '') === String(form.data.company_id),
-        );
-    }, [contacts, form.data.company_id]);
-
-    const handleSelectCompany = (company: Company | null) => {
-        if (!company) {
-            setCompanyQuery('');
-            setCompanyDropdownOpen(false);
-            form.setData((prev) => ({
-                ...prev,
-                company_id: '',
-                contact_id: '',
-            }));
-            return;
-        }
-
-        const linkedContacts = contacts.filter(
-            (c) => String(c.company_id ?? '') === String(company.id),
-        );
-        const primaryContact = linkedContacts[0] ?? null;
-
-        setCompanyQuery(company.name);
-        setCompanyDropdownOpen(false);
-        form.setData((prev) => ({
-            ...prev,
-            company_id: String(company.id),
-            contact_id: primaryContact ? String(primaryContact.id) : '',
-        }));
     };
 
     const filteredDeals = useMemo(() => {
@@ -664,23 +601,7 @@ export default function DealsIndex({
 
     const openCreateModal = (defaultStage: DealStage = 'lead') => {
         setEditingDeal(null);
-        const stageInfo = STAGES.find((s) => s.key === defaultStage);
-        setCompanyQuery('');
-        setCompanyDropdownOpen(false);
-        form.setData({
-            title: '',
-            deal_type: '',
-            value: '25000',
-            stage: defaultStage,
-            probability: String(stageInfo?.defaultProb ?? 25),
-            company_id: '',
-            contact_id: '',
-            property_id: '',
-            owner_id: '',
-            expected_close_date: '',
-            notes: '',
-        });
-        form.clearErrors();
+        setCreateStage(defaultStage);
         setModalOpen(true);
     };
 
@@ -688,53 +609,7 @@ export default function DealsIndex({
 
     const openEditModal = (deal: Deal) => {
         setEditingDeal(deal);
-        const existingCo = companies.find((c) => c.id === deal.company_id);
-        setCompanyQuery(existingCo?.name ?? deal.company?.name ?? '');
-        setCompanyDropdownOpen(false);
-        form.setData({
-            title: deal.title ?? '',
-            deal_type: deal.deal_type ?? '',
-            value: String(deal.value ?? 0),
-            stage: deal.stage,
-            probability: String(deal.probability ?? 0),
-            company_id: deal.company_id ? String(deal.company_id) : '',
-            contact_id: deal.contact_id ? String(deal.contact_id) : '',
-            property_id: deal.property_id ? String(deal.property_id) : '',
-            owner_id: deal.owner_id ? String(deal.owner_id) : '',
-            expected_close_date: deal.expected_close_date
-                ? deal.expected_close_date.slice(0, 10)
-                : '',
-            notes: deal.notes ?? '',
-        });
-        form.clearErrors();
         setModalOpen(true);
-    };
-
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        const payload = {
-            title: form.data.title,
-            deal_type: propertiesEnabled ? form.data.deal_type || null : undefined,
-            value: Number(form.data.value || 0),
-            stage: form.data.stage,
-            probability: Number(form.data.probability || 0),
-            company_id: form.data.company_id ? Number(form.data.company_id) : null,
-            contact_id: form.data.contact_id ? Number(form.data.contact_id) : null,
-            property_id: propertiesEnabled && form.data.property_id ? Number(form.data.property_id) : null,
-            owner_id: form.data.owner_id ? Number(form.data.owner_id) : null,
-            expected_close_date: form.data.expected_close_date || null,
-            notes: form.data.notes || null,
-        };
-
-        if (editingDeal) {
-            router.put(`/deals/${editingDeal.id}`, payload, {
-                onSuccess: () => setModalOpen(false),
-            });
-        } else {
-            router.post('/deals', payload, {
-                onSuccess: () => setModalOpen(false),
-            });
-        }
     };
 
     const handleDelete = () => {
@@ -2428,373 +2303,24 @@ export default function DealsIndex({
                 propertiesEnabled={propertiesEnabled}
             />
 
-            {/* Create / Edit Deal Modal */}
-            <Modal
-                open={modalOpen}
-                onClose={() => setModalOpen(false)}
-                title={editingDeal ? 'Edit Deal' : 'New Deal'}
-            >
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div>
-                        <label className={labelClass}>Deal Title *</label>
-                        <input
-                            type="text"
-                            required
-                            value={form.data.title}
-                            onChange={(e) => form.setData('title', e.target.value)}
-                            placeholder="Acme Corp Enterprise Annual"
-                            className={inputClass}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className={labelClass}>Value (USD) *</label>
-                            <input
-                                type="number"
-                                min="0"
-                                required
-                                value={form.data.value}
-                                onChange={(e) =>
-                                    form.setData('value', e.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Stage</label>
-                            {editingDeal ? (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const target = editingDeal;
-                                        setModalOpen(false);
-                                        openWorkspaceModal(target);
-                                    }}
-                                    className="flex h-10 w-full items-center justify-between rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface-muted)]/60 px-3 text-[13px] font-semibold text-[var(--crm-text)] hover:border-[var(--crm-accent)]"
-                                    title="Stage changes require an activity & reason in the Opportunity Workspace"
-                                >
-                                    <span className="capitalize">{editingDeal.stage}</span>
-                                    <span className="text-[11px] font-semibold text-[var(--crm-accent)]">
-                                        Move Stage →
-                                    </span>
-                                </button>
-                            ) : (
-                                <select
-                                    value={form.data.stage}
-                                    onChange={(e) => {
-                                        const st = e.target.value as DealStage;
-                                        const info = STAGES.find((s) => s.key === st);
-                                        form.setData((prev) => ({
-                                            ...prev,
-                                            stage: st,
-                                            probability: String(
-                                                info?.defaultProb ?? prev.probability,
-                                            ),
-                                        }));
-                                    }}
-                                    className={inputClass}
-                                >
-                                    {STAGES.map((st) => (
-                                        <option key={st.key} value={st.key}>
-                                            {st.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
-                        </div>
-                        <div>
-                            <label className={labelClass}>Probability (%)</label>
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={form.data.probability}
-                                onChange={(e) =>
-                                    form.setData('probability', e.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    {propertiesEnabled && (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label className={labelClass}>Linked Property</label>
-                                <select
-                                    value={form.data.property_id}
-                                    onChange={(e) =>
-                                        form.setData('property_id', e.target.value)
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="">None</option>
-                                    {properties.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.code} — {p.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={labelClass}>Property Deal Type</label>
-                                <select
-                                    value={form.data.deal_type}
-                                    onChange={(e) =>
-                                        form.setData('deal_type', e.target.value)
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="">Standard</option>
-                                    <option value="lease">Lease</option>
-                                    <option value="sale">Sale / Purchase</option>
-                                    <option value="renewal">Lease Renewal</option>
-                                    <option value="property_management">Property Management</option>
-                                </select>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="relative">
-                            <label className={labelClass}>Company</label>
-                            <div className="relative">
-                                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
-                                <input
-                                    type="text"
-                                    value={companyQuery}
-                                    onFocus={() => setCompanyDropdownOpen(true)}
-                                    onBlur={() => {
-                                        setTimeout(() => setCompanyDropdownOpen(false), 160);
-                                    }}
-                                    onChange={(e) => {
-                                        const val = e.target.value;
-                                        setCompanyQuery(val);
-                                        setCompanyDropdownOpen(true);
-                                        if (!val.trim()) {
-                                            form.setData((prev) => ({
-                                                ...prev,
-                                                company_id: '',
-                                                contact_id: '',
-                                            }));
-                                        }
-                                    }}
-                                    placeholder="Type company name to search..."
-                                    className="h-10 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-8 pr-8 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                                />
-                                {(companyQuery || form.data.company_id) && (
-                                    <button
-                                        type="button"
-                                        onClick={() => handleSelectCompany(null)}
-                                        title="Clear selected company"
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                    >
-                                        <X className="h-3.5 w-3.5" />
-                                    </button>
-                                )}
-                            </div>
-
-                            {companyDropdownOpen && (
-                                <div className="absolute left-0 right-0 top-full z-40 mt-1 max-h-56 overflow-y-auto rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] py-1 shadow-lg">
-                                    {companySuggestions.length === 0 ? (
-                                        <div className="px-3 py-2 text-[12px] text-[var(--crm-text-muted)]">
-                                            No matching companies found.
-                                        </div>
-                                    ) : (
-                                        companySuggestions.map((co) => {
-                                            const linkedCount = contacts.filter(
-                                                (ct) => String(ct.company_id ?? '') === String(co.id),
-                                            ).length;
-                                            const isSelected = String(co.id) === String(form.data.company_id);
-                                            return (
-                                                <button
-                                                    key={co.id}
-                                                    type="button"
-                                                    onMouseDown={(e) => {
-                                                        e.preventDefault();
-                                                        handleSelectCompany(co);
-                                                    }}
-                                                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition hover:bg-[var(--crm-surface-muted)] ${
-                                                        isSelected
-                                                            ? 'bg-[var(--crm-surface-muted)]/70 font-semibold text-[var(--crm-accent)]'
-                                                            : 'text-[var(--crm-text)]'
-                                                    }`}
-                                                >
-                                                    <div className="min-w-0 flex-1">
-                                                        <div className="flex items-center gap-1.5 truncate font-medium">
-                                                            <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
-                                                            <span className="truncate">{co.name}</span>
-                                                        </div>
-                                                        {(co.domain || co.industry || co.location) && (
-                                                            <div className="mt-0.5 truncate text-[11px] text-[var(--crm-text-muted)]">
-                                                                {[co.domain, co.industry, co.location]
-                                                                    .filter(Boolean)
-                                                                    .join(' · ')}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex shrink-0 items-center gap-1.5">
-                                                        <span className="rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--crm-text-muted)]">
-                                                            {linkedCount} {linkedCount === 1 ? 'contact' : 'contacts'}
-                                                        </span>
-                                                        {isSelected && (
-                                                            <Check className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
-                                                        )}
-                                                    </div>
-                                                </button>
-                                            );
-                                        })
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        <div>
-                            <label className={labelClass}>
-                                Primary Contact
-                                {form.data.company_id && companyContacts.length > 0 && (
-                                    <span className="ml-1.5 text-[11px] font-normal text-[var(--crm-accent)]">
-                                        ({companyContacts.length} linked)
-                                    </span>
-                                )}
-                            </label>
-                            <select
-                                disabled={!form.data.company_id}
-                                value={form.data.contact_id}
-                                onChange={(e) =>
-                                    form.setData('contact_id', e.target.value)
-                                }
-                                className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-60`}
-                            >
-                                {!form.data.company_id ? (
-                                    <option value="">Select a company first...</option>
-                                ) : companyContacts.length === 0 ? (
-                                    <option value="">No contacts for this company</option>
-                                ) : (
-                                    <>
-                                        <option value="">None</option>
-                                        {companyContacts.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name}
-                                                {c.role_title ? ` — ${c.role_title}` : ''}
-                                            </option>
-                                        ))}
-                                    </>
-                                )}
-                            </select>
-                        </div>
-                    </div>
-
-                    {propertiesEnabled && (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label className={labelClass}>Linked Property</label>
-                                <select
-                                    value={form.data.property_id}
-                                    onChange={(e) =>
-                                        form.setData('property_id', e.target.value)
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="">None</option>
-                                    {properties.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.code} — {p.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={labelClass}>Property Deal Type</label>
-                                <select
-                                    value={form.data.deal_type}
-                                    onChange={(e) =>
-                                        form.setData('deal_type', e.target.value)
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="">Standard</option>
-                                    <option value="lease">Lease</option>
-                                    <option value="sale">Sale / Purchase</option>
-                                    <option value="renewal">Lease Renewal</option>
-                                    <option value="property_management">Property Management</option>
-                                </select>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Deal Owner</label>
-                            <select
-                                value={form.data.owner_id}
-                                onChange={(e) =>
-                                    form.setData('owner_id', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">Unassigned</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>
-                                Expected Close Date
-                            </label>
-                            <input
-                                type="date"
-                                value={form.data.expected_close_date}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'expected_close_date',
-                                        e.target.value,
-                                    )
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className={labelClass}>Notes</label>
-                        <textarea
-                            rows={3}
-                            value={form.data.notes}
-                            onChange={(e) => form.setData('notes', e.target.value)}
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                        />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
-                        >
-                            {editingDeal ? 'Save Changes' : 'Create Deal'}
-                        </button>
-                    </div>
-                </form>
-                {editingDeal && (
-                    <div className="mt-4 border-t border-[var(--crm-border)] pt-4">
-                        <CustomFieldsCard
-                            entityType="deal"
-                            entityId={editingDeal.id}
-                            canEdit={canMutate}
-                        />
-                    </div>
-                )}
-            </Modal>
+            {modalOpen && (
+                <DealFormModal
+                    deal={editingDeal}
+                    stage={createStage}
+                    stages={STAGES}
+                    companies={companies}
+                    contacts={contacts}
+                    properties={properties}
+                    members={members}
+                    propertiesEnabled={propertiesEnabled}
+                    currentUserId={auth.user?.id}
+                    onMoveStage={(deal) => {
+                        setModalOpen(false);
+                        openWorkspaceModal(deal);
+                    }}
+                    onClose={() => setModalOpen(false)}
+                />
+            )}
 
             {/* Delete Confirmation */}
             <Modal
@@ -2847,7 +2373,7 @@ export default function DealsIndex({
                     )}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
-                            <label className={labelClass}>Activity Type *</label>
+                            <label className={labelClass}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Activity Type</label>
                             <select
                                 value={bulkActivityType}
                                 onChange={(e) =>
@@ -2862,7 +2388,7 @@ export default function DealsIndex({
                             </select>
                         </div>
                         <div className="sm:col-span-2">
-                            <label className={labelClass}>Activity Summary *</label>
+                            <label className={labelClass}>Activity Summary</label>
                             <input
                                 type="text"
                                 required
@@ -2875,7 +2401,7 @@ export default function DealsIndex({
                     </div>
                     <div>
                         <label className={labelClass}>
-                            Comment / Reason for Stage Move *
+                            Comment / Reason for Stage Move
                         </label>
                         <textarea
                             rows={3}

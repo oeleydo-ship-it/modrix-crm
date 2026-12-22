@@ -788,7 +788,7 @@ export default function LiveChatKnowledgeBase({
 
                         <div>
                             <label className="mb-1 block font-medium text-[var(--crm-text)]">
-                                Target Website or Page URL *
+                                Target Website or Page URL
                             </label>
                             <input
                                 type="text"
@@ -994,7 +994,7 @@ export default function LiveChatKnowledgeBase({
             >
                 <form onSubmit={handleSubmit} className="space-y-3 text-xs">
                     <div>
-                        <label className="mb-1 block font-medium">Article Title *</label>
+                        <label className="mb-1 block font-medium">Article Title</label>
                         <input
                             required
                             value={title}
@@ -1004,7 +1004,7 @@ export default function LiveChatKnowledgeBase({
                     </div>
                     <div className="grid grid-cols-3 gap-2.5">
                         <div>
-                            <label className="mb-1 block font-medium">Category *</label>
+                            <label className="mb-1 block font-medium">Category</label>
                             <input
                                 required
                                 value={category}
@@ -1061,7 +1061,7 @@ export default function LiveChatKnowledgeBase({
                     </div>
                     <div>
                         <label className="mb-1 block font-medium">
-                            Full Content (Used by Widget &amp; AI Assistant) *
+                            Full Content (Used by Widget &amp; AI Assistant)
                         </label>
                         <textarea
                             required

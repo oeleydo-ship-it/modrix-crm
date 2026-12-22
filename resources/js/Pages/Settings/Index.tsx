@@ -4808,7 +4808,7 @@ export default function SettingsIndex({
             >
                 <form onSubmit={handleInviteMember} className="space-y-4">
                     <div>
-                        <label className={labelClass}>Full Name *</label>
+                        <label className={labelClass}>Full Name</label>
                         <input
                             type="text"
                             required
@@ -4821,7 +4821,7 @@ export default function SettingsIndex({
                         />
                     </div>
                     <div>
-                        <label className={labelClass}>Email Address *</label>
+                        <label className={labelClass}>Email Address</label>
                         <input
                             type="email"
                             required
@@ -4936,7 +4936,7 @@ export default function SettingsIndex({
             >
                 <form onSubmit={handleCreateApiKey} className="space-y-4">
                     <div>
-                        <label className={labelClass}>Key Name *</label>
+                        <label className={labelClass}>Key Name</label>
                         <input
                             type="text"
                             required
@@ -4992,7 +4992,7 @@ export default function SettingsIndex({
             >
                 <form onSubmit={handleCreateWebhook} className="space-y-4">
                     <div>
-                        <label className={labelClass}>Endpoint URL *</label>
+                        <label className={labelClass}>Endpoint URL</label>
                         <input
                             type="url"
                             required

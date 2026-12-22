@@ -476,7 +476,7 @@ export default function SmsMarketingIndex({
             >
                 <form onSubmit={handleSaveCampaign} className="space-y-4">
                     <div>
-                        <label className={labelClass}>Campaign Name *</label>
+                        <label className={labelClass}>Campaign Name</label>
                         <input
                             type="text"
                             required
@@ -489,7 +489,7 @@ export default function SmsMarketingIndex({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                            <label className={labelClass}>Audience *</label>
+                            <label className={labelClass}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Audience</label>
                             <select
                                 value={campaignForm.data.audience_type}
                                 onChange={(e) =>
@@ -508,7 +508,7 @@ export default function SmsMarketingIndex({
 
                         {campaignForm.data.audience_type === 'contact_list' && (
                             <div>
-                                <label className={labelClass}>Contact List *</label>
+                                <label className={labelClass}>Contact List</label>
                                 <select
                                     required
                                     value={campaignForm.data.contact_list_id}
@@ -530,7 +530,7 @@ export default function SmsMarketingIndex({
 
                     <div>
                         <div className="mb-1 flex items-center justify-between">
-                            <label className={labelClass}>SMS Message *</label>
+                            <label className={labelClass}>SMS Message</label>
                             <span className="text-[11px] text-[var(--crm-text-muted)]">
                                 {campaignForm.data.message.length} chars ·{' '}
                                 {segmentCount(campaignForm.data.message)} SMS segment(s)
@@ -602,7 +602,7 @@ export default function SmsMarketingIndex({
                     </div>
 
                     <div>
-                        <label className={labelClass}>To Phone Number *</label>
+                        <label className={labelClass}>To Phone Number</label>
                         <div className="relative">
                             <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
                             <input
@@ -618,7 +618,7 @@ export default function SmsMarketingIndex({
 
                     <div>
                         <div className="mb-1 flex items-center justify-between">
-                            <label className={labelClass}>Message *</label>
+                            <label className={labelClass}>Message</label>
                             <span className="text-[11px] text-[var(--crm-text-muted)]">
                                 {quickForm.data.message.length} chars ·{' '}
                                 {segmentCount(quickForm.data.message)} segment(s)

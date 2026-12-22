@@ -425,7 +425,7 @@ export default function LandingPagesIndex({
                 <form onSubmit={handleCreate} className="space-y-4">
                     <div>
                         <label className="mb-1 block text-xs font-semibold text-[var(--crm-text)]">
-                            Landing Page Title *
+                            Landing Page Title
                         </label>
                         <input
                             type="text"

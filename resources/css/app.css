@@ -332,6 +332,92 @@ table td,
     color: var(--list-link);
 }
 
+/*
+ * Windows with a form look like the New Lead window: one wide column of
+ * full-width fields with the buttons always in view. Windows made with
+ * RecordFormModal already have this in their own markup.
+ */
+.crm-window:has(label.block, form > .justify-end, button[form]):not(:has([data-record-form])) {
+    max-width: 840px;
+
+    & .crm-window-body form {
+        padding-inline: 1rem;
+    }
+
+    & form:has(:required:not([tabindex="-1"]))::before {
+        content: "* = Required Information";
+        display: block;
+        margin-bottom: 0.5rem;
+        text-align: right;
+        font-size: 12px;
+        color: var(--list-muted);
+    }
+
+    /* Fields that stood side by side; rows of line items keep their columns. */
+    & .grid:not([class*="grid-cols-12"]):has(> * > label.block, > label.block) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
+
+        & > * {
+            grid-column: auto;
+        }
+    }
+
+    & label.block {
+        margin-bottom: 0.25rem;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 18px;
+        letter-spacing: normal;
+        text-transform: none;
+        color: var(--crm-text);
+    }
+
+    & label.block:has(+ :is(input, select, textarea):required, + * :required)::before {
+        content: "*";
+        margin-right: 2px;
+        color: #BA0517;
+    }
+
+    & :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select:not([multiple])):not([tabindex="-1"]) {
+        height: 36px;
+        border-color: var(--list-control);
+        border-radius: 0.5rem;
+        font-size: 13px;
+    }
+
+    & textarea {
+        border-color: var(--list-control);
+        border-radius: 0.5rem;
+        font-size: 13px;
+    }
+
+    /* Buttons written inside the form stay in view, like the ones below a window. */
+    & .crm-window-body > form:last-child > :is(.justify-end, .justify-between):last-child:has(button) {
+        position: sticky;
+        bottom: -1.25rem;
+        z-index: 30;
+        margin: 1rem -2.5rem -1.25rem;
+        border-top: 1px solid var(--crm-border);
+        background-color: var(--crm-surface);
+        padding: 0.75rem 1.5rem;
+        box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.06);
+    }
+}
+
+/* The buttons that close a window, in small confirm windows too. */
+.crm-window:not(:has([data-record-form])) :is(.crm-window-footer, .crm-window-body > .justify-end:last-child, .crm-window-body > :is(form, div) > :is(.justify-end, .justify-between):last-child) > :is(a, button) {
+    height: 36px;
+    border-radius: 9999px;
+    padding: 0 1.15rem;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+[data-theme-mode="dark"] .crm-window label.block::before {
+    color: #FDA29B !important;
+}
+
 /* Polaris utility card & table helpers */
 .polaris-card {
     background-color: var(--crm-surface);

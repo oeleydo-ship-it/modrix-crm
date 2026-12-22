@@ -2643,7 +2643,7 @@ export default function LeadShow({
                         <button
                             type="button"
                             onClick={() => setDeleteModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>
@@ -2661,8 +2661,7 @@ export default function LeadShow({
 
             {/* Assign Owner Modal */}
             <Modal open={assignModalOpen} onClose={() => setAssignModalOpen(false)} maxWidth="md" title="Assign Lead Owner">
-                <form onSubmit={handleAssignOwner} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Assign Lead Owner</h3>
+                <form onSubmit={handleAssignOwner}>
                     <p className="mt-1 text-[12.5px] text-[var(--crm-text-muted)]">
                         Choose the team member responsible for {lead.name}.
                     </p>
@@ -2682,7 +2681,7 @@ export default function LeadShow({
                         <button
                             type="button"
                             onClick={() => setAssignModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>
@@ -2699,11 +2698,10 @@ export default function LeadShow({
 
             {/* Create Deal Modal */}
             <Modal open={createDealOpen} onClose={() => setCreateDealOpen(false)} maxWidth="lg" title={`Create Deal for ${lead.name}`}>
-                <form onSubmit={handleCreateDeal} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Create Deal for {lead.name}</h3>
-                    <div className="mt-4 space-y-3">
+                <form onSubmit={handleCreateDeal}>
+                    <div className="space-y-3">
                         <div>
-                            <label className={labelClass}>Deal Title *</label>
+                            <label className={labelClass}>Deal Title</label>
                             <input
                                 type="text"
                                 required
@@ -2765,7 +2763,7 @@ export default function LeadShow({
                         <button
                             type="button"
                             onClick={() => setCreateDealOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>
@@ -2782,12 +2780,11 @@ export default function LeadShow({
 
             {/* Convert to Customer Modal */}
             <Modal open={convertOpen} onClose={() => setConvertOpen(false)} maxWidth="lg" title="Convert Lead to Customer">
-                <form onSubmit={handleConvertSubmit} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Convert Lead to Customer</h3>
-                    <p className="mt-1 text-[12.5px] text-[var(--crm-text-muted)]">
+                <form onSubmit={handleConvertSubmit}>
+                    <p className="mb-3 text-[13px] text-[var(--crm-text-muted)]">
                         Convert {lead.name} into an active customer account and optionally open a deal.
                     </p>
-                    <div className="mt-4 space-y-3">
+                    <div className="space-y-3">
                         <div>
                             <label className={labelClass}>Company Assignment</label>
                             <select
@@ -2801,27 +2798,33 @@ export default function LeadShow({
                             </select>
                         </div>
                         {convertForm.data.company_mode === 'existing' && (
-                            <select
-                                value={convertForm.data.company_id}
-                                onChange={(e) => convertForm.setData('company_id', e.target.value)}
-                                className={inputClass}
-                            >
-                                <option value="">Select company...</option>
-                                {companies.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <div>
+                                <label className={labelClass}>Company</label>
+                                <select
+                                    value={convertForm.data.company_id}
+                                    onChange={(e) => convertForm.setData('company_id', e.target.value)}
+                                    className={inputClass}
+                                >
+                                    <option value="">Select company...</option>
+                                    {companies.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         )}
                         {convertForm.data.company_mode === 'create' && (
-                            <input
-                                type="text"
-                                placeholder="New company name"
-                                value={convertForm.data.company_name}
-                                onChange={(e) => convertForm.setData('company_name', e.target.value)}
-                                className={inputClass}
-                            />
+                            <div>
+                                <label className={labelClass}>Company Name</label>
+                                <input
+                                    type="text"
+                                    placeholder="New company name"
+                                    value={convertForm.data.company_name}
+                                    onChange={(e) => convertForm.setData('company_name', e.target.value)}
+                                    className={inputClass}
+                                />
+                            </div>
                         )}
                         <label className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--crm-text)]">
                             <input
@@ -2833,21 +2836,27 @@ export default function LeadShow({
                             Create Deal on Conversion
                         </label>
                         {convertForm.data.create_deal && (
-                            <div className="grid grid-cols-2 gap-3">
-                                <input
-                                    type="text"
-                                    placeholder="Deal title"
-                                    value={convertForm.data.deal_title}
-                                    onChange={(e) => convertForm.setData('deal_title', e.target.value)}
-                                    className={inputClass}
-                                />
-                                <input
-                                    type="number"
-                                    placeholder="Deal value"
-                                    value={convertForm.data.deal_value}
-                                    onChange={(e) => convertForm.setData('deal_value', e.target.value)}
-                                    className={inputClass}
-                                />
+                            <div className="space-y-3">
+                                <div>
+                                    <label className={labelClass}>Deal Name</label>
+                                    <input
+                                        type="text"
+                                        placeholder="Deal title"
+                                        value={convertForm.data.deal_title}
+                                        onChange={(e) => convertForm.setData('deal_title', e.target.value)}
+                                        className={inputClass}
+                                    />
+                                </div>
+                                <div>
+                                    <label className={labelClass}>Amount (USD)</label>
+                                    <input
+                                        type="number"
+                                        placeholder="Deal value"
+                                        value={convertForm.data.deal_value}
+                                        onChange={(e) => convertForm.setData('deal_value', e.target.value)}
+                                        className={inputClass}
+                                    />
+                                </div>
                             </div>
                         )}
                     </div>
@@ -2855,7 +2864,7 @@ export default function LeadShow({
                         <button
                             type="button"
                             onClick={() => setConvertOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>
@@ -2881,9 +2890,8 @@ export default function LeadShow({
 
             {/* Send Email Modal */}
             <Modal open={emailModalOpen} onClose={() => setEmailModalOpen(false)} maxWidth="lg" title={`Send Email to ${lead.name}`}>
-                <form onSubmit={handleSendEmailSubmit} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Send Email to {lead.name}</h3>
-                    <div className="mt-4 space-y-3">
+                <form onSubmit={handleSendEmailSubmit}>
+                    <div className="space-y-3">
                         {emailTemplates.length > 0 && (
                             <div>
                                 <label className={labelClass}>Template (optional)</label>
@@ -2902,7 +2910,7 @@ export default function LeadShow({
                             </div>
                         )}
                         <div>
-                            <label className={labelClass}>Subject *</label>
+                            <label className={labelClass}>Subject</label>
                             <input
                                 type="text"
                                 required
@@ -2926,7 +2934,7 @@ export default function LeadShow({
                         <button
                             type="button"
                             onClick={() => setEmailModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>
@@ -2942,8 +2950,7 @@ export default function LeadShow({
 
             {/* WhatsApp Modal */}
             <Modal open={whatsappModalOpen} onClose={() => setWhatsappModalOpen(false)} maxWidth="md" title={`Send WhatsApp to ${lead.name}`}>
-                <form onSubmit={handleSendWhatsApp} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Send WhatsApp to {lead.name}</h3>
+                <form onSubmit={handleSendWhatsApp}>
                     <p className="mt-1 text-[12px] text-[var(--crm-text-muted)]">
                         Phone: {lead.phone || 'No phone number on file'}
                     </p>
@@ -2957,7 +2964,7 @@ export default function LeadShow({
                         <button
                             type="button"
                             onClick={() => setWhatsappModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>
@@ -2973,36 +2980,44 @@ export default function LeadShow({
 
             {/* Schedule Meeting Modal */}
             <Modal open={scheduleModalOpen} onClose={() => setScheduleModalOpen(false)} maxWidth="md" title="Schedule Meeting">
-                <form onSubmit={handleScheduleMeeting} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Schedule Meeting</h3>
-                    <div className="mt-4 space-y-3">
-                        <input
-                            type="text"
-                            required
-                            value={meetingTitle}
-                            onChange={(e) => setMeetingTitle(e.target.value)}
-                            className={inputClass}
-                        />
-                        <input
-                            type="datetime-local"
-                            required
-                            value={meetingDate}
-                            onChange={(e) => setMeetingDate(e.target.value)}
-                            className={inputClass}
-                        />
-                        <textarea
-                            rows={3}
-                            placeholder="Meeting agenda..."
-                            value={meetingNotes}
-                            onChange={(e) => setMeetingNotes(e.target.value)}
-                            className={inputClass}
-                        />
+                <form onSubmit={handleScheduleMeeting}>
+                    <div className="space-y-3">
+                        <div>
+                            <label className={labelClass}>Title</label>
+                            <input
+                                type="text"
+                                required
+                                value={meetingTitle}
+                                onChange={(e) => setMeetingTitle(e.target.value)}
+                                className={inputClass}
+                            />
+                        </div>
+                        <div>
+                            <label className={labelClass}>Date and Time</label>
+                            <input
+                                type="datetime-local"
+                                required
+                                value={meetingDate}
+                                onChange={(e) => setMeetingDate(e.target.value)}
+                                className={inputClass}
+                            />
+                        </div>
+                        <div>
+                            <label className={labelClass}>Agenda</label>
+                            <textarea
+                                rows={3}
+                                placeholder="Meeting agenda..."
+                                value={meetingNotes}
+                                onChange={(e) => setMeetingNotes(e.target.value)}
+                                className={inputClass}
+                            />
+                        </div>
                     </div>
                     <div className="mt-4 flex justify-end gap-2">
                         <button
                             type="button"
                             onClick={() => setScheduleModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>
@@ -3018,28 +3033,33 @@ export default function LeadShow({
 
             {/* Create Follow-up Task Modal */}
             <Modal open={createTaskOpen} onClose={() => setCreateTaskOpen(false)} maxWidth="md" title="Create Follow-up Task">
-                <form onSubmit={handleCreateTaskSubmit} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Create Follow-up Task</h3>
-                    <div className="mt-4 space-y-3">
-                        <input
-                            type="text"
-                            required
-                            value={taskTitle}
-                            onChange={(e) => setTaskTitle(e.target.value)}
-                            className={inputClass}
-                        />
-                        <input
-                            type="date"
-                            value={taskDue}
-                            onChange={(e) => setTaskDue(e.target.value)}
-                            className={inputClass}
-                        />
+                <form onSubmit={handleCreateTaskSubmit}>
+                    <div className="space-y-3">
+                        <div>
+                            <label className={labelClass}>Task</label>
+                            <input
+                                type="text"
+                                required
+                                value={taskTitle}
+                                onChange={(e) => setTaskTitle(e.target.value)}
+                                className={inputClass}
+                            />
+                        </div>
+                        <div>
+                            <label className={labelClass}>Due Date</label>
+                            <input
+                                type="date"
+                                value={taskDue}
+                                onChange={(e) => setTaskDue(e.target.value)}
+                                className={inputClass}
+                            />
+                        </div>
                     </div>
                     <div className="mt-4 flex justify-end gap-2">
                         <button
                             type="button"
                             onClick={() => setCreateTaskOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)]"
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)]"
                         >
                             Cancel
                         </button>

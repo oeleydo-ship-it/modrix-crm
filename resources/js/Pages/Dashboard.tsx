@@ -939,88 +939,71 @@ export default function Dashboard({
             </Modal>
 
             {/* Quick Log Activity Modal */}
-            {activityModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-                    <div className="w-full max-w-md rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-5 shadow-2xl">
-                        <div className="flex items-center justify-between border-b border-[var(--crm-border)] pb-3">
-                            <h2 className="text-[16px] font-bold tracking-tight text-[var(--crm-text)]">
-                                Log Activity
-                            </h2>
-                            <button
-                                type="button"
-                                onClick={() => setActivityModalOpen(false)}
-                                className="rounded-md p-1 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)]"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleQuickActivitySubmit} className="mt-4 space-y-3">
-                            <div>
-                                <label className="block text-[12px] font-semibold text-[var(--crm-text)]">
-                                    Type
-                                </label>
-                                <select
-                                    value={activityForm.data.type}
-                                    onChange={(e) =>
-                                        activityForm.setData('type', e.target.value as ActivityType)
-                                    }
-                                    className="mt-1 w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] text-[var(--crm-text)]"
-                                >
-                                    <option value="call">Call</option>
-                                    <option value="email">Email</option>
-                                    <option value="meeting">Meeting</option>
-                                    <option value="note">Note</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-[12px] font-semibold text-[var(--crm-text)]">
-                                    Subject
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={activityForm.data.subject}
-                                    onChange={(e) => activityForm.setData('subject', e.target.value)}
-                                    placeholder="e.g., Quarterly check-in with Acme Corp"
-                                    className="mt-1 w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] text-[var(--crm-text)]"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-[12px] font-semibold text-[var(--crm-text)]">
-                                    Notes
-                                </label>
-                                <textarea
-                                    rows={3}
-                                    value={activityForm.data.body}
-                                    onChange={(e) => activityForm.setData('body', e.target.value)}
-                                    placeholder="Optional summary or next steps..."
-                                    className="mt-1 w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] text-[var(--crm-text)]"
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setActivityModalOpen(false)}
-                                    className="rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={activityForm.processing}
-                                    className="rounded-md bg-[var(--crm-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
-                                >
-                                    {activityForm.processing ? 'Saving...' : 'Save Activity'}
-                                </button>
-                            </div>
-                        </form>
+            <Modal open={activityModalOpen} onClose={() => setActivityModalOpen(false)} title="Log Activity">
+                <form onSubmit={handleQuickActivitySubmit} className="space-y-3">
+                    <div>
+                        <label className="block text-[12px] font-semibold text-[var(--crm-text)]">
+                            Type
+                        </label>
+                        <select
+                            value={activityForm.data.type}
+                            onChange={(e) =>
+                                activityForm.setData('type', e.target.value as ActivityType)
+                            }
+                            className="mt-1 w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] text-[var(--crm-text)]"
+                        >
+                            <option value="call">Call</option>
+                            <option value="email">Email</option>
+                            <option value="meeting">Meeting</option>
+                            <option value="note">Note</option>
+                        </select>
                     </div>
-                </div>
-            )}
+
+                    <div>
+                        <label className="block text-[12px] font-semibold text-[var(--crm-text)]">
+                            Subject
+                        </label>
+                        <input
+                            type="text"
+                            required
+                            value={activityForm.data.subject}
+                            onChange={(e) => activityForm.setData('subject', e.target.value)}
+                            placeholder="e.g., Quarterly check-in with Acme Corp"
+                            className="mt-1 w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] text-[var(--crm-text)]"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-[12px] font-semibold text-[var(--crm-text)]">
+                            Notes
+                        </label>
+                        <textarea
+                            rows={3}
+                            value={activityForm.data.body}
+                            onChange={(e) => activityForm.setData('body', e.target.value)}
+                            placeholder="Optional summary or next steps..."
+                            className="mt-1 w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] text-[var(--crm-text)]"
+                        />
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            onClick={() => setActivityModalOpen(false)}
+                            className="rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={activityForm.processing}
+                            className="rounded-md bg-[var(--crm-primary)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
+                        >
+                            {activityForm.processing ? 'Saving...' : 'Save Activity'}
+                        </button>
+                    </div>
+                </form>
+            </Modal>
 
             {/* Plan Comparison & Switch Modal (live from SuperAdmin Plans) */}
             {planModalOpen && (

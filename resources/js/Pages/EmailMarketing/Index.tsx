@@ -1572,7 +1572,7 @@ export default function EmailMarketingIndex({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                            <label className={labelCls}>Campaign Name *</label>
+                            <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Campaign Name</label>
                             <input
                                 type="text"
                                 value={cName}
@@ -1601,7 +1601,7 @@ export default function EmailMarketingIndex({
                     <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3 space-y-3">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label className={labelCls}>Audience Source *</label>
+                                <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Audience Source</label>
                                 <select
                                     value={cAudienceFilter}
                                     onChange={(e) =>
@@ -1624,7 +1624,7 @@ export default function EmailMarketingIndex({
 
                             {cAudienceFilter === 'list' && (
                                 <div>
-                                    <label className={labelCls}>Select Group / List *</label>
+                                    <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Select Group / List</label>
                                     <select
                                         value={cListId}
                                         onChange={(e) => setCListId(e.target.value)}
@@ -1643,7 +1643,7 @@ export default function EmailMarketingIndex({
 
                             {cAudienceFilter === 'segment' && (
                                 <div>
-                                    <label className={labelCls}>Select Dynamic Segment *</label>
+                                    <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Select Dynamic Segment</label>
                                     <select
                                         value={cSegmentId}
                                         onChange={(e) => setCSegmentId(e.target.value)}
@@ -1727,7 +1727,7 @@ export default function EmailMarketingIndex({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                            <label className={labelCls}>Email Subject *</label>
+                            <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Email Subject</label>
                             <input
                                 type="text"
                                 value={cSubject}
@@ -1773,8 +1773,8 @@ export default function EmailMarketingIndex({
 
                     <div>
                         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                            <label className="text-[12px] font-medium text-[var(--crm-text-muted)]">
-                                Message Body *
+                            <label className="text-[12px] font-medium text-[var(--crm-text-muted)]"><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>
+                                Message Body
                             </label>
                             <div className="flex flex-wrap items-center gap-1">
                                 <span className="inline-flex items-center gap-1 text-[11px] text-[var(--crm-text-muted)]">
@@ -1901,7 +1901,7 @@ export default function EmailMarketingIndex({
                                     </div>
                                     {cAction === 'schedule' && (
                                         <div>
-                                            <label className={labelCls}>Scheduled Date &amp; Time *</label>
+                                            <label className={labelCls}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Scheduled Date &amp; Time</label>
                                             <input
                                                 type="datetime-local"
                                                 value={cScheduledAt}
@@ -2189,7 +2189,7 @@ export default function EmailMarketingIndex({
                     )}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                            <label className={labelCls}>Group / List Name *</label>
+                            <label className={labelCls}>Group / List Name</label>
                             <input
                                 type="text"
                                 required

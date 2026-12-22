@@ -57,7 +57,7 @@ export default function SendSmsModal({
             <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                     <label className="mb-1 block text-[12px] font-semibold text-[var(--crm-text)]">
-                        Phone Number *
+                        Phone Number
                     </label>
                     <div className="relative">
                         <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
@@ -78,7 +78,7 @@ export default function SendSmsModal({
                 <div>
                     <div className="mb-1 flex items-center justify-between">
                         <label className="block text-[12px] font-semibold text-[var(--crm-text)]">
-                            SMS Message *
+                            SMS Message
                         </label>
                         <span className="inline-flex items-center gap-1 text-[11px] text-[var(--crm-text-muted)]">
                             <MessageSquare className="h-3 w-3" />

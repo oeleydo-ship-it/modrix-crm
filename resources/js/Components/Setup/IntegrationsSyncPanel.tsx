@@ -1279,7 +1279,7 @@ export default function IntegrationsSyncPanel({
                         </div>
                         <div>
                             <label className="mb-1 block text-[12px] font-medium text-[var(--crm-text-muted)]">
-                                Connection Name *
+                                Connection Name
                             </label>
                             <input
                                 type="text"
@@ -1444,7 +1444,7 @@ export default function IntegrationsSyncPanel({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label className="mb-1 block text-[12px] font-medium text-[var(--crm-text-muted)]">
-                                Connection Name *
+                                Connection Name
                             </label>
                             <input
                                 type="text"
@@ -1457,7 +1457,7 @@ export default function IntegrationsSyncPanel({
                         </div>
                         <div>
                             <label className="mb-1 block text-[12px] font-medium text-[var(--crm-text-muted)]">
-                                Email Address *
+                                Email Address
                             </label>
                             <input
                                 type="email"
@@ -1676,7 +1676,7 @@ export default function IntegrationsSyncPanel({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label className="mb-1 block font-medium text-[var(--crm-text)]">
-                                Display Name *
+                                Display Name
                             </label>
                             <input
                                 required
@@ -2048,7 +2048,7 @@ export default function IntegrationsSyncPanel({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div className="sm:col-span-2">
-                            <label className="mb-1 block font-medium">Meeting Topic *</label>
+                            <label className="mb-1 block font-medium">Meeting Topic</label>
                             <input
                                 required
                                 value={quickMeetingForm.title}
@@ -2083,7 +2083,7 @@ export default function IntegrationsSyncPanel({
 
                     {quickMeetingForm.mode === 'schedule' && (
                         <div>
-                            <label className="mb-1 block font-medium">Start Date &amp; Time *</label>
+                            <label className="mb-1 block font-medium">Start Date &amp; Time</label>
                             <input
                                 type="datetime-local"
                                 required

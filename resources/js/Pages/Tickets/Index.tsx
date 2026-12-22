@@ -775,7 +775,7 @@ export default function TicketsIndex({
                 <form onSubmit={handleCreate} className="space-y-4">
                     <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Subject *
+                            Subject
                         </label>
                         <input
                             type="text"
@@ -962,7 +962,7 @@ export default function TicketsIndex({
                 >
                     <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Resolution Summary *
+                            Resolution Summary
                         </label>
                         <textarea
                             rows={4}

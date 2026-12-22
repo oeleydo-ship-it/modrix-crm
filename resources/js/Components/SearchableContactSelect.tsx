@@ -21,6 +21,8 @@ export interface SearchableContactSelectProps {
     allowClear?: boolean;
     className?: string;
     ariaLabel?: string;
+    /** What the list holds, for its messages. */
+    noun?: string;
 }
 
 const ROLE_BADGE_STYLES: Record<string, string> = {
@@ -49,6 +51,7 @@ export default function SearchableContactSelect({
     allowClear,
     className = '',
     ariaLabel,
+    noun = 'contacts',
 }: SearchableContactSelectProps) {
     const canClear = allowClear ?? !required;
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -299,8 +302,8 @@ export default function SearchableContactSelect({
                     {visibleContacts.length === 0 ? (
                         <div className="px-3 py-3 text-center text-[12.5px] text-[var(--crm-text-muted)]">
                             {query.trim()
-                                ? `No contacts matching "${query.trim()}"`
-                                : 'No contacts available'}
+                                ? `No ${noun} matching "${query.trim()}"`
+                                : `No ${noun} available`}
                         </div>
                     ) : (
                         visibleContacts.map((c, idx) => {

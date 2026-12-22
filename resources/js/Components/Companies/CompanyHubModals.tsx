@@ -566,7 +566,7 @@ export default function CompanyHubModals({
                 >
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className={labelClass}>Title *</label>
+                            <label className={labelClass}>Title</label>
                             <input
                                 type="text"
                                 required
@@ -589,7 +589,7 @@ export default function CompanyHubModals({
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <label className={labelClass}>Category *</label>
+                            <label className={labelClass}><span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>Category</label>
                             <select
                                 value={expenseForm.data.category}
                                 onChange={(e) =>
@@ -609,7 +609,7 @@ export default function CompanyHubModals({
                             </select>
                         </div>
                         <div>
-                            <label className={labelClass}>Amount *</label>
+                            <label className={labelClass}>Amount</label>
                             <input
                                 type="number"
                                 required
@@ -622,7 +622,7 @@ export default function CompanyHubModals({
                             />
                         </div>
                         <div>
-                            <label className={labelClass}>Expense Date *</label>
+                            <label className={labelClass}>Expense Date</label>
                             <input
                                 type="date"
                                 required
@@ -711,7 +711,7 @@ export default function CompanyHubModals({
                     className="space-y-4"
                 >
                     <div>
-                        <label className={labelClass}>Subject *</label>
+                        <label className={labelClass}>Subject</label>
                         <input
                             type="text"
                             required
@@ -861,7 +861,7 @@ export default function CompanyHubModals({
                     className="space-y-4"
                 >
                     <div>
-                        <label className={labelClass}>Title *</label>
+                        <label className={labelClass}>Title</label>
                         <input
                             type="text"
                             required
@@ -894,7 +894,7 @@ export default function CompanyHubModals({
                         </div>
                     </div>
                     <div>
-                        <label className={labelClass}>Secret / Password / API Token *</label>
+                        <label className={labelClass}>Secret / Password / API Token</label>
                         <input
                             type="password"
                             required

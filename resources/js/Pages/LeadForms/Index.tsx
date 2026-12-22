@@ -1184,7 +1184,7 @@ export default function LeadFormsIndex({
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]">
-                                Form Name *
+                                Form Name
                             </label>
                             <input
                                 type="text"
@@ -1221,7 +1221,7 @@ export default function LeadFormsIndex({
 
                     <div>
                         <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]">
-                            Public Headline *
+                            Public Headline
                         </label>
                         <input
                             type="text"
@@ -1612,7 +1612,7 @@ export default function LeadFormsIndex({
                 <form onSubmit={handleImportSubmit} className="space-y-4">
                     <div>
                         <label className="mb-1.5 block text-xs font-medium text-[var(--crm-text)]">
-                            Form JSON Template *
+                            Form JSON Template
                         </label>
                         <textarea
                             rows={8}

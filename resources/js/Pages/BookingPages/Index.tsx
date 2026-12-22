@@ -527,7 +527,7 @@ export default function BookingPagesIndex({
                         <h3 className={sectionTitle}>Details</h3>
                         <div>
                             <label htmlFor="bp-title" className={fieldLabel}>
-                                Page title <span className="text-[#D72C0D]">*</span>
+                                Page title
                             </label>
                             <input
                                 id="bp-title"
