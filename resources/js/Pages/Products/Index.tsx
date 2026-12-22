@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import {
     Archive,
@@ -13,7 +13,7 @@ import {
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, type BadgeVariant } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
-import { CURRENCY_CODES as CURRENCY_OPTIONS } from '@/lib/currencies';
+import ProductFormModal from '@/Components/Products/ProductFormModal';
 import type { PageProps } from '@/types';
 import type {
     Product,
@@ -76,39 +76,13 @@ function formatPrice(
     }
 }
 
-interface ProductFormState {
-    name: string;
-    sku: string;
-    category: string;
-    description: string;
-    unit_price: string;
-    currency: string;
-    billing_type: ProductBillingType;
-    status: ProductStatus;
-    taxable: boolean;
-    stock_qty: string;
-}
-
-const EMPTY_FORM: ProductFormState = {
-    name: '',
-    sku: '',
-    category: '',
-    description: '',
-    unit_price: '0.00',
-    currency: 'USD',
-    billing_type: 'one_time',
-    status: 'active',
-    taxable: true,
-    stock_qty: '',
-};
-
 export default function ProductsIndex({
     products = [],
     categories = [],
     kpis,
     filters = {},
 }: ProductsIndexProps) {
-    const { currentRole, errors = {} } = usePage<PageProps>().props;
+    const { currentRole } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -122,8 +96,6 @@ export default function ProductsIndex({
 
     const [formOpen, setFormOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-    const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
-    const [submitting, setSubmitting] = useState(false);
     const [deletingProduct, setDeletingProduct] = useState<Product | null>(
         null,
     );
@@ -199,67 +171,12 @@ export default function ProductsIndex({
 
     const openCreateModal = () => {
         setEditingProduct(null);
-        setForm(EMPTY_FORM);
         setFormOpen(true);
     };
 
     const openEditModal = (product: Product) => {
         setEditingProduct(product);
-        setForm({
-            name: product.name,
-            sku: product.sku,
-            category: product.category ?? '',
-            description: product.description ?? '',
-            unit_price: String(product.unit_price ?? '0'),
-            currency: product.currency || 'USD',
-            billing_type: product.billing_type || 'one_time',
-            status: product.status || 'active',
-            taxable: Boolean(product.taxable),
-            stock_qty:
-                product.stock_qty !== null && product.stock_qty !== undefined
-                    ? String(product.stock_qty)
-                    : '',
-        });
         setFormOpen(true);
-    };
-
-    const handleSave = (e: React.FormEvent) => {
-        e.preventDefault();
-        setSubmitting(true);
-
-        const payload = {
-            name: form.name,
-            sku: form.sku,
-            category: form.category.trim() || null,
-            description: form.description.trim() || null,
-            unit_price: Number(form.unit_price || 0),
-            currency: form.currency || 'USD',
-            billing_type: form.billing_type,
-            status: form.status,
-            taxable: form.taxable,
-            stock_qty:
-                form.stock_qty.trim() === '' ? null : Number(form.stock_qty),
-        };
-
-        if (editingProduct) {
-            router.put(`/products/${editingProduct.id}`, payload, {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setFormOpen(false);
-                    setEditingProduct(null);
-                },
-                onFinish: () => setSubmitting(false),
-            });
-        } else {
-            router.post('/products', payload, {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setFormOpen(false);
-                    setForm(EMPTY_FORM);
-                },
-                onFinish: () => setSubmitting(false),
-            });
-        }
     };
 
     const handleQuickStatus = (product: Product, nextStatus: ProductStatus) => {
@@ -633,270 +550,13 @@ export default function ProductsIndex({
                 </div>
             </div>
 
-            {/* Create / Edit Product Modal */}
-            <Modal
-                open={formOpen}
-                onClose={() => setFormOpen(false)}
-                title={editingProduct ? 'Edit Product' : 'New Product'}
-                subtitle={
-                    editingProduct
-                        ? `Update pricing and catalog metadata for ${editingProduct.sku}`
-                        : 'Add a standardized product, license, or consulting rate to your price book'
-                }
-                maxWidth="lg"
-                footer={
-                    <>
-                        <button
-                            type="button"
-                            onClick={() => setFormOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            form="product-form"
-                            disabled={submitting}
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
-                        >
-                            {submitting
-                                ? 'Saving...'
-                                : editingProduct
-                                  ? 'Save Changes'
-                                  : 'Create Product'}
-                        </button>
-                    </>
-                }
-            >
-                <form
-                    id="product-form"
-                    onSubmit={handleSave}
-                    className="space-y-4"
-                >
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Product Name
-                            </label>
-                            <input
-                                type="text"
-                                required
-                                value={form.name}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        name: e.target.value,
-                                    }))
-                                }
-                                placeholder="e.g. Enterprise Platform License"
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                            {errors.name && (
-                                <p className="mt-1 text-[12px] text-[#8E1F0B] dark:text-rose-400">
-                                    {errors.name}
-                                </p>
-                            )}
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                SKU
-                            </label>
-                            <input
-                                type="text"
-                                required
-                                value={form.sku}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        sku: e.target.value,
-                                    }))
-                                }
-                                placeholder="e.g. MOD-PLAT-ENT"
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 font-mono text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                            {errors.sku && (
-                                <p className="mt-1 text-[12px] text-[#8E1F0B] dark:text-rose-400">
-                                    {errors.sku}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Category
-                            </label>
-                            <input
-                                type="text"
-                                list="product-categories"
-                                value={form.category}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        category: e.target.value,
-                                    }))
-                                }
-                                placeholder="e.g. Platform Licenses"
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                            <datalist id="product-categories">
-                                {categories.map((cat) => (
-                                    <option key={cat} value={cat} />
-                                ))}
-                            </datalist>
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Billing Type
-                            </label>
-                            <select
-                                value={form.billing_type}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        billing_type: e.target
-                                            .value as ProductBillingType,
-                                    }))
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="one_time">One-time</option>
-                                <option value="monthly">Monthly</option>
-                                <option value="annual">Annual</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div className="col-span-2 sm:col-span-2">
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Unit Price
-                            </label>
-                            <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                required
-                                value={form.unit_price}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        unit_price: e.target.value,
-                                    }))
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] tabular-nums text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                            {errors.unit_price && (
-                                <p className="mt-1 text-[12px] text-[#8E1F0B] dark:text-rose-400">
-                                    {errors.unit_price}
-                                </p>
-                            )}
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Currency
-                            </label>
-                            <select
-                                value={form.currency}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        currency: e.target.value,
-                                    }))
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                {CURRENCY_OPTIONS.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Stock Qty
-                            </label>
-                            <input
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={form.stock_qty}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        stock_qty: e.target.value,
-                                    }))
-                                }
-                                placeholder="Unlimited"
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] tabular-nums text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Status
-                            </label>
-                            <select
-                                value={form.status}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        status: e.target.value as ProductStatus,
-                                    }))
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="active">Active</option>
-                                <option value="draft">Draft</option>
-                                <option value="archived">Archived</option>
-                            </select>
-                        </div>
-
-                        <div className="flex items-end pb-2">
-                            <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] text-[var(--crm-text)]">
-                                <input
-                                    type="checkbox"
-                                    checked={form.taxable}
-                                    onChange={(e) =>
-                                        setForm((f) => ({
-                                            ...f,
-                                            taxable: e.target.checked,
-                                        }))
-                                    }
-                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
-                                />
-                                Taxable product
-                            </label>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="mb-1 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Description
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={form.description}
-                            onChange={(e) =>
-                                setForm((f) => ({
-                                    ...f,
-                                    description: e.target.value,
-                                }))
-                            }
-                            placeholder="Scope, deliverables, or seat details shown to sales reps..."
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                        />
-                    </div>
-                </form>
-            </Modal>
+            {formOpen && (
+                <ProductFormModal
+                    product={editingProduct}
+                    categories={categories}
+                    onClose={() => setFormOpen(false)}
+                />
+            )}
 
             {/* Delete Confirm Modal */}
             <Modal
