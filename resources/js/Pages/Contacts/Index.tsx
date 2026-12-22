@@ -4,7 +4,6 @@ import {
     Filter,
     FolderPlus,
     KeyRound,
-    Plus,
     Send,
     Trash2,
 } from 'lucide-react';
@@ -23,6 +22,16 @@ import {
 import { RecordIcon } from '@/Components/RecordIcon';
 import { useCreateFromLink } from '@/lib/createFromLink';
 import CallDialerModal from '@/Components/CallDialerModal';
+import {
+    FormField,
+    FormSection,
+    ListPicker,
+    NameFields,
+    RecordFormModal,
+    joinName,
+    recordInputClass,
+    splitName,
+} from '@/Components/RecordForm';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import {
@@ -112,6 +121,22 @@ const inputClass =
 const labelClass =
     'mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]';
 
+/** Fields that show their own message in the form. */
+const SHOWN_ERRORS = [
+    'name',
+    'company_id',
+    'role_title',
+    'property_role',
+    'notes',
+    'owner_id',
+    'phone',
+    'email',
+    'lead_status',
+    'lead_score',
+    'tags',
+    'portal_password',
+];
+
 export default function ContactsIndex({
     contacts,
     companies = [],
@@ -120,7 +145,7 @@ export default function ContactsIndex({
     emailTemplates = [],
     filters = {},
 }: ContactsIndexProps) {
-    const { currentRole, moduleSetup } = usePage<PageProps>().props;
+    const { auth, currentRole, moduleSetup } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
     const propertiesEnabled = moduleSetup?.modules?.properties !== false;
 
@@ -165,8 +190,12 @@ export default function ContactsIndex({
     const [portalSaving, setPortalSaving] = useState(false);
     const [portalError, setPortalError] = useState<string | null>(null);
 
+    const [saving, setSaving] = useState(false);
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
     const form = useForm({
-        name: '',
+        first_name: '',
+        last_name: '',
         email: '',
         phone: '',
         role_title: '',
@@ -252,13 +281,15 @@ export default function ContactsIndex({
     const openCreateModal = () => {
         setEditingContact(null);
         form.setData({
-            name: '',
+            first_name: '',
+            last_name: '',
             email: '',
             phone: '',
             role_title: '',
             property_role: '',
             company_id: '',
-            owner_id: '',
+            // A new contact belongs to the person who adds it, unless changed.
+            owner_id: auth.user ? String(auth.user.id) : '',
             lead_status: 'new',
             lead_score: '50',
             tags_text: '',
@@ -267,16 +298,21 @@ export default function ContactsIndex({
             portal_enabled: false,
             portal_password: '',
         });
-        form.clearErrors();
+        setFormErrors({});
         setModalOpen(true);
     };
+
+    // Messages for fields that are not on the form, such as a refused save.
+    const otherErrors = Object.entries(formErrors)
+        .filter(([key]) => !SHOWN_ERRORS.includes(key))
+        .map(([, message]) => message);
 
     useCreateFromLink(openCreateModal, canMutate);
 
     const openEditModal = (contact: Contact) => {
         setEditingContact(contact);
         form.setData({
-            name: contact.name ?? '',
+            ...splitName(contact.name),
             email: contact.email ?? '',
             phone: contact.phone ?? '',
             role_title: contact.role_title ?? '',
@@ -291,7 +327,7 @@ export default function ContactsIndex({
             portal_enabled: Boolean(contact.portal_enabled),
             portal_password: '',
         });
-        form.clearErrors();
+        setFormErrors({});
         setModalOpen(true);
     };
 
@@ -335,15 +371,14 @@ export default function ContactsIndex({
         );
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleSubmit = (addAnother: boolean) => {
         const tags = form.data.tags_text
             .split(',')
             .map((t) => t.trim())
             .filter(Boolean);
 
         const payload = {
-            name: form.data.name,
+            name: joinName(form.data.first_name, form.data.last_name),
             email: form.data.email || null,
             phone: form.data.phone || null,
             role_title: form.data.role_title || null,
@@ -359,14 +394,30 @@ export default function ContactsIndex({
             portal_password: form.data.portal_password.trim() || null,
         };
 
+        const options = {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setSaving(true),
+            onFinish: () => setSaving(false),
+            onError: (errors: Record<string, string>) => setFormErrors(errors),
+            onSuccess: (page: { props: unknown }) => {
+                // A refused save (a full plan, for example) comes back as a message: keep what was typed.
+                const refused = (page.props as PageProps).flash?.error;
+                if (refused) {
+                    setFormErrors({ form: refused });
+                } else if (addAnother) {
+                    openCreateModal();
+                } else {
+                    setModalOpen(false);
+                }
+            },
+        };
+
+        setFormErrors({});
         if (editingContact) {
-            router.put(`/contacts/${editingContact.id}`, payload, {
-                onSuccess: () => setModalOpen(false),
-            });
+            router.put(`/contacts/${editingContact.id}`, payload, options);
         } else {
-            router.post('/contacts', payload, {
-                onSuccess: () => setModalOpen(false),
-            });
+            router.post('/contacts', payload, options);
         }
     };
 
@@ -935,306 +986,176 @@ export default function ContactsIndex({
             </div>
 
             {/* Create / Edit Modal */}
-            <Modal
+            <RecordFormModal
                 open={modalOpen}
-                onClose={() => setModalOpen(false)}
                 title={editingContact ? 'Edit Contact' : 'New Contact'}
-                maxWidth="lg"
+                onClose={() => setModalOpen(false)}
+                onSubmit={handleSubmit}
+                saving={saving}
+                errors={otherErrors}
+                allowSaveAndNew={!editingContact}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="text-right text-[11px] text-[#444444]">
-                        <span className="text-[#BA0517]">*</span> = Required Information
-                    </div>
-
-                    <div className="rounded bg-[#F3F3F3] px-3 py-1.5 text-[14px] font-normal text-[#181818]">
-                        About
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Full Name *</label>
-                            <input
-                                type="text"
-                                required
-                                value={form.data.name}
-                                onChange={(e) => form.setData('name', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Role / Title</label>
-                            <input
-                                type="text"
-                                value={form.data.role_title}
-                                onChange={(e) =>
-                                    form.setData('role_title', e.target.value)
-                                }
-                                placeholder="VP of Engineering"
-                                className={inputClass}
-                            />
-                        </div>
-                        {propertiesEnabled && (
-                            <div>
-                                <label className={labelClass}>Property Role</label>
-                                <select
-                                    value={form.data.property_role}
-                                    onChange={(e) =>
-                                        form.setData('property_role', e.target.value)
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="">None</option>
-                                    <option value="tenant">Tenant</option>
-                                    <option value="landlord">Landlord / Owner</option>
-                                    <option value="buyer">Buyer</option>
-                                    <option value="seller">Seller</option>
-                                    <option value="broker">Broker / Agent</option>
-                                    <option value="vendor">Vendor / Maintenance</option>
-                                    <option value="investor">Investor</option>
-                                </select>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="rounded bg-[#F3F3F3] px-3 py-1.5 text-[14px] font-normal text-[#181818]">
-                        Get in Touch
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Email</label>
-                            <input
-                                type="email"
-                                value={form.data.email}
-                                onChange={(e) => form.setData('email', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Phone</label>
-                            <input
-                                type="text"
-                                value={form.data.phone}
-                                onChange={(e) => form.setData('phone', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Company</label>
-                            <select
-                                value={form.data.company_id}
-                                onChange={(e) =>
-                                    form.setData('company_id', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">None</option>
-                                {companies.map((co) => (
-                                    <option key={co.id} value={co.id}>
-                                        {co.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Owner</label>
-                            <select
-                                value={form.data.owner_id}
-                                onChange={(e) =>
-                                    form.setData('owner_id', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">Unassigned</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Lead Status</label>
-                            <select
-                                value={form.data.lead_status}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'lead_status',
-                                        e.target.value as LeadStatus,
-                                    )
-                                }
-                                className={inputClass}
-                            >
-                                {LEAD_STATUSES.map((st) => (
-                                    <option key={st.value} value={st.value}>
-                                        {st.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Lead Score (0–100)</label>
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={form.data.lead_score}
-                                onChange={(e) =>
-                                    form.setData('lead_score', e.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className={labelClass}>
-                            Tags (comma separated)
-                        </label>
+                <FormSection title="About">
+                    <NameFields
+                        first={form.data.first_name}
+                        last={form.data.last_name}
+                        onChange={(key, value) => form.setData(key, value)}
+                        error={formErrors.name}
+                    />
+                    <FormField label="Company" error={formErrors.company_id}>
+                        <select
+                            value={form.data.company_id}
+                            onChange={(e) => form.setData('company_id', e.target.value)}
+                            className={recordInputClass}
+                        >
+                            <option value="">--None--</option>
+                            {companies.map((co) => (
+                                <option key={co.id} value={co.id}>
+                                    {co.name}
+                                </option>
+                            ))}
+                        </select>
+                    </FormField>
+                    <FormField label="Title" error={formErrors.role_title}>
                         <input
                             type="text"
-                            value={form.data.tags_text}
-                            onChange={(e) =>
-                                form.setData('tags_text', e.target.value)
-                            }
-                            placeholder="enterprise, champion, decision-maker"
-                            className={inputClass}
+                            value={form.data.role_title}
+                            onChange={(e) => form.setData('role_title', e.target.value)}
+                            className={recordInputClass}
                         />
-                    </div>
-
-                    {contactLists.length > 0 && (
-                        <div>
-                            <label className={labelClass}>
-                                Contact Groups / Marketing Lists
-                            </label>
-                            <div className="flex flex-wrap gap-2 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-2.5">
-                                {contactLists.map((list) => {
-                                    const checked = form.data.contact_list_ids.includes(
-                                        list.id,
-                                    );
-                                    return (
-                                        <label
-                                            key={list.id}
-                                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition ${
-                                                checked
-                                                    ? 'border-[var(--crm-accent)] bg-[var(--crm-surface)] text-[var(--crm-text)]'
-                                                    : 'border-[var(--crm-border)] bg-[var(--crm-surface)]/60 text-[var(--crm-text-muted)]'
-                                            }`}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() =>
-                                                    form.setData(
-                                                        'contact_list_ids',
-                                                        checked
-                                                            ? form.data.contact_list_ids.filter(
-                                                                  (id) => id !== list.id,
-                                                              )
-                                                            : [
-                                                                  ...form.data.contact_list_ids,
-                                                                  list.id,
-                                                              ],
-                                                    )
-                                                }
-                                                className="sr-only"
-                                            />
-                                            <span
-                                                className="h-2 w-2 rounded-full"
-                                                style={{
-                                                    backgroundColor:
-                                                        list.color || '#008060',
-                                                }}
-                                            />
-                                            {list.name}
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                        </div>
+                    </FormField>
+                    {propertiesEnabled && (
+                    <FormField label="Property Role" error={formErrors.property_role}>
+                        <select
+                            value={form.data.property_role}
+                            onChange={(e) => form.setData('property_role', e.target.value)}
+                            className={recordInputClass}
+                        >
+                            <option value="">None</option>
+                            <option value="tenant">Tenant</option>
+                            <option value="landlord">Landlord / Owner</option>
+                            <option value="buyer">Buyer</option>
+                            <option value="seller">Seller</option>
+                            <option value="broker">Broker / Agent</option>
+                            <option value="vendor">Vendor / Maintenance</option>
+                            <option value="investor">Investor</option>
+                        </select>
+                    </FormField>
                     )}
-
-                    <div>
-                        <label className={labelClass}>Notes</label>
+                    <FormField label="Description" error={formErrors.notes}>
                         <textarea
                             rows={3}
                             value={form.data.notes}
                             onChange={(e) => form.setData('notes', e.target.value)}
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
+                            className={`${recordInputClass} !h-auto py-1.5`}
                         />
-                    </div>
-
-                    {/* Client Portal Login & Password Setup (Customers only) */}
-                    {form.data.lead_status === 'customer' && !editingContact?.is_lead && (
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3.5 space-y-3">
-                        <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                <KeyRound className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
-                                Client Portal Login &amp; Password
-                            </span>
-                            <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-medium text-[var(--crm-text)]">
-                                <input
-                                    type="checkbox"
-                                    checked={form.data.portal_enabled}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'portal_enabled',
-                                            e.target.checked,
-                                        )
-                                    }
-                                    className="h-4 w-4 rounded border-[var(--crm-border-strong)] accent-[var(--crm-accent)]"
-                                />
-                                Enable Portal Login
-                            </label>
-                        </div>
-
-                        <div>
-                            <label className={labelClass}>
-                                {editingContact?.has_portal_password
-                                    ? 'New Portal Password (leave blank to keep existing)'
-                                    : 'Set Client Portal Password (min 6 characters)'}
-                            </label>
+                    </FormField>
+                    <FormField label="Contact Owner" error={formErrors.owner_id}>
+                        <select
+                            value={form.data.owner_id}
+                            onChange={(e) => form.setData('owner_id', e.target.value)}
+                            className={recordInputClass}
+                        >
+                            {editingContact && <option value="">Unassigned</option>}
+                            {members.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                    {m.name}
+                                </option>
+                            ))}
+                        </select>
+                    </FormField>
+                </FormSection>
+                <FormSection title="Get in Touch">
+                    <FormField label="Phone" error={formErrors.phone}>
+                        <input
+                            type="tel"
+                            value={form.data.phone}
+                            onChange={(e) => form.setData('phone', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Email" error={formErrors.email}>
+                        <input
+                            type="email"
+                            value={form.data.email}
+                            onChange={(e) => form.setData('email', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                </FormSection>
+                <FormSection title="Segment">
+                    <FormField label="Status" error={formErrors.lead_status}>
+                        <select
+                            value={form.data.lead_status}
+                            onChange={(e) => form.setData('lead_status', e.target.value as LeadStatus)}
+                            className={recordInputClass}
+                        >
+                            {LEAD_STATUSES.map((st) => (
+                                <option key={st.value} value={st.value}>
+                                    {st.label}
+                                </option>
+                            ))}
+                        </select>
+                    </FormField>
+                    <FormField label="Lead Score" error={formErrors.lead_score} hint="0 to 100">
+                        <input
+                            type="number"
+                            value={form.data.lead_score}
+                            onChange={(e) => form.setData('lead_score', e.target.value)}
+                            min="0"
+                            max="100"
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Tags" error={formErrors.tags} hint="Separate tags with commas">
+                        <input
+                            type="text"
+                            value={form.data.tags_text}
+                            onChange={(e) => form.setData('tags_text', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <ListPicker
+                        lists={contactLists}
+                        selected={form.data.contact_list_ids}
+                        onChange={(ids) => form.setData('contact_list_ids', ids)}
+                    />
+                </FormSection>
+                {form.data.lead_status === 'customer' && !editingContact?.is_lead && (
+                    <FormSection title="Client Portal">
+                        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--crm-text)]">
+                            <input
+                                type="checkbox"
+                                checked={form.data.portal_enabled}
+                                onChange={(e) => form.setData('portal_enabled', e.target.checked)}
+                                className="h-4 w-4 accent-[var(--list-link)]"
+                            />
+                            Let this customer sign in to the portal
+                        </label>
+                        <FormField
+                            label={editingContact?.has_portal_password ? 'New Portal Password' : 'Portal Password'}
+                            error={formErrors.portal_password}
+                            hint={
+                                editingContact?.has_portal_password
+                                    ? 'Leave blank to keep the current password'
+                                    : 'At least 6 characters'
+                            }
+                        >
                             <input
                                 type="password"
                                 minLength={6}
+                                autoComplete="new-password"
                                 value={form.data.portal_password}
                                 onChange={(e) => {
                                     form.setData('portal_password', e.target.value);
-                                    if (e.target.value.trim()) {
-                                        form.setData('portal_enabled', true);
-                                    }
+                                    if (e.target.value.trim()) form.setData('portal_enabled', true);
                                 }}
-                                placeholder="••••••••"
-                                className={inputClass}
+                                className={recordInputClass}
                             />
-                        </div>
-                    </div>
-                    )}
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90"
-                        >
-                            <Plus className="h-3.5 w-3.5" />
-                            {editingContact ? 'Save Changes' : 'Create Contact'}
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+                        </FormField>
+                    </FormSection>
+                )}
+            </RecordFormModal>
 
             {/* Quick Client Portal Password Setup Modal */}
             <Modal

@@ -31,6 +31,16 @@ import {
 import AppLayout, { openAiCopilot } from '@/Layouts/AppLayout';
 import CallDialerModal from '@/Components/CallDialerModal';
 import Badge, { LeadStatusBadge } from '@/Components/Badge';
+import {
+    FormField,
+    FormSection,
+    ListPicker,
+    NameFields,
+    RecordFormModal,
+    joinName,
+    recordInputClass,
+    splitName,
+} from '@/Components/RecordForm';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import {
@@ -266,6 +276,22 @@ const filterSelectClass =
 
 const labelClass = 'mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]';
 
+/** Fields that show their own message in the form. */
+const SHOWN_ERRORS = [
+    'name',
+    'lead_status',
+    'company_name',
+    'role_title',
+    'notes',
+    'owner_id',
+    'lead_score',
+    'phone',
+    'email',
+    'source',
+    'estimated_value',
+    'tags',
+];
+
 export default function LeadsIndex({
     leads,
     kpis = {
@@ -287,7 +313,7 @@ export default function LeadsIndex({
     emailTemplates = [],
     filters = {},
 }: LeadsIndexProps) {
-    const { currentRole } = usePage<PageProps>().props;
+    const { auth, currentRole } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
 
     const leadList: EnrichedLead[] = Array.isArray(leads) ? leads : (leads?.data ?? []);
@@ -334,8 +360,12 @@ export default function LeadsIndex({
     const [deletingLead, setDeletingLead] = useState<EnrichedLead | null>(null);
     const [callingLead, setCallingLead] = useState<EnrichedLead | null>(null);
 
+    const [saving, setSaving] = useState(false);
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
     const leadForm = useForm({
-        name: '',
+        first_name: '',
+        last_name: '',
         email: '',
         phone: '',
         role_title: '',
@@ -656,13 +686,15 @@ export default function LeadsIndex({
     const openCreateModal = () => {
         setEditingLead(null);
         leadForm.setData({
-            name: '',
+            first_name: '',
+            last_name: '',
             email: '',
             phone: '',
             role_title: '',
             company_name: '',
             company_id: '',
-            owner_id: '',
+            // A new lead belongs to the person who adds it, unless changed.
+            owner_id: auth.user ? String(auth.user.id) : '',
             lead_status: 'new',
             lead_score: '60',
             source: 'manual',
@@ -671,15 +703,21 @@ export default function LeadsIndex({
             notes: '',
             contact_list_ids: [],
         });
+        setFormErrors({});
         setModalOpen(true);
     };
+
+    // Messages for fields that are not on the form, such as a refused save.
+    const otherErrors = Object.entries(formErrors)
+        .filter(([key]) => !SHOWN_ERRORS.includes(key))
+        .map(([, message]) => message);
 
     useCreateFromLink(openCreateModal, canMutate);
 
     const openEditModal = (lead: EnrichedLead) => {
         setEditingLead(lead);
         leadForm.setData({
-            name: lead.name ?? '',
+            ...splitName(lead.name),
             email: lead.email ?? '',
             phone: lead.phone ?? '',
             role_title: lead.role_title ?? '',
@@ -697,6 +735,7 @@ export default function LeadsIndex({
             notes: lead.notes ?? '',
             contact_list_ids: (lead.contact_lists ?? []).map((list) => list.id),
         });
+        setFormErrors({});
         setModalOpen(true);
     };
 
@@ -748,15 +787,14 @@ export default function LeadsIndex({
         setPortalPassword('');
     };
 
-    const handleLeadSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleLeadSubmit = (addAnother: boolean) => {
         const tags = leadForm.data.tags_text
             .split(',')
             .map((t) => t.trim())
             .filter(Boolean);
 
         const payload = {
-            name: leadForm.data.name,
+            name: joinName(leadForm.data.first_name, leadForm.data.last_name),
             email: leadForm.data.email || null,
             phone: leadForm.data.phone || null,
             role_title: leadForm.data.role_title || null,
@@ -778,16 +816,30 @@ export default function LeadsIndex({
             contact_list_ids: leadForm.data.contact_list_ids,
         };
 
+        const options = {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setSaving(true),
+            onFinish: () => setSaving(false),
+            onError: (errors: Record<string, string>) => setFormErrors(errors),
+            onSuccess: (page: { props: unknown }) => {
+                // A refused save (a full plan, for example) comes back as a message: keep what was typed.
+                const refused = (page.props as PageProps).flash?.error;
+                if (refused) {
+                    setFormErrors({ form: refused });
+                } else if (addAnother) {
+                    openCreateModal();
+                } else {
+                    setModalOpen(false);
+                }
+            },
+        };
+
+        setFormErrors({});
         if (editingLead) {
-            router.put(`/contacts/${editingLead.id}`, payload, {
-                preserveScroll: true,
-                onSuccess: () => setModalOpen(false),
-            });
+            router.put(`/contacts/${editingLead.id}`, payload, options);
         } else {
-            router.post('/leads', payload, {
-                preserveScroll: true,
-                onSuccess: () => setModalOpen(false),
-            });
+            router.post('/leads', payload, options);
         }
     };
 
@@ -2276,261 +2328,140 @@ export default function LeadsIndex({
             </Modal>
 
             {/* Create / Edit Lead Modal */}
-            <Modal
+            <RecordFormModal
                 open={modalOpen}
-                onClose={() => setModalOpen(false)}
                 title={editingLead ? 'Edit Lead' : 'New Lead'}
-                maxWidth="lg"
+                onClose={() => setModalOpen(false)}
+                onSubmit={handleLeadSubmit}
+                saving={saving}
+                errors={otherErrors}
+                allowSaveAndNew={!editingLead}
             >
-                <form onSubmit={handleLeadSubmit} className="space-y-4">
-                    <div className="text-right text-[11px] text-[#444444]">
-                        <span className="text-[#BA0517]">*</span> = Required Information
-                    </div>
-
-                    <div className="rounded bg-[#F3F3F3] px-3 py-1.5 text-[14px] font-normal text-[#181818]">
-                        About
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Lead Name *</label>
-                            <input
-                                type="text"
-                                required
-                                value={leadForm.data.name}
-                                onChange={(e) =>
-                                    leadForm.setData('name', e.target.value)
-                                }
-                                placeholder="Jordan Vance"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>
-                                Prospect Company Name
-                            </label>
-                            <input
-                                type="text"
-                                value={leadForm.data.company_name}
-                                onChange={(e) =>
-                                    leadForm.setData('company_name', e.target.value)
-                                }
-                                placeholder="Orbit Cloud Systems"
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="rounded bg-[#F3F3F3] px-3 py-1.5 text-[14px] font-normal text-[#181818]">
-                        Get in Touch
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Email</label>
-                            <input
-                                type="email"
-                                value={leadForm.data.email}
-                                onChange={(e) =>
-                                    leadForm.setData('email', e.target.value)
-                                }
-                                placeholder="jordan@orbitcloud.io"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Phone</label>
-                            <input
-                                type="text"
-                                value={leadForm.data.phone}
-                                onChange={(e) =>
-                                    leadForm.setData('phone', e.target.value)
-                                }
-                                placeholder="+1 (415) 555-0142"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Role / Title</label>
-                            <input
-                                type="text"
-                                value={leadForm.data.role_title}
-                                onChange={(e) =>
-                                    leadForm.setData('role_title', e.target.value)
-                                }
-                                placeholder="VP of Infrastructure"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>
-                                Estimated Deal Value (USD)
-                            </label>
-                            <input
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={leadForm.data.estimated_value}
-                                onChange={(e) =>
-                                    leadForm.setData(
-                                        'estimated_value',
-                                        e.target.value,
-                                    )
-                                }
-                                placeholder="45000"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Lead Stage</label>
-                            <select
-                                value={leadForm.data.lead_status}
-                                onChange={(e) =>
-                                    leadForm.setData(
-                                        'lead_status',
-                                        e.target.value as LeadStatus,
-                                    )
-                                }
-                                className={inputClass}
-                            >
-                                <option value="new">New (Unconfirmed)</option>
-                                <option value="contacted">Contacted</option>
-                                <option value="qualified">
-                                    Qualified (Ready for Deal)
-                                </option>
-                                <option value="churned">Disqualified</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Lead Source</label>
-                            <select
-                                value={leadForm.data.source}
-                                onChange={(e) =>
-                                    leadForm.setData('source', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                {SOURCE_OPTIONS.map((s) => (
-                                    <option key={s.value} value={s.value}>
-                                        {s.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Assigned Owner</label>
-                            <select
-                                value={leadForm.data.owner_id}
-                                onChange={(e) =>
-                                    leadForm.setData('owner_id', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">Unassigned</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Lead Score (0–100)</label>
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={leadForm.data.lead_score}
-                                onChange={(e) =>
-                                    leadForm.setData('lead_score', e.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    {contactLists.length > 0 && (
-                        <div>
-                            <label className={labelClass}>
-                                Contact Groups / Marketing Lists
-                            </label>
-                            <div className="flex flex-wrap gap-2 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-2.5">
-                                {contactLists.map((list) => {
-                                    const checked = leadForm.data.contact_list_ids.includes(
-                                        list.id,
-                                    );
-                                    return (
-                                        <label
-                                            key={list.id}
-                                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition ${
-                                                checked
-                                                    ? 'border-[#102D84] bg-[var(--crm-surface)] text-[var(--crm-text)]'
-                                                    : 'border-[var(--crm-border)] bg-[var(--crm-surface)]/60 text-[var(--crm-text-muted)]'
-                                            }`}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() =>
-                                                    leadForm.setData(
-                                                        'contact_list_ids',
-                                                        checked
-                                                            ? leadForm.data.contact_list_ids.filter(
-                                                                  (id) => id !== list.id,
-                                                              )
-                                                            : [
-                                                                  ...leadForm.data.contact_list_ids,
-                                                                  list.id,
-                                                              ],
-                                                    )
-                                                }
-                                                className="sr-only"
-                                            />
-                                            <span
-                                                className="h-2 w-2 rounded-full"
-                                                style={{
-                                                    backgroundColor:
-                                                        list.color || '#008060',
-                                                }}
-                                            />
-                                            {list.name}
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-
-                    <div>
-                        <label className={labelClass}>Qualification Notes</label>
+                <FormSection title="About">
+                    <FormField label="Lead Status" required error={formErrors.lead_status}>
+                        <select
+                            value={leadForm.data.lead_status}
+                            onChange={(e) => leadForm.setData('lead_status', e.target.value as LeadStatus)}
+                            className={recordInputClass}
+                        >
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="qualified">Qualified</option>
+                            <option value="churned">Disqualified</option>
+                        </select>
+                    </FormField>
+                    <NameFields
+                        first={leadForm.data.first_name}
+                        last={leadForm.data.last_name}
+                        onChange={(key, value) => leadForm.setData(key, value)}
+                        error={formErrors.name}
+                    />
+                    <FormField label="Company" error={formErrors.company_name}>
+                        <input
+                            type="text"
+                            value={leadForm.data.company_name}
+                            onChange={(e) => leadForm.setData('company_name', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Title" error={formErrors.role_title}>
+                        <input
+                            type="text"
+                            value={leadForm.data.role_title}
+                            onChange={(e) => leadForm.setData('role_title', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Description" error={formErrors.notes}>
                         <textarea
                             rows={3}
                             value={leadForm.data.notes}
-                            onChange={(e) =>
-                                leadForm.setData('notes', e.target.value)
-                            }
-                            placeholder="Discovery call notes, budget timeline, or pain points..."
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] focus:border-[#102D84] focus:outline-none"
+                            onChange={(e) => leadForm.setData('notes', e.target.value)}
+                            className={`${recordInputClass} !h-auto py-1.5`}
                         />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                    </FormField>
+                    <FormField label="Lead Owner" error={formErrors.owner_id}>
+                        <select
+                            value={leadForm.data.owner_id}
+                            onChange={(e) => leadForm.setData('owner_id', e.target.value)}
+                            className={recordInputClass}
                         >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            className="rounded-lg bg-[#102D84] px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-[#0B2060]"
+                            {editingLead && <option value="">Unassigned</option>}
+                            {members.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                    {m.name}
+                                </option>
+                            ))}
+                        </select>
+                    </FormField>
+                    <FormField label="Lead Score" error={formErrors.lead_score} hint="0 to 100">
+                        <input
+                            type="number"
+                            value={leadForm.data.lead_score}
+                            onChange={(e) => leadForm.setData('lead_score', e.target.value)}
+                            min="0"
+                            max="100"
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                </FormSection>
+                <FormSection title="Get in Touch">
+                    <FormField label="Phone" error={formErrors.phone}>
+                        <input
+                            type="tel"
+                            value={leadForm.data.phone}
+                            onChange={(e) => leadForm.setData('phone', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Email" error={formErrors.email}>
+                        <input
+                            type="email"
+                            value={leadForm.data.email}
+                            onChange={(e) => leadForm.setData('email', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                </FormSection>
+                <FormSection title="Segment">
+                    <FormField label="Lead Source" error={formErrors.source}>
+                        <select
+                            value={leadForm.data.source}
+                            onChange={(e) => leadForm.setData('source', e.target.value)}
+                            className={recordInputClass}
                         >
-                            {editingLead ? 'Save Lead' : 'Create Lead'}
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+                            {SOURCE_OPTIONS.map((s) => (
+                                <option key={s.value} value={s.value}>
+                                    {s.label}
+                                </option>
+                            ))}
+                        </select>
+                    </FormField>
+                    <FormField label="Estimated Deal Value" error={formErrors.estimated_value}>
+                        <input
+                            type="number"
+                            value={leadForm.data.estimated_value}
+                            onChange={(e) => leadForm.setData('estimated_value', e.target.value)}
+                            min="0"
+                            step="any"
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Tags" error={formErrors.tags} hint="Separate tags with commas">
+                        <input
+                            type="text"
+                            value={leadForm.data.tags_text}
+                            onChange={(e) => leadForm.setData('tags_text', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <ListPicker
+                        lists={contactLists}
+                        selected={leadForm.data.contact_list_ids}
+                        onChange={(ids) => leadForm.setData('contact_list_ids', ids)}
+                    />
+                </FormSection>
+            </RecordFormModal>
 
             {/* Delete Lead Modal */}
             <Modal

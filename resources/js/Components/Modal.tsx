@@ -6,7 +6,7 @@ export interface ModalProps {
     onClose: () => void;
     title?: string;
     subtitle?: string;
-    maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
+    maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | 'form';
     children: React.ReactNode;
     footer?: React.ReactNode;
 }
@@ -18,6 +18,7 @@ const maxWidthClasses: Record<NonNullable<ModalProps['maxWidth']>, string> = {
     xl: 'max-w-xl',
     '2xl': 'max-w-2xl',
     '3xl': 'max-w-3xl',
+    form: 'max-w-[840px]',
 };
 
 export default function Modal({
@@ -52,7 +53,7 @@ export default function Modal({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby={title ? 'modal-title' : undefined}
@@ -96,7 +97,7 @@ export default function Modal({
                 <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
 
                 {footer && (
-                    <div className="flex items-center justify-end gap-3 border-t border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-6 py-4">
+                    <div className="flex items-center justify-end gap-3 rounded-b-2xl border-t border-[var(--crm-border)] bg-[var(--crm-surface)] px-6 py-3 shadow-[0_-2px_4px_rgba(0,0,0,0.06)]">
                         {footer}
                     </div>
                 )}

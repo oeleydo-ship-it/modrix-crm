@@ -165,7 +165,7 @@ How to test:
 
 Notes:
 - Compiled assets (public/build) and Composer dependencies (vendor) are included, so no Node.js or Composer is needed.
-- Supports MySQL, MariaDB, PostgreSQL and SQLite. The automated test suite (312 tests) passes on SQLite, and has also been run on PostgreSQL.
+- Supports MySQL, MariaDB, PostgreSQL and SQLite. The automated test suite (313 tests) passes on SQLite, and has also been run on PostgreSQL.
 - No code is encrypted or obfuscated, and there is no license or purchase-code lock.
 - Third-party services (Stripe, PayPal, Razorpay, Square, AI providers, Twilio, Vonage, Google, Microsoft, Zoom) are optional and only used when the buyer enters their own API keys.
 - Page builder template preview photos are loaded from Unsplash under the Unsplash License and are not bundled. Template fonts load from Google Fonts or Bunny Fonts (SIL Open Font License). All other icons and libraries are open source (MIT or ISC); see documentation, Credits.

@@ -156,4 +156,26 @@ class HomeAndContactListTest extends TestCase
         $this->assertSame(['ann', 'Ben'], $this->contactNames('?view=recent'));
         $this->assertSame(['Ben'], $this->contactNames('?view=recent&search=ben'));
     }
+
+    public function test_editing_a_lead_saves_company_source_and_value(): void
+    {
+        $lead = $this->make(Contact::class, ['name' => 'Tom Short', 'is_lead' => true, 'lead_status' => 'new', 'source' => 'manual']);
+
+        $this->put('/contacts/'.$lead->id, [
+            'name' => 'Tom Short',
+            'company_name' => 'Acme Inc.',
+            'source' => 'referral',
+            'estimated_value' => 1200.5,
+        ])->assertSessionHasNoErrors();
+
+        $lead->refresh();
+        $this->assertSame('Acme Inc.', $lead->company_name);
+        $this->assertSame('referral', $lead->source);
+        $this->assertSame('1200.50', $lead->estimated_value);
+        $this->assertTrue($lead->is_lead);
+
+        // A form without these fields leaves them alone.
+        $this->put('/contacts/'.$lead->id, ['name' => 'Tom Long'])->assertSessionHasNoErrors();
+        $this->assertSame('Acme Inc.', $lead->fresh()->company_name);
+    }
 }

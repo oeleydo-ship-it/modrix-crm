@@ -478,6 +478,9 @@ class ContactController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'role_title' => ['nullable', 'string', 'max:255'],
             'property_role' => ['nullable', 'string', 'max:40'],
+            'company_name' => ['nullable', 'string', 'max:255'],
+            'source' => ['nullable', 'string', 'max:60'],
+            'estimated_value' => ['nullable', 'numeric', 'min:0'],
             'company_id' => [
                 'nullable',
                 'integer',
