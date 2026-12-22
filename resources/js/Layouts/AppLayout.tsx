@@ -119,6 +119,8 @@ export interface AppLayoutProps {
     headerIcon?: React.ReactNode;
     headerActions?: React.ReactNode;
     copilotContext?: CopilotContext | null;
+    /** The page draws its own header and fills the whole content area. */
+    fullBleed?: boolean;
     children: React.ReactNode;
 }
 
@@ -409,9 +411,9 @@ const NAV_DROPDOWN_LINKS: Record<string, NavDropdownLink[]> = {
         { label: 'Security & Privacy', href: '/livechat/settings?section=security' },
     ],
     '/leads': [
-        { label: 'All Leads', href: '/leads', exact: true },
-        { label: 'New Leads', href: '/leads?status=new' },
-        { label: 'Qualified Leads', href: '/leads?status=qualified' },
+        { label: 'All Open Leads', href: '/leads', exact: true },
+        { label: 'New Leads', href: '/leads?lead_status=new' },
+        { label: 'Qualified Leads', href: '/leads?lead_status=qualified' },
     ],
     '/deals': [
         { label: 'Pipeline Board', href: '/deals', exact: true },
@@ -427,6 +429,7 @@ export default function AppLayout({
     headerIcon,
     headerActions,
     copilotContext = null,
+    fullBleed = false,
     children,
 }: AppLayoutProps) {
     const pageAllProps = usePage<PageProps>().props as Record<string, unknown>;
@@ -1114,8 +1117,8 @@ export default function AppLayout({
 
     const renderLeftAppRail = (isMobile = false) => {
         return (
-            <div className="crm-sidebar flex h-full flex-col items-center justify-between bg-[var(--crm-sidebar-bg)] py-2 text-[var(--crm-sidebar-text)] select-none">
-                <div className="flex w-full flex-col items-center gap-1 overflow-y-auto px-1">
+            <div className="crm-sidebar flex h-full flex-col items-center justify-between bg-[var(--crm-sidebar-bg)] py-3 text-[var(--crm-sidebar-text)] select-none">
+                <div className="no-scrollbar flex w-full flex-col items-center overflow-y-auto px-1">
                     {isMobile && (
                         <div className="mb-2 flex w-full items-center justify-between px-3 py-1">
                             <span className="text-sm font-semibold text-white">
@@ -1139,22 +1142,22 @@ export default function AppLayout({
                                 key={suite.id}
                                 type="button"
                                 onClick={() => handleSelectSuite(suite, isMobile)}
-                                className={`group flex w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition ${
+                                className={`group flex min-h-[77px] w-full shrink-0 flex-col items-center gap-[7px] rounded-lg px-0.5 pt-2 text-center transition ${
                                     active
                                         ? 'text-white'
-                                        : 'text-white/80 hover:bg-white/10 hover:text-white'
+                                        : 'text-white hover:bg-white/10'
                                 }`}
                             >
                                 <span
-                                    className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition ${
                                         active
-                                            ? 'border-2 border-white bg-white/15 text-white shadow-xs'
+                                            ? 'border-2 border-white text-white'
                                             : 'border border-transparent group-hover:bg-white/10'
                                     }`}
                                 >
-                                    <Icon className="h-5 w-5" />
+                                    <Icon className="h-6 w-6" />
                                 </span>
-                                <span className="max-w-[64px] text-center text-[10.5px] font-semibold leading-tight tracking-tight">
+                                <span className="max-w-[70px] pb-1 text-center text-[10px] font-semibold leading-[15px]">
                                     {suite.label}
                                 </span>
                             </button>
@@ -1241,8 +1244,8 @@ export default function AppLayout({
             {title && <Head title={title} />}
 
             <div className="flex min-h-screen lg:h-full">
-                {/* Desktop Slim Vertical Left App Rail (72px deep navy) */}
-                <aside className="hidden w-[72px] shrink-0 bg-[var(--crm-sidebar-bg)] lg:block lg:h-full">
+                {/* Desktop Slim Vertical Left App Rail (75px deep navy) */}
+                <aside className="hidden w-[75px] shrink-0 bg-[var(--crm-sidebar-bg)] lg:block lg:h-full">
                     {renderLeftAppRail(false)}
                 </aside>
 
@@ -1262,9 +1265,9 @@ export default function AppLayout({
                 {/* Main Content Column */}
                 <div className="crm-main-canvas flex min-w-0 flex-1 flex-col bg-[var(--crm-canvas)] lg:h-full lg:overflow-y-auto">
                     {/* Top Global Header + Suite Sub-Navigation Bar */}
-                    <header className="sticky top-0 z-30 border-b border-[#D8DDE6] bg-[var(--crm-surface)] shadow-2xs">
+                    <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-[var(--crm-surface)] shadow-[0_2px_4px_rgba(0,0,0,0.07)] dark:border-[var(--crm-border)]">
                         {/* Row 1: Brand Emblem + Global Search Pill with Ask AI + Utility Bar */}
-                        <div className="flex h-14 items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-5">
+                        <div className="flex h-14 items-center justify-between gap-2 px-3 sm:h-[50px] sm:gap-3 sm:px-4">
                             {/* Left: Mobile Menu + Brand Mark + Workspace Switcher */}
                             <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                                 <button
@@ -1320,13 +1323,13 @@ export default function AppLayout({
 
                             {/* Center: Pill Search Bar with Embedded "✨ Ask AI <Platform>" Button (Desktop/Tablet) */}
                             <div className="hidden flex-1 items-center justify-center px-2 sm:flex sm:px-4">
-                                <div className="flex h-8 w-full max-w-[560px] items-center justify-between rounded-full border border-[#747474] bg-[var(--crm-surface)] pl-3.5 pr-1 transition focus-within:border-[#102D84] focus-within:ring-2 focus-within:ring-[#102D84]/20">
+                                <div className="flex h-8 w-full max-w-[592px] items-center justify-between rounded-full border border-[#5C5C5C] bg-[var(--crm-surface)] pl-4 pr-[3px] transition focus-within:border-[#0250D9] focus-within:ring-2 focus-within:ring-[#0250D9]/20">
                                     <button
                                         type="button"
                                         onClick={() => setSearchOpen(true)}
-                                        className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
+                                        className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] text-[#5C5C5C] hover:text-[var(--crm-text)] dark:text-[var(--crm-text-muted)]"
                                     >
-                                        <Search className="h-3.5 w-3.5 shrink-0 text-[#747474]" />
+                                        <Search className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
                                         <span className="truncate">Search...</span>
                                     </button>
                                     <button
@@ -1336,12 +1339,12 @@ export default function AppLayout({
                                             setCopilotTriggerSeq((n) => n + 1);
                                             setCopilotOpen(true);
                                         }}
-                                        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-[#747474] bg-[var(--crm-surface)] px-2.5 text-[11.5px] font-semibold text-[#102D84] transition hover:border-[#102D84] hover:bg-[#EEF4FF]"
+                                        className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-[#5C5C5C] bg-[var(--crm-surface)] px-4 text-[13px] font-semibold text-[#0250D9] transition hover:border-[#0250D9] hover:bg-[#EEF4FF] dark:text-[#78B0FD] dark:hover:bg-white/10"
                                         title={`Ask AI ${platformBranding?.app_name || 'Modrix Site'}`}
                                     >
-                                        <Sparkles className="h-3 w-3 text-[#102D84]" />
+                                        <Sparkles className="h-3.5 w-3.5" />
                                         <span className="whitespace-nowrap">
-                                            Ask AI {platformBranding?.app_name || 'Modrix Site'}
+                                            Ask
                                         </span>
                                     </button>
                                 </div>
@@ -1354,7 +1357,7 @@ export default function AppLayout({
                                     onClick={() => setSearchOpen(true)}
                                     title="Search"
                                     aria-label="Search"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:hidden"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:hidden"
                                 >
                                     <Search className="h-4 w-4" />
                                 </button>
@@ -1366,14 +1369,14 @@ export default function AppLayout({
                                         setCopilotOpen(true);
                                     }}
                                     title="Modrix AI Copilot (General Workspace)"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
                                     <Sparkles className="h-4 w-4" />
                                 </button>
                                 <Link
                                     href="/import"
                                     title="Import Data (CSV)"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] md:inline-flex"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] md:inline-flex"
                                 >
                                     <Upload className="h-4 w-4" />
                                 </Link>
@@ -1382,21 +1385,21 @@ export default function AppLayout({
                                     onClick={() => setThemeModalOpen(true)}
                                     title="Customize Theme"
                                     aria-label="Customize Theme"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
                                     <Palette className="h-4 w-4" />
                                 </button>
                                 <Link
                                     href="/setup"
                                     title="Module Setup & Integrations"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
                                     <SlidersHorizontal className="h-4 w-4" />
                                 </Link>
                                 <Link
                                     href="/settings"
                                     title="Workspace Settings"
-                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                    className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                 >
                                     <Settings className="h-4 w-4" />
                                 </Link>
@@ -1408,7 +1411,7 @@ export default function AppLayout({
                                         onClick={() => setChatChooserOpen(true)}
                                         title="Team Chat & Live Support"
                                         aria-label="Team Chat & Collaboration"
-                                        className="hidden h-8 w-8 items-center justify-center rounded-full text-[#444444] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84] sm:inline-flex"
+                                        className="hidden h-8 w-8 items-center justify-center rounded-full text-[#5C5C5C] transition hover:bg-[var(--crm-surface-muted)] hover:text-[#0250D9] dark:text-[var(--crm-text-muted)] sm:inline-flex"
                                     >
                                         <MessageSquare className="h-4 w-4" />
                                     </button>
@@ -1443,7 +1446,7 @@ export default function AppLayout({
                         </div>
 
                         {/* Row 2: Contextual Suite Sub-Navigation Bar */}
-                        <div className="flex h-10 items-center justify-between gap-3 border-t border-[#E5E7EB] bg-[var(--crm-surface)] px-3 sm:gap-4 sm:px-5">
+                        <div className="flex h-10 items-center justify-between gap-3 bg-[var(--crm-surface)] px-3 sm:gap-4 sm:px-4">
                             <Link
                                 href={activeSuite.defaultHref}
                                 className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--crm-text)] sm:hidden"
@@ -1452,14 +1455,14 @@ export default function AppLayout({
                                 <span>{activeSuite.headerTitle}</span>
                             </Link>
 
-                            <div className="no-scrollbar hidden min-w-0 flex-1 items-center gap-5 overflow-x-auto sm:flex">
-                                <span className="shrink-0 text-[18px] font-bold tracking-tight text-[var(--crm-text)]">
+                            <div className="no-scrollbar hidden min-w-0 flex-1 items-center gap-6 overflow-x-auto sm:flex">
+                                <span className="shrink-0 text-[20px] font-normal text-[#03234D] dark:text-[var(--crm-text)]">
                                     {activeSuite.headerTitle}
                                 </span>
 
                                 <nav
                                     aria-label={`${activeSuite.headerTitle} modules`}
-                                    className="flex h-12 items-center gap-1"
+                                    className="flex h-10 items-center gap-1"
                                 >
                                     {activeSuite.items.slice(0, 10).map((item) => {
                                         const baseHref = item.href.split('?')[0];
@@ -1485,10 +1488,10 @@ export default function AppLayout({
                                         return (
                                             <div
                                                 key={itemKey}
-                                                className={`relative inline-flex h-12 shrink-0 items-center border-b-[3px] transition ${
+                                                className={`relative inline-flex h-10 shrink-0 items-center border-b-[3px] transition ${
                                                     active
-                                                        ? 'border-[#102D84] bg-[#EEF4FF]/50 font-semibold text-[#102D84]'
-                                                        : 'border-transparent font-semibold text-[#181818] hover:border-[#102D84]/40 hover:bg-[#F3F3F3] dark:text-slate-200'
+                                                        ? 'border-[#0250D9] font-semibold text-[#0250D9] dark:text-[#78B0FD]'
+                                                        : 'border-transparent font-semibold text-[#03234D] hover:border-[#0250D9]/40 hover:bg-[#F3F3F3] dark:text-slate-200 dark:hover:bg-white/5'
                                                 }`}
                                             >
                                                 <Link
@@ -1594,8 +1597,8 @@ export default function AppLayout({
                                                 key={moreKey}
                                                 className={`relative inline-flex h-10 shrink-0 items-center border-b-[3px] transition ${
                                                     hasActiveOverflow
-                                                        ? 'border-[#102D84] bg-[#EEF4FF]/50 font-semibold text-[#102D84]'
-                                                        : 'border-transparent font-semibold text-[#181818] hover:border-[#102D84]/40 hover:bg-[#F3F3F3] dark:text-slate-200'
+                                                        ? 'border-[#0250D9] font-semibold text-[#0250D9] dark:text-[#78B0FD]'
+                                                        : 'border-transparent font-semibold text-[#03234D] hover:border-[#0250D9]/40 hover:bg-[#F3F3F3] dark:text-slate-200 dark:hover:bg-white/5'
                                                 }`}
                                             >
                                                 <button
@@ -1722,7 +1725,7 @@ export default function AppLayout({
                     )}
 
                     {/* Enterprise Record / View Header Strip */}
-                    {(title || headerActions) && (
+                    {!fullBleed && (title || headerActions) && (
                         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
                             <div className="flex min-w-0 items-center gap-3">
                                 {title && (
@@ -1774,22 +1777,28 @@ export default function AppLayout({
                     )}
 
                     {/* Page Body */}
-                    <main className="flex-1 px-3 py-3 pb-24 sm:px-6 sm:py-4 lg:pb-14">
+                    <main
+                        className={
+                            fullBleed
+                                ? 'flex flex-1 flex-col px-2 pb-24 sm:px-[17px] lg:pb-[37px]'
+                                : 'flex-1 px-3 py-3 pb-24 sm:px-6 sm:py-4 lg:pb-14'
+                        }
+                    >
                         {children}
                     </main>
                 </div>
             </div>
 
             {/* Bottom Utility Status Bar (Redesigned To Do List) */}
-            <div className="fixed inset-x-0 bottom-0 z-30 hidden h-9 items-center justify-between border-t border-[#D8DDE6] bg-[var(--crm-surface)] px-4 text-[12px] text-[var(--crm-text)] lg:left-[72px] lg:flex">
+            <div className="fixed inset-x-0 bottom-0 z-30 hidden h-[37px] items-center justify-between border-t border-[#C9C9C9] bg-[var(--crm-surface)] px-1.5 text-[13px] shadow-[0_-2px_4px_rgba(0,0,0,0.08)] text-[var(--crm-text)] lg:left-[75px] lg:flex">
                 <div className="relative flex items-center gap-3">
                     <button
                         type="button"
                         onClick={() => setTodoOpen((prev) => !prev)}
-                        className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 font-semibold transition ${
+                        className={`inline-flex items-center gap-2 rounded-md px-2 py-1 font-semibold transition ${
                             todoOpen
                                 ? 'bg-[#102D84] text-white'
-                                : 'text-[#181818] hover:bg-[#EEF4FF] hover:text-[#102D84]'
+                                : 'text-[#5C5C5C] dark:text-[var(--crm-text)] hover:bg-[#EEF4FF] hover:text-[#102D84]'
                         }`}
                     >
                         <CheckSquare className="h-3.5 w-3.5" />

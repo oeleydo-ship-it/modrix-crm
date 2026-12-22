@@ -53,7 +53,7 @@ class AdminThemeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('adminTheme.preset', 'polaris-classic')
                 ->where('adminTheme.mode', 'light')
-                ->where('adminTheme.sidebarBg', '#102D84')
+                ->where('adminTheme.sidebarBg', '#002775')
                 ->where('adminTheme.canvasBg', '#F3F3F3')
                 ->where('adminTheme.cardBg', '#FFFFFF')
                 ->where('adminTheme.primaryColor', '#102D84')

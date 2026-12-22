@@ -2,6 +2,18 @@
 
 All notable changes to ModrixCRM are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Redesigned Leads list: list view menu, sortable columns, and one toolbar for import, lists, campaigns and email. Charts, AI insights, filters, Kanban and funnel open from the toolbar.
+- Leads opens on "All Open Leads", which leaves out disqualified leads. Pin another view to open it first.
+- Refreshed navigation rail, header and tabs, with a deeper navy in the default theme.
+
+### Fixed
+
+- The "New Leads" and "Qualified Leads" menu links now filter the list.
+
 ## [1.0.3] - 2026-12-22
 
 ### Fixed

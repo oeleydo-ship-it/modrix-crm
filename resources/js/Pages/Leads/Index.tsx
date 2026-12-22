@@ -1,43 +1,37 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     Activity,
     ArrowDownRight,
     ArrowRight,
-    BarChart3,
     Briefcase,
     Building2,
     Calendar,
     CheckCircle2,
-    CheckSquare,
     ChevronDown,
     ChevronUp,
     DollarSign,
-    Download,
-    Edit2,
     Filter,
     Flame,
     FolderPlus,
     Kanban,
     KeyRound,
     List,
-    Mail,
-    MessageSquarePlus,
     Phone,
-    Plus,
+    PieChart,
+    Pencil,
+    RotateCw,
     Search,
     Send,
-    Snowflake,
+    Settings,
+    Table2,
+    ArrowUpDown,
     Sparkles,
-    Sun,
     Target,
     Trash2,
     TrendingUp,
     UserCheck,
-    UserPlus,
     Users,
-    Archive,
-    Eye,
     FileBarChart2,
     Lightbulb,
 } from 'lucide-react';
@@ -46,6 +40,18 @@ import CallDialerModal from '@/Components/CallDialerModal';
 import Badge, { LeadStatusBadge } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
+import {
+    Caret,
+    ColumnHeader,
+    LEAD_COLUMNS,
+    LeadsEmptyState,
+    ListMenu,
+    ListTitle,
+    roundButtonClass,
+    useTimeAgo,
+    type SortDir,
+    type SortKey,
+} from '@/Components/Leads/LeadListView';
 import {
     AssignContactGroupModal,
     SendMarketingEmailModal,
@@ -126,10 +132,13 @@ interface LeadsIndexProps {
         temperature?: string;
         industry?: string;
         view?: string;
+        sort?: string;
+        dir?: string;
     };
 }
 
 type SavedViewKey =
+    | 'open'
     | 'all'
     | 'my_leads'
     | 'hot_leads'
@@ -139,19 +148,24 @@ type SavedViewKey =
     | 'high_revenue'
     | 'recently_active';
 
-const PRIMARY_SEGMENTS: Array<{ key: SavedViewKey; label: string }> = [
+const LIST_VIEWS: Array<{ key: SavedViewKey; label: string }> = [
+    { key: 'open', label: 'All Open Leads' },
     { key: 'all', label: 'All Leads' },
     { key: 'my_leads', label: 'My Leads' },
     { key: 'hot_leads', label: 'Hot Leads' },
-];
-
-const SECONDARY_SEGMENTS: Array<{ key: SavedViewKey; label: string }> = [
     { key: 'uncontacted', label: 'Uncontacted Leads' },
     { key: 'mql', label: 'Marketing Qualified Leads' },
     { key: 'sql', label: 'Sales Qualified Leads' },
     { key: 'high_revenue', label: 'High Revenue Potential' },
     { key: 'recently_active', label: 'Recently Active' },
 ];
+
+const PINNED_VIEW_KEY = 'modrix_leads_pinned_view';
+
+const readPinnedView = (): SavedViewKey => {
+    const saved = window.localStorage.getItem(PINNED_VIEW_KEY);
+    return LIST_VIEWS.find((view) => view.key === saved)?.key ?? 'open';
+};
 
 type KanbanStageKey =
     | 'new'
@@ -188,6 +202,14 @@ const SOURCE_OPTIONS = [
     { value: 'partner', label: 'Partner Channel' },
     { value: 'import', label: 'CSV Import' },
 ];
+
+const LEAD_STATUS_LABELS: Record<string, string> = {
+    new: 'New',
+    contacted: 'Contacted',
+    qualified: 'Qualified',
+    customer: 'Customer',
+    churned: 'Disqualified',
+};
 
 const formatCurrency = (value: number | string | null | undefined) => {
     const num = Number(value ?? 0);
@@ -289,13 +311,20 @@ export default function LeadsIndex({
     );
     const [scoreFilter, setScoreFilter] = useState('');
     const [activeView, setActiveView] = useState<SavedViewKey>(
-        (filters.view as SavedViewKey) || 'all',
+        (filters.view as SavedViewKey) || 'open',
     );
     const [viewMode, setViewMode] = useState<'table' | 'board' | 'funnel'>('table');
     const [showSecondaryMetrics, setShowSecondaryMetrics] = useState(false);
     const [aiInsightsExpanded, setAiInsightsExpanded] = useState(false);
-    const [moreSegmentsOpen, setMoreSegmentsOpen] = useState(false);
-    const [showMoreFilters, setShowMoreFilters] = useState(false);
+    const [showFilters, setShowFilters] = useState(false);
+    const [showCharts, setShowCharts] = useState(false);
+    const [showAllColumns, setShowAllColumns] = useState(false);
+    const [notice, setNotice] = useState('');
+    const [startCampaign, setStartCampaign] = useState(false);
+    const [pinnedView, setPinnedView] = useState<SavedViewKey>(readPinnedView);
+    const sort = (filters.sort as SortKey) || 'name';
+    const dir: SortDir = filters.dir === 'desc' ? 'desc' : 'asc';
+    const updatedAgo = useTimeAgo(leads);
 
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [emailModalOpen, setEmailModalOpen] = useState(false);
@@ -367,11 +396,17 @@ export default function LeadsIndex({
             industry: industryFilter,
             list_id: listFilter,
             view: activeView,
+            sort,
+            dir,
             ...overrides,
         };
 
         Object.entries(merged).forEach(([k, v]) => {
-            if (v !== undefined && v !== null && String(v).trim() !== '' && !(k === 'view' && v === 'all')) {
+            const isDefault =
+                (k === 'view' && v === 'open') ||
+                (k === 'sort' && v === 'name') ||
+                (k === 'dir' && v === 'asc');
+            if (v !== undefined && v !== null && String(v).trim() !== '' && !isDefault) {
                 next[k] = String(v);
             }
         });
@@ -386,6 +421,52 @@ export default function LeadsIndex({
     const handleSavedViewClick = (viewKey: SavedViewKey) => {
         setActiveView(viewKey);
         applyServerFilters({ view: viewKey });
+    };
+
+    // The server decides the view when a link asks for one status only.
+    useEffect(() => {
+        if (filters.view) setActiveView(filters.view as SavedViewKey);
+    }, [filters.view]);
+
+    useEffect(() => {
+        if (window.location.search === '' && pinnedView !== 'open') {
+            handleSavedViewClick(pinnedView);
+        }
+        // Only when the page is first opened.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handlePinView = () => {
+        window.localStorage.setItem(PINNED_VIEW_KEY, activeView);
+        setPinnedView(activeView);
+    };
+
+    const handleSort = (key: SortKey, nextDir: SortDir) =>
+        applyServerFilters({ sort: key, dir: nextDir });
+
+    const changeViewMode = (mode: 'table' | 'board' | 'funnel') => {
+        setViewMode(mode);
+        // The board and funnel have a Lost stage, which "open" leaves out.
+        if (mode !== 'table' && activeView === 'open') handleSavedViewClick('all');
+    };
+
+    const withSelection = (action: () => void) => {
+        if (selectedIds.length === 0) {
+            setNotice('Select at least one lead first.');
+            return;
+        }
+        setNotice('');
+        action();
+    };
+
+    const handleEditSelected = () => {
+        const lead = leadList.find((l) => l.id === selectedIds[0]);
+        if (selectedIds.length !== 1 || !lead) {
+            setNotice('Select one lead to edit.');
+            return;
+        }
+        setNotice('');
+        openEditModal(lead);
     };
 
     const handleInsightAction = (params: Record<string, string>) => {
@@ -408,7 +489,7 @@ export default function LeadsIndex({
         setIndustryFilter('');
         setListFilter('');
         setScoreFilter('');
-        setActiveView('all');
+        setActiveView('open');
         router.get('/leads', {}, { preserveState: true, preserveScroll: true, replace: true });
     };
 
@@ -551,6 +632,7 @@ export default function LeadsIndex({
     }, [displayedLeads]);
 
     const toggleSelectLead = (id: number) => {
+        setNotice('');
         setSelectedIds((prev) =>
             prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
         );
@@ -563,6 +645,7 @@ export default function LeadsIndex({
         if (allSelected) {
             setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
         } else {
+            setNotice('');
             setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
         }
     };
@@ -795,7 +878,7 @@ export default function LeadsIndex({
             industryFilter ||
             listFilter ||
             scoreFilter ||
-            activeView !== 'all',
+            activeView !== 'open',
     );
 
     const qualifiedRate =
@@ -816,16 +899,34 @@ export default function LeadsIndex({
               ) / 10
             : 0);
 
-    const advancedFilterCount = [
-        temperatureFilter,
-        industryFilter,
-        scoreFilter,
-        listFilter,
-    ].filter(Boolean).length;
-
-    const activeSecondarySegment = SECONDARY_SEGMENTS.find(
-        (seg) => seg.key === activeView,
-    );
+    const activeViewLabel =
+        LIST_VIEWS.find((view) => view.key === activeView)?.label ?? 'All Open Leads';
+    const sortLabel = LEAD_COLUMNS.find((column) => column.key === sort)?.label ?? 'Name';
+    const filterNames = [
+        (activeView === 'open' || activeView === 'sql' || stageFilter) && 'Lead Status',
+        (temperatureFilter || scoreFilter || activeView === 'hot_leads') && 'Lead Score',
+        ownerFilter && 'Owner',
+        sourceFilter && 'Lead Source',
+        industryFilter && 'Industry',
+        listFilter && 'List',
+    ].filter(Boolean);
+    const searching = Boolean(search.trim() || scoreFilter);
+    const itemCount = searching ? displayedLeads.length : (pagination?.total ?? displayedLeads.length);
+    const listMeta = [
+        `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
+        `Sorted by ${sortLabel}`,
+        `Filtered by ${activeView === 'my_leads' ? 'My leads' : 'All leads'}${
+            filterNames.length > 0 ? ` - ${filterNames.join(', ')}` : ''
+        }`,
+        `Updated ${updatedAgo}`,
+    ].join(' • ');
+    const viewModeItems = [
+        { label: 'Table', active: viewMode === 'table', onSelect: () => changeViewMode('table') },
+        { label: 'Kanban', active: viewMode === 'board', onSelect: () => changeViewMode('board') },
+        { label: 'Funnel', active: viewMode === 'funnel', onSelect: () => changeViewMode('funnel') },
+    ];
+    const groupButton =
+        'relative -ml-px inline-flex h-8 items-center border border-[var(--list-control)] bg-[var(--crm-surface)] px-4 text-[13px] font-semibold text-[var(--list-link)] transition first:ml-0 first:rounded-l-full hover:bg-[var(--list-hover)]';
 
     const aiSummaryBullets =
         aiInsights.length > 0
@@ -837,38 +938,195 @@ export default function LeadsIndex({
               ];
 
     return (
-        <AppLayout
-            title="Lead Management"
-            subtitle="Manage, prioritize, and convert prospects into customers."
-            headerIcon={<UserPlus className="h-4 w-4 text-white" />}
-            headerActions={
-                <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                        href="/reports"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        <FileBarChart2 className="h-3.5 w-3.5 text-[#102D84]" />
-                        View Analytics
-                    </Link>
-                    <a
-                        href="/leads/export.csv"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 text-[12.5px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        <Download className="h-3.5 w-3.5" />
-                        Export
-                    </a>
-                    {canMutate && (
-                        <SplitActionImportButton
-                            entity="leads"
-                            primaryLabel="Create Lead"
-                            onPrimaryClick={openCreateModal}
-                            heightClass="h-8"
-                        />
-                    )}
+        <AppLayout title="Leads" fullBleed>
+            <div className="crm-list-view flex flex-1 flex-col">
+                <div className="flex flex-col gap-3 px-2 pb-3 pt-[31px] sm:px-4 lg:flex-row lg:items-start lg:justify-between">
+                    <ListTitle
+                        views={LIST_VIEWS.map((view) => ({
+                            label: view.label,
+                            active: view.key === activeView,
+                            onSelect: () => handleSavedViewClick(view.key),
+                        }))}
+                        activeLabel={activeViewLabel}
+                        pinned={pinnedView === activeView}
+                        onPin={handlePinView}
+                        meta={listMeta}
+                    />
+
+                    <div className="flex min-w-0 flex-col gap-[31px] lg:items-end">
+                        <div className="flex max-w-full overflow-x-auto lg:overflow-visible">
+                            {canMutate && (
+                                <>
+                                    <button type="button" onClick={openCreateModal} className={groupButton}>
+                                        New
+                                    </button>
+                                    <SplitActionImportButton
+                                        entity="leads"
+                                        primaryLabel="New"
+                                        onPrimaryClick={openCreateModal}
+                                        renderTrigger={(openImport) => (
+                                            <button type="button" onClick={openImport} className={groupButton}>
+                                                Import
+                                            </button>
+                                        )}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            withSelection(() => {
+                                                setStartCampaign(false);
+                                                setGroupModalOpen(true);
+                                            })
+                                        }
+                                        className={`${groupButton} whitespace-nowrap`}
+                                    >
+                                        Add to an Actionable List
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            withSelection(() => {
+                                                setStartCampaign(true);
+                                                setGroupModalOpen(true);
+                                            })
+                                        }
+                                        className={`${groupButton} whitespace-nowrap`}
+                                    >
+                                        Add to Campaign
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => withSelection(() => setEmailModalOpen(true))}
+                                        className={`${groupButton} whitespace-nowrap`}
+                                    >
+                                        Send Email
+                                    </button>
+                                </>
+                            )}
+                            <ListMenu
+                                label="More actions"
+                                wrapperClassName={canMutate ? '-ml-px' : ''}
+                                items={[
+                                    { label: 'Export', href: '/leads/export.csv' },
+                                    { label: 'View Analytics', onSelect: () => router.visit('/reports') },
+                                ]}
+                                className={`inline-flex h-8 w-8 items-center justify-center border border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)] ${
+                                    canMutate ? 'rounded-r-full' : 'rounded-full'
+                                }`}
+                            >
+                                <Caret size={12} />
+                            </ListMenu>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1">
+                            <div className="relative w-full sm:w-[240px]">
+                                <Search
+                                    className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--list-muted)]"
+                                    strokeWidth={2.5}
+                                />
+                                <input
+                                    type="search"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') applyServerFilters({ search });
+                                    }}
+                                    aria-label="Search this list"
+                                    placeholder="Search this list..."
+                                    className="h-8 w-full rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] pl-8 pr-2 text-[13px] text-[var(--crm-text)] placeholder:text-[var(--list-muted)] focus:border-[var(--list-link)] focus:outline-none focus:ring-1 focus:ring-[var(--list-link)]"
+                                />
+                            </div>
+                            <ListMenu
+                                label="List view controls"
+                                items={[
+                                    {
+                                        label: showAllColumns ? 'Show fewer columns' : 'Show all columns',
+                                        onSelect: () => setShowAllColumns((prev) => !prev),
+                                    },
+                                    { label: 'Clear filters', onSelect: handleClearFilters },
+                                    { label: 'Export', href: '/leads/export.csv' },
+                                ]}
+                                className={`${roundButtonClass} w-11`}
+                            >
+                                <Settings className="h-4 w-4" strokeWidth={2.5} />
+                                <Caret size={8} />
+                            </ListMenu>
+                            <ListMenu label="Display as" items={viewModeItems} className={`${roundButtonClass} w-11`}>
+                                <Table2 className="h-4 w-4" strokeWidth={2.5} />
+                                <Caret size={8} />
+                            </ListMenu>
+                            <button
+                                type="button"
+                                onClick={() => router.reload()}
+                                aria-label="Refresh"
+                                title="Refresh"
+                                className={`${roundButtonClass} w-8`}
+                            >
+                                <RotateCw className="h-4 w-4" strokeWidth={2.5} />
+                            </button>
+                            <ListMenu
+                                label="Sort"
+                                items={LEAD_COLUMNS.map((column) => ({
+                                    label: column.label,
+                                    active: column.key === sort,
+                                    onSelect: () =>
+                                        handleSort(
+                                            column.key,
+                                            column.key === sort && dir === 'asc' ? 'desc' : 'asc',
+                                        ),
+                                }))}
+                                className={`${roundButtonClass} ml-1 w-8`}
+                            >
+                                <ArrowUpDown className="h-4 w-4" strokeWidth={2.5} />
+                            </ListMenu>
+                            {canMutate && (
+                                <button
+                                    type="button"
+                                    onClick={handleEditSelected}
+                                    aria-label="Edit selected lead"
+                                    title="Edit selected lead"
+                                    className={`${roundButtonClass} ml-1 w-8`}
+                                >
+                                    <Pencil className="h-3.5 w-3.5" fill="currentColor" />
+                                </button>
+                            )}
+                            <div className="ml-1 flex">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCharts((prev) => !prev)}
+                                    aria-pressed={showCharts}
+                                    aria-label="Show charts and insights"
+                                    title="Show charts and insights"
+                                    className={`${roundButtonClass} w-8 rounded-r-none ${showCharts ? '!bg-[var(--list-hover)]' : ''}`}
+                                >
+                                    <PieChart className="h-4 w-4" strokeWidth={2.5} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowFilters((prev) => !prev)}
+                                    aria-pressed={showFilters}
+                                    aria-label="Show filters"
+                                    title="Show filters"
+                                    className={`${roundButtonClass} -ml-px w-8 rounded-l-none ${showFilters ? '!bg-[var(--list-hover)]' : ''}`}
+                                >
+                                    <Filter className="h-4 w-4" fill="currentColor" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            }
-        >
-            <div className="space-y-4">
+
+                {notice && (
+                    <p
+                        role="status"
+                        className="mx-2 mb-3 rounded-lg border border-[var(--list-line)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] sm:mx-4"
+                    >
+                        {notice}
+                    </p>
+                )}
+
+                {showCharts && (
+                <div className="mb-3 space-y-3">
                 {/* 1. Primary 4-Card KPI Row + Expandable Secondary Metrics */}
                 <div className="space-y-2.5">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1136,100 +1394,18 @@ export default function LeadsIndex({
                     )}
                 </div>
 
-                {/* 3. Segment Selector (3 Primary Pills + More Segments Dropdown) */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {PRIMARY_SEGMENTS.map((view) => {
-                        const active = activeView === view.key;
-                        return (
-                            <button
-                                key={view.key}
-                                type="button"
-                                onClick={() => {
-                                    setMoreSegmentsOpen(false);
-                                    handleSavedViewClick(view.key);
-                                }}
-                                className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium transition ${
-                                    active
-                                        ? 'border-[#102D84] bg-[#102D84] text-white shadow-2xs'
-                                        : 'border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] hover:border-[#102D84]/30 hover:text-[var(--crm-text)]'
-                                }`}
-                            >
-                                {view.label}
-                            </button>
-                        );
-                    })}
-
-                    <div className="relative">
-                        <button
-                            type="button"
-                            onClick={() => setMoreSegmentsOpen((prev) => !prev)}
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-[12px] font-medium transition ${
-                                activeSecondarySegment
-                                    ? 'border-[#102D84] bg-[#102D84] text-white shadow-2xs'
-                                    : 'border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] hover:border-[#102D84]/30 hover:text-[var(--crm-text)]'
-                            }`}
-                        >
-                            <span>
-                                {activeSecondarySegment
-                                    ? activeSecondarySegment.label
-                                    : 'More Segments'}
-                            </span>
-                            <ChevronDown className="h-3.5 w-3.5" />
-                        </button>
-
-                        {moreSegmentsOpen && (
-                            <div className="absolute left-0 z-30 mt-1.5 w-56 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-1 shadow-lg">
-                                {SECONDARY_SEGMENTS.map((seg) => {
-                                    const active = activeView === seg.key;
-                                    return (
-                                        <button
-                                            key={seg.key}
-                                            type="button"
-                                            onClick={() => {
-                                                setMoreSegmentsOpen(false);
-                                                handleSavedViewClick(seg.key);
-                                            }}
-                                            className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[12.5px] font-medium transition ${
-                                                active
-                                                    ? 'bg-[#EEF4FF] text-[#102D84]'
-                                                    : 'text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
-                                            }`}
-                                        >
-                                            <span>{seg.label}</span>
-                                            {active && (
-                                                <CheckCircle2 className="h-3.5 w-3.5 text-[#102D84]" />
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
                 </div>
+                )}
 
-                {/* 4. Search & Clean Filters + Main View */}
-                <div className="polaris-card overflow-hidden">
-                    <div className="flex flex-col gap-3 border-b border-[var(--crm-border)] p-4">
-                        {/* Primary Filter Row: Search, Status, Owner, Source, More Filters, View Switch */}
-                        <div className="flex flex-wrap items-center justify-between gap-2.5">
-                            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-                                {/* Search */}
-                                <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-                                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
-                                    <input
-                                        type="text"
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                applyServerFilters({ search });
-                                            }
-                                        }}
-                                        placeholder="Search leads, companies, email..."
-                                        className="h-8 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-8 pr-3 text-[12.5px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[#102D84] focus:outline-none"
-                                    />
-                                </div>
-
+                {/* List */}
+                <div
+                    className={`flex flex-1 flex-col overflow-hidden rounded-t-[4px] rounded-b-lg border border-[var(--list-line)] ${
+                        viewMode === 'table' ? '' : 'bg-[var(--crm-surface)]'
+                    }`}
+                >
+                    {showFilters && (
+                    <div className="flex flex-col gap-3 border-b border-[var(--list-line)] bg-[var(--crm-surface)] p-3">
+                            <div className="flex flex-wrap items-center gap-2">
                                 {/* Status */}
                                 <select
                                     value={stageFilter}
@@ -1282,89 +1458,6 @@ export default function LeadsIndex({
                                         </option>
                                     ))}
                                 </select>
-
-                                {/* More Filters Toggle */}
-                                <button
-                                    type="button"
-                                    onClick={() => setShowMoreFilters((prev) => !prev)}
-                                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition ${
-                                        showMoreFilters || advancedFilterCount > 0
-                                            ? 'border-[#102D84]/40 bg-[#EEF4FF] text-[#102D84]'
-                                            : 'border-[var(--crm-border-strong)] bg-[var(--crm-surface)] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]'
-                                    }`}
-                                >
-                                    <Filter className="h-3.5 w-3.5" />
-                                    <span>More Filters</span>
-                                    {advancedFilterCount > 0 && (
-                                        <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#102D84] px-1 text-[10.5px] font-semibold text-white">
-                                            {advancedFilterCount}
-                                        </span>
-                                    )}
-                                    {showMoreFilters ? (
-                                        <ChevronUp className="h-3.5 w-3.5" />
-                                    ) : (
-                                        <ChevronDown className="h-3.5 w-3.5" />
-                                    )}
-                                </button>
-
-                                {hasActiveFilters && (
-                                    <button
-                                        type="button"
-                                        onClick={handleClearFilters}
-                                        className="text-[12px] font-medium text-[#102D84] hover:underline"
-                                    >
-                                        Reset filters
-                                    </button>
-                                )}
-                            </div>
-
-                            {/* View Switch: Table | Kanban | Funnel */}
-                            <div className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] p-0.5">
-                                <button
-                                    type="button"
-                                    onClick={() => setViewMode('table')}
-                                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition ${
-                                        viewMode === 'table'
-                                            ? 'bg-[#102D84] text-white'
-                                            : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
-                                    }`}
-                                >
-                                    <List className="h-3.5 w-3.5" />
-                                    Table
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setViewMode('board')}
-                                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition ${
-                                        viewMode === 'board'
-                                            ? 'bg-[#102D84] text-white'
-                                            : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
-                                    }`}
-                                >
-                                    <Kanban className="h-3.5 w-3.5" />
-                                    Kanban
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setViewMode('funnel')}
-                                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition ${
-                                        viewMode === 'funnel'
-                                            ? 'bg-[#102D84] text-white'
-                                            : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
-                                    }`}
-                                >
-                                    <BarChart3 className="h-3.5 w-3.5" />
-                                    Funnel
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Collapsible Secondary Filters: Temperature, Industry, Score, Lists */}
-                        {showMoreFilters && (
-                            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--crm-border)] pt-3">
-                                <span className="text-[11.5px] font-medium text-[var(--crm-text-muted)]">
-                                    Advanced:
-                                </span>
 
                                 <select
                                     value={temperatureFilter}
@@ -1429,9 +1522,18 @@ export default function LeadsIndex({
                                         ))}
                                     </select>
                                 )}
+                                {hasActiveFilters && (
+                                    <button
+                                        type="button"
+                                        onClick={handleClearFilters}
+                                        className="px-1 text-[13px] font-semibold text-[var(--list-link)] hover:underline"
+                                    >
+                                        Clear filters
+                                    </button>
+                                )}
                             </div>
-                        )}
                     </div>
+                    )}
 
                     {/* Bulk Actions Bar */}
                     {canMutate && selectedIds.length > 0 && (
@@ -1479,7 +1581,10 @@ export default function LeadsIndex({
                                 </select>
                                 <button
                                     type="button"
-                                    onClick={() => setGroupModalOpen(true)}
+                                    onClick={() => {
+                                        setStartCampaign(false);
+                                        setGroupModalOpen(true);
+                                    }}
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                 >
                                     <FolderPlus className="h-3.5 w-3.5" />
@@ -1720,12 +1825,12 @@ export default function LeadsIndex({
                     ) : (
                         /* VIEW 3: TABLE VIEW */
                         <>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-[13px]">
+                            <div className="relative overflow-x-auto">
+                                <table className="w-full min-w-[1180px] table-fixed text-left text-[13px] text-[var(--crm-text)]">
                                     <thead>
-                                        <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[11.5px] font-semibold uppercase tracking-wide text-[var(--crm-text-muted)]">
-                                            {canMutate && (
-                                                <th className="w-10 px-3 py-2.5 pl-4">
+                                        <tr className="border-b border-[var(--list-line)] text-[var(--list-muted)]">
+                                            <th scope="col" className="h-8 w-[92px] p-0 pl-[68px]">
+                                                {canMutate && (
                                                     <input
                                                         type="checkbox"
                                                         checked={
@@ -1735,143 +1840,116 @@ export default function LeadsIndex({
                                                             )
                                                         }
                                                         onChange={toggleSelectAllDisplayed}
+                                                        disabled={displayedLeads.length === 0}
                                                         aria-label="Select all leads"
+                                                        className="block h-4 w-4"
                                                     />
-                                                </th>
-                                            )}
-                                            <th className="px-3 py-2.5">Name</th>
-                                            <th className="px-3 py-2.5">Company</th>
-                                            <th className="px-3 py-2.5">Job Title</th>
-                                            <th className="px-3 py-2.5">Score / Temp</th>
-                                            <th className="px-3 py-2.5">Status</th>
-                                            <th className="px-3 py-2.5">Owner</th>
-                                            <th className="px-3 py-2.5">Source</th>
-                                            <th className="px-3 py-2.5 text-right">Pipeline Value</th>
-                                            <th className="px-3 py-2.5 text-right">Prob.</th>
-                                            <th className="px-3 py-2.5">Last Activity</th>
-                                            <th className="px-3 py-2.5">Created</th>
-                                            <th className="px-3 py-2.5 text-right">Actions</th>
+                                                )}
+                                            </th>
+                                            {LEAD_COLUMNS.map((column) => (
+                                                <ColumnHeader
+                                                    key={column.key}
+                                                    column={column}
+                                                    sort={sort}
+                                                    dir={dir}
+                                                    onSort={handleSort}
+                                                />
+                                            ))}
+                                            {showAllColumns &&
+                                                ['Title', 'Score', 'Source', 'Value', 'Probability', 'Last Activity'].map(
+                                                    (label) => (
+                                                        <th
+                                                            key={label}
+                                                            scope="col"
+                                                            className="h-8 truncate border-r border-[var(--list-line)] px-2 py-0 font-semibold"
+                                                        >
+                                                            {label}
+                                                        </th>
+                                                    ),
+                                                )}
+                                            <th scope="col" className="w-[52px] p-0">
+                                                <span className="sr-only">Actions</span>
+                                            </th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-[var(--crm-border)]">
-                                        {displayedLeads.length === 0 ? (
-                                            <tr>
-                                                <td
-                                                    colSpan={canMutate ? 13 : 12}
-                                                    className="px-4 py-12 text-center text-[13.5px] text-[var(--crm-text-muted)]"
-                                                >
-                                                    No leads match your current filters.
-                                                </td>
-                                            </tr>
-                                        ) : (
-                                            displayedLeads.map((lead) => {
+                                    <tbody className="divide-y divide-[var(--list-line)]">
+                                        {displayedLeads.map((lead, index) => {
                                                 const score = Math.max(
                                                     0,
                                                     Math.min(100, lead.lead_score ?? 50),
                                                 );
                                                 const temp = getTemperature(score);
-                                                const probability = getLeadProbability(lead);
+                                                const rowNumber =
+                                                    ((pagination?.current_page ?? 1) - 1) *
+                                                        (pagination?.per_page ?? 0) +
+                                                    index +
+                                                    1;
 
                                                 return (
                                                     <tr
                                                         key={lead.id}
-                                                        className="group transition hover:bg-[var(--crm-surface-muted)]/60"
+                                                        className="h-8 bg-[var(--crm-surface)] hover:bg-[var(--crm-surface-muted)] [&>td]:truncate [&>td]:px-2 [&>td]:py-1"
                                                     >
-                                                        {canMutate && (
-                                                            <td className="px-3 py-3 pl-4">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={selectedIds.includes(
-                                                                        lead.id,
-                                                                    )}
-                                                                    onChange={() =>
-                                                                        toggleSelectLead(lead.id)
-                                                                    }
-                                                                    aria-label={`Select ${lead.name}`}
-                                                                />
-                                                            </td>
-                                                        )}
-
-                                                        {/* Name -> /leads/{lead.id} */}
-                                                        <td className="px-3 py-3">
-                                                            <Link
-                                                                href={`/leads/${lead.id}`}
-                                                                className="font-semibold text-[var(--crm-text)] hover:text-[#102D84] hover:underline"
-                                                            >
-                                                                {lead.name}
-                                                            </Link>
-                                                            {lead.email && (
-                                                                <div className="mt-0.5 text-[11.5px] text-[var(--crm-text-muted)]">
-                                                                    {lead.email}
-                                                                </div>
-                                                            )}
-                                                        </td>
-
-                                                        {/* Company */}
-                                                        <td className="px-3 py-3">
-                                                            {lead.company ? (
-                                                                <Link
-                                                                    href={`/companies/${lead.company.id}`}
-                                                                    className="inline-flex items-center gap-1 font-medium text-[#102D84] hover:underline"
-                                                                >
-                                                                    <Building2 className="h-3.5 w-3.5 shrink-0" />
-                                                                    <span className="truncate max-w-[140px]">
-                                                                        {lead.company.name}
-                                                                    </span>
-                                                                </Link>
-                                                            ) : lead.company_name ? (
-                                                                <span className="inline-flex items-center gap-1 text-[var(--crm-text)]">
-                                                                    <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
-                                                                    <span className="truncate max-w-[140px]">
-                                                                        {lead.company_name}
-                                                                    </span>
+                                                        <td className="!px-0">
+                                                            <div className="flex items-center">
+                                                                <span className="w-[68px] pr-4 text-right text-[12px] text-[var(--list-muted)]">
+                                                                    {rowNumber}
                                                                 </span>
-                                                            ) : (
-                                                                <span className="text-[var(--crm-text-muted)]">
-                                                                    —
-                                                                </span>
-                                                            )}
-                                                        </td>
-
-                                                        {/* Job Title */}
-                                                        <td className="px-3 py-3 text-[12.5px] text-[var(--crm-text-muted)]">
-                                                            {lead.role_title || '—'}
-                                                        </td>
-
-                                                        {/* Lead Score + Temperature badge */}
-                                                        <td className="px-3 py-3">
-                                                            <div className="flex items-center gap-1.5">
-                                                                <span className="font-semibold tabular-nums text-[var(--crm-text)]">
-                                                                    {score}
-                                                                </span>
-                                                                {temp === 'hot' ? (
-                                                                    <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                                                                        <Flame className="h-3 w-3" />
-                                                                        Hot
-                                                                    </span>
-                                                                ) : temp === 'warm' ? (
-                                                                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                                                                        <Sun className="h-3 w-3" />
-                                                                        Warm
-                                                                    </span>
-                                                                ) : (
-                                                                    <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
-                                                                        <Snowflake className="h-3 w-3" />
-                                                                        Cold
-                                                                    </span>
+                                                                {canMutate && (
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={selectedIds.includes(lead.id)}
+                                                                        onChange={() => toggleSelectLead(lead.id)}
+                                                                        aria-label={`Select ${lead.name}`}
+                                                                        className="block h-4 w-4"
+                                                                    />
                                                                 )}
                                                             </div>
                                                         </td>
-
-                                                        {/* Status */}
-                                                        <td className="px-3 py-3">
-                                                            <LeadStatusBadge
-                                                                status={lead.lead_status}
-                                                            />
+                                                        <td>
+                                                            <Link
+                                                                href={`/leads/${lead.id}`}
+                                                                className="text-[var(--list-link)] hover:underline"
+                                                            >
+                                                                {lead.name}
+                                                            </Link>
                                                         </td>
-
-                                                        {/* Owner */}
-                                                        <td className="px-3 py-3 text-[12.5px] text-[var(--crm-text-muted)]">
+                                                        <td>
+                                                            {lead.company ? (
+                                                                <Link
+                                                                    href={`/companies/${lead.company.id}`}
+                                                                    className="text-[var(--list-link)] hover:underline"
+                                                                >
+                                                                    {lead.company.name}
+                                                                </Link>
+                                                            ) : (
+                                                                lead.company_name
+                                                            )}
+                                                        </td>
+                                                        <td>{lead.company?.state}</td>
+                                                        <td>
+                                                            {lead.phone && (
+                                                                <a
+                                                                    href={`tel:${lead.phone}`}
+                                                                    className="text-[var(--list-link)] hover:underline"
+                                                                >
+                                                                    {lead.phone}
+                                                                </a>
+                                                            )}
+                                                        </td>
+                                                        <td>
+                                                            {lead.email && (
+                                                                <a
+                                                                    href={`mailto:${lead.email}`}
+                                                                    className="text-[var(--list-link)] hover:underline"
+                                                                >
+                                                                    {lead.email}
+                                                                </a>
+                                                            )}
+                                                        </td>
+                                                        <td>{LEAD_STATUS_LABELS[lead.lead_status] ?? lead.lead_status}</td>
+                                                        <td>{formatDateShort(lead.created_at)}</td>
+                                                        <td>
                                                             {assigningLeadId === lead.id && canMutate ? (
                                                                 <select
                                                                     autoFocus
@@ -1902,133 +1980,70 @@ export default function LeadsIndex({
                                                                     ))}
                                                                 </select>
                                                             ) : (
-                                                                <span>{lead.owner?.name ?? '—'}</span>
+                                                                lead.owner?.name
                                                             )}
                                                         </td>
-
-                                                        {/* Lead Source */}
-                                                        <td className="px-3 py-3">
-                                                            {lead.source ? (
-                                                                <Badge variant="neutral" size="sm">
-                                                                    {lead.source.replace(/_/g, ' ')}
-                                                                </Badge>
-                                                            ) : (
-                                                                '—'
-                                                            )}
-                                                        </td>
-
-                                                        {/* Pipeline Value */}
-                                                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-[var(--crm-text)]">
-                                                            {lead.estimated_value
-                                                                ? formatCurrency(
-                                                                      lead.estimated_value,
-                                                                  )
-                                                                : '—'}
-                                                        </td>
-
-                                                        {/* Probability */}
-                                                        <td className="px-3 py-3 text-right tabular-nums text-[12.5px] text-[var(--crm-text-muted)]">
-                                                            {probability}%
-                                                        </td>
-
-                                                        {/* Last Activity */}
-                                                        <td className="px-3 py-3 text-[12px] text-[var(--crm-text-muted)]">
-                                                            <div className="flex items-center gap-1">
-                                                                <Activity className="h-3 w-3 shrink-0" />
-                                                                <span>
-                                                                    {formatDateShort(
-                                                                        lead.last_contacted_at,
-                                                                    )}
-                                                                </span>
-                                                            </div>
-                                                        </td>
-
-                                                        {/* Created Date */}
-                                                        <td className="px-3 py-3 text-[12px] text-[var(--crm-text-muted)]">
-                                                            {formatDateShort(lead.created_at)}
-                                                        </td>
-
-                                                        {/* Hover Quick Actions + Primary Actions */}
-                                                        <td className="px-3 py-3 text-right">
-                                                            <div className="inline-flex items-center gap-1">
-                                                                <Link
-                                                                    href={`/leads/${lead.id}`}
-                                                                    className="rounded p-1 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[#102D84]"
-                                                                    title="View Profile"
-                                                                >
-                                                                    <Eye className="h-3.5 w-3.5" />
-                                                                </Link>
-
-                                                                {canMutate && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            openConvertModal(lead)
-                                                                        }
-                                                                        className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#102D84] px-2 text-[11.5px] font-semibold text-white transition hover:bg-[#0B2060]"
-                                                                        title="Create Deal / Convert Lead"
-                                                                    >
-                                                                        <UserCheck className="h-3 w-3" />
-                                                                        Convert
-                                                                    </button>
-                                                                )}
-
-                                                                {canMutate && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            setCallingLead(
-                                                                                lead,
-                                                                            )
-                                                                        }
-                                                                        className="rounded p-1 text-emerald-600 hover:bg-emerald-500/10"
-                                                                        title={
-                                                                            lead.phone
-                                                                                ? `Call ${lead.phone}`
-                                                                                : 'Call / Log Call'
-                                                                        }
-                                                                    >
-                                                                        <Phone className="h-3.5 w-3.5" />
-                                                                    </button>
-                                                                )}
-
-                                                                {canMutate && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            openEditModal(lead)
-                                                                        }
-                                                                        className="rounded p-1 text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                                                        title="Edit lead"
-                                                                    >
-                                                                        <Edit2 className="h-3.5 w-3.5" />
-                                                                    </button>
-                                                                )}
-
-                                                                {canMutate && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            setDeletingLead(lead)
-                                                                        }
-                                                                        className="rounded p-1 text-[var(--crm-text-muted)] hover:bg-rose-500/10 hover:text-[#8E1F0B]"
-                                                                        title="Delete lead"
-                                                                    >
-                                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                                    </button>
-                                                                )}
-                                                            </div>
+                                                        {showAllColumns && (
+                                                            <>
+                                                                <td>{lead.role_title}</td>
+                                                                <td>
+                                                                    {score}{' '}
+                                                                    {temp === 'hot' ? 'Hot' : temp === 'warm' ? 'Warm' : 'Cold'}
+                                                                </td>
+                                                                <td className="capitalize">{lead.source?.replace(/_/g, ' ')}</td>
+                                                                <td>
+                                                                    {lead.estimated_value
+                                                                        ? formatCurrency(lead.estimated_value)
+                                                                        : ''}
+                                                                </td>
+                                                                <td>{getLeadProbability(lead)}%</td>
+                                                                <td>
+                                                                    {lead.last_contacted_at
+                                                                        ? formatDateShort(lead.last_contacted_at)
+                                                                        : ''}
+                                                                </td>
+                                                            </>
+                                                        )}
+                                                        <td className="!px-0 text-center">
+                                                            <ListMenu
+                                                                label={`Actions for ${lead.name}`}
+                                                                items={[
+                                                                    {
+                                                                        label: 'View',
+                                                                        onSelect: () => router.visit(`/leads/${lead.id}`),
+                                                                    },
+                                                                    ...(canMutate
+                                                                        ? [
+                                                                              { label: 'Edit', onSelect: () => openEditModal(lead) },
+                                                                              { label: 'Convert', onSelect: () => openConvertModal(lead) },
+                                                                              { label: 'Call', onSelect: () => setCallingLead(lead) },
+                                                                              { label: 'Change Owner', onSelect: () => setAssigningLeadId(lead.id) },
+                                                                              { label: 'Delete', danger: true, onSelect: () => setDeletingLead(lead) },
+                                                                          ]
+                                                                        : []),
+                                                                ]}
+                                                                className="inline-flex h-5 w-5 items-center justify-center rounded border border-[var(--list-line)] text-[var(--list-muted)] hover:text-[var(--list-link)]"
+                                                            >
+                                                                <Caret size={8} />
+                                                            </ListMenu>
                                                         </td>
                                                     </tr>
                                                 );
-                                            })
-                                        )}
+                                            })}
                                     </tbody>
                                 </table>
                             </div>
+                            {displayedLeads.length === 0 && (
+                                <LeadsEmptyState
+                                    filtered={hasActiveFilters}
+                                    canCreate={canMutate}
+                                    onCreate={openCreateModal}
+                                    onReset={handleClearFilters}
+                                />
+                            )}
 
                             {pagination && (pagination.last_page ?? 1) > 1 && (
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--crm-border)] px-4 py-2.5 text-[12px] text-[var(--crm-text-muted)]">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--list-line)] bg-[var(--crm-surface)] px-4 py-2 text-[12px] text-[var(--crm-text-muted)]">
                                     <span>
                                         Page {pagination.current_page ?? 1} of{' '}
                                         {pagination.last_page ?? 1} ({pagination.total ?? leadList.length}{' '}
@@ -2628,7 +2643,11 @@ export default function LeadsIndex({
                 selectedIds={selectedIds}
                 contactLists={contactLists}
                 defaultAudienceType="leads"
-                onSuccess={() => setSelectedIds([])}
+                onSuccess={() => {
+                    setSelectedIds([]);
+                    // A campaign is sent to a list, so pick that list there next.
+                    if (startCampaign) router.visit('/email-marketing/campaigns/create');
+                }}
             />
 
             {/* Quick Log Call / Note / Meeting Modal */}

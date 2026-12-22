@@ -20,6 +20,8 @@ interface SplitActionImportButtonProps {
     primaryLabel: string;
     onPrimaryClick: () => void;
     heightClass?: string;
+    /** Draw your own buttons instead of the split button. */
+    renderTrigger?: (openImport: () => void) => React.ReactNode;
 }
 
 const ENTITY_META: Record<
@@ -67,6 +69,7 @@ export default function SplitActionImportButton({
     primaryLabel,
     onPrimaryClick,
     heightClass = 'h-9',
+    renderTrigger,
 }: SplitActionImportButtonProps) {
     const meta = ENTITY_META[entity];
     const [menuOpen, setMenuOpen] = useState(false);
@@ -134,8 +137,17 @@ export default function SplitActionImportButton({
         }
     };
 
+    const openImport = () => {
+        setMenuOpen(false);
+        setFile(null);
+        setError(null);
+        setResult(null);
+        setImportOpen(true);
+    };
+
     return (
         <>
+            {renderTrigger ? renderTrigger(openImport) : (
             <div ref={containerRef} className="relative inline-flex">
                 <button
                     type="button"
@@ -170,13 +182,7 @@ export default function SplitActionImportButton({
                         </button>
                         <button
                             type="button"
-                            onClick={() => {
-                                setMenuOpen(false);
-                                setFile(null);
-                                setError(null);
-                                setResult(null);
-                                setImportOpen(true);
-                            }}
+                            onClick={openImport}
                             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                         >
                             <Upload className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
@@ -194,6 +200,7 @@ export default function SplitActionImportButton({
                     </div>
                 )}
             </div>
+            )}
 
             <Modal
                 open={importOpen}

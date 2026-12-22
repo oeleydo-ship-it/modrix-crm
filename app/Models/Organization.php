@@ -79,7 +79,7 @@ class Organization extends Model
         return [
             'preset' => 'polaris-classic',
             'mode' => 'light',
-            'sidebarBg' => '#102D84',
+            'sidebarBg' => '#002775',
             'sidebarText' => '#FFFFFF',
             'canvasBg' => '#F3F3F3',
             'cardBg' => '#FFFFFF',
@@ -97,12 +97,13 @@ class Organization extends Model
     {
         $saved = is_array($this->theme) ? array_filter($this->theme, fn ($v) => $v !== null && $v !== '') : [];
 
-        // Upgrade legacy unmodified default themes to the #102D84 Modrix Navy & Blue default
+        // Upgrade legacy unmodified default themes to the current navy default
         if (
             (($saved['preset'] ?? 'polaris-classic') === 'polaris-classic')
             && (
                 (($saved['sidebarBg'] ?? '#1A1A1A') === '#1A1A1A' && ($saved['primaryColor'] ?? '#303030') === '#303030')
                 || (($saved['sidebarBg'] ?? '') === '#032D60' && ($saved['primaryColor'] ?? '') === '#0176D3')
+                || (($saved['sidebarBg'] ?? '') === '#102D84' && ($saved['primaryColor'] ?? '') === '#102D84')
             )
         ) {
             return self::defaultTheme();

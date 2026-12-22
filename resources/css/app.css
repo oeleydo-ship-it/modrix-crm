@@ -75,7 +75,7 @@ table td,
     --crm-border-strong: #C9C7C5;
     --crm-text: #181818;
     --crm-text-muted: #444444;
-    --crm-sidebar-bg: #102D84;
+    --crm-sidebar-bg: #002775;
     --crm-sidebar-surface: #1A3FA6;
     --crm-sidebar-text: #FFFFFF;
     --crm-sidebar-muted: #C2D1F0;
@@ -131,6 +131,25 @@ table td,
 
 ::-webkit-scrollbar-thumb:hover {
     background: rgb(100 105 110 / 0.65);
+}
+
+/* Record list views */
+.crm-list-view {
+    --list-ink: #03234D;
+    --list-muted: #5C5C5C;
+    --list-link: #0250D9;
+    --list-line: #C9C9C9;
+    --list-control: #5C5C5C;
+    --list-hover: #EEF4FF;
+}
+
+[data-theme-mode="dark"] .crm-list-view {
+    --list-ink: var(--crm-text);
+    --list-muted: var(--crm-text-muted);
+    --list-link: #78B0FD;
+    --list-line: var(--crm-border-strong);
+    --list-control: var(--crm-border-strong);
+    --list-hover: var(--crm-surface-muted);
 }
 
 /* Polaris utility card & table helpers */

@@ -19,7 +19,7 @@ export const FONT_FAMILY_STACKS: Record<AdminThemeFontFamily, string> = {
 export const DEFAULT_ADMIN_THEME: AdminTheme = {
     preset: 'polaris-classic',
     mode: 'light',
-    sidebarBg: '#102D84',
+    sidebarBg: '#002775',
     sidebarText: '#FFFFFF',
     canvasBg: '#F3F3F3',
     cardBg: '#FFFFFF',
@@ -156,7 +156,8 @@ export function normalizeTheme(theme?: Partial<AdminTheme> | null): AdminTheme {
         theme &&
         (theme.preset === 'polaris-classic' || !theme.preset) &&
         ((theme.sidebarBg === '#1A1A1A' && theme.primaryColor === '#303030') ||
-            (theme.sidebarBg === '#032D60' && theme.primaryColor === '#0176D3'))
+            (theme.sidebarBg === '#032D60' && theme.primaryColor === '#0176D3') ||
+            (theme.sidebarBg === '#102D84' && theme.primaryColor === '#102D84'))
     ) {
         return { ...DEFAULT_ADMIN_THEME };
     }

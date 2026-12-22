@@ -42,6 +42,18 @@ class LeadController extends Controller
         'import',
     ];
 
+    /** Sortable list columns. Fixed SQL only: the request picks a key, never the SQL. */
+    private const SORT_COLUMNS = [
+        'name' => 'LOWER(contacts.name)',
+        'company' => "LOWER(COALESCE((SELECT companies.name FROM companies WHERE companies.id = contacts.company_id), contacts.company_name, ''))",
+        'state' => "LOWER(COALESCE((SELECT companies.state FROM companies WHERE companies.id = contacts.company_id), ''))",
+        'phone' => "COALESCE(contacts.phone, '')",
+        'email' => "LOWER(COALESCE(contacts.email, ''))",
+        'lead_status' => 'contacts.lead_status',
+        'created_at' => 'contacts.created_at',
+        'owner' => "LOWER(COALESCE((SELECT users.name FROM users WHERE users.id = contacts.owner_id), ''))",
+    ];
+
     public function index(Request $request): Response
     {
         $org = TenantContext::organization();
@@ -54,12 +66,16 @@ class LeadController extends Controller
         $listId = $request->query('list_id');
         $temperature = trim((string) $request->query('temperature', ''));
         $industry = trim((string) $request->query('industry', ''));
-        $view = trim((string) $request->query('view', 'all'));
+        // Asking for one status means any view, including disqualified leads.
+        $view = trim((string) $request->query('view', '')) ?: ($leadStatus !== '' ? 'all' : 'open');
+        $sort = (string) $request->query('sort', 'name');
+        $sort = array_key_exists($sort, self::SORT_COLUMNS) ? $sort : 'name';
+        $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
         $currentUserId = $request->user()?->id;
 
         $leadsQuery = Contact::query()
             ->with([
-                'company:id,name,domain,industry,location',
+                'company:id,name,domain,industry,location,state',
                 'owner:id,name,email,avatar_color',
                 'contactLists:id,name,color,audience_type',
                 'deals:id,contact_id,title,value,stage,probability,owner_id,expected_close_date',
@@ -93,6 +109,7 @@ class LeadController extends Controller
             ->when($industry !== '', fn ($q) => $q->whereHas('company', fn ($cq) => $cq->where('industry', $industry)))
             ->when($view !== '' && $view !== 'all', function ($q) use ($view, $currentUserId) {
                 match ($view) {
+                    'open' => $q->where('lead_status', '!=', 'churned'),
                     'my_leads' => $currentUserId ? $q->where('owner_id', $currentUserId) : $q,
                     'hot_leads' => $q->where('lead_score', '>=', 80),
                     'uncontacted' => $q->whereNull('last_contacted_at'),
@@ -107,7 +124,8 @@ class LeadController extends Controller
                     default => $q,
                 };
             })
-            ->latest('id');
+            ->orderByRaw(self::SORT_COLUMNS[$sort].' '.$dir)
+            ->orderByDesc('id');
 
         $leads = $leadsQuery->paginate(15)->withQueryString();
 
@@ -192,7 +210,9 @@ class LeadController extends Controller
                 'list_id' => $listId ? (string) $listId : '',
                 'temperature' => $temperature,
                 'industry' => $industry,
-                'view' => $view !== '' ? $view : 'all',
+                'view' => $view,
+                'sort' => $sort,
+                'dir' => $dir,
             ],
         ]);
     }
