@@ -62,13 +62,14 @@ import type {
     Company,
     Contact,
     DealStage,
-    LeadStatus,
     PageProps,
     Task,
     User,
 } from '@/types';
 import type { EmailTemplate } from '@/types/reports';
 import type { FileAttachmentRecord } from '@/types/records';
+import PersonFormModal from '@/Components/Contacts/PersonFormModal';
+import { websiteUrl } from '@/lib/website';
 
 export type LeadTemperature = 'hot' | 'warm' | 'cold';
 
@@ -398,64 +399,9 @@ export default function LeadShow({
         advance_to_contacted: false,
     });
 
-    // Full Edit Lead Modal Form
-    const editForm = useForm({
-        name: lead.name ?? '',
-        email: lead.email ?? '',
-        phone: lead.phone ?? '',
-        role_title: lead.role_title ?? '',
-        company_id: lead.company_id ? String(lead.company_id) : '',
-        owner_id: lead.owner_id ? String(lead.owner_id) : '',
-        lead_status: (lead.lead_status ?? 'new') as LeadStatus,
-        lead_score: String(score),
-        tags_text: (lead.tags ?? []).join(', '),
-        notes: lead.notes ?? '',
-    });
-
     useEffect(() => {
-        editForm.setData({
-            name: lead.name ?? '',
-            email: lead.email ?? '',
-            phone: lead.phone ?? '',
-            role_title: lead.role_title ?? '',
-            company_id: lead.company_id ? String(lead.company_id) : '',
-            owner_id: lead.owner_id ? String(lead.owner_id) : '',
-            lead_status: (lead.lead_status ?? 'new') as LeadStatus,
-            lead_score: String(Math.max(0, Math.min(100, lead.lead_score ?? 0))),
-            tags_text: (lead.tags ?? []).join(', '),
-            notes: lead.notes ?? '',
-        });
         setSelectedOwnerId(lead.owner_id ? String(lead.owner_id) : '');
     }, [lead]);
-
-    const handleEditSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!editForm.data.name.trim()) return;
-        const parsedTags = editForm.data.tags_text
-            .split(',')
-            .map((t) => t.trim())
-            .filter(Boolean);
-
-        router.put(
-            `/contacts/${lead.id}`,
-            {
-                name: editForm.data.name.trim(),
-                email: editForm.data.email || null,
-                phone: editForm.data.phone || null,
-                role_title: editForm.data.role_title || null,
-                company_id: editForm.data.company_id ? Number(editForm.data.company_id) : null,
-                owner_id: editForm.data.owner_id ? Number(editForm.data.owner_id) : null,
-                lead_status: editForm.data.lead_status,
-                lead_score: Number(editForm.data.lead_score) || 0,
-                tags: parsedTags,
-                notes: editForm.data.notes || null,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => setEditModalOpen(false),
-            },
-        );
-    };
 
     const handleDeleteLead = () => {
         setDeleting(true);
@@ -962,7 +908,7 @@ export default function LeadShow({
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <h1 className="!m-0 truncate text-[22px] !font-normal leading-[35px] !tracking-normal text-[var(--list-ink)] sm:text-[28px]">
-                                        {lead.name}
+                                        {[lead.salutation, lead.name].filter(Boolean).join(' ')}
                                     </h1>
                                     <TemperatureBadge temperature={intelligence.temperature} />
                                 </div>
@@ -1493,6 +1439,20 @@ export default function LeadShow({
                                 </div>
 
                                 {/* Source row */}
+                                {lead.website && (
+                                    <div className="flex min-w-0 items-center gap-2.5 py-1">
+                                        <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
+                                        <a
+                                            href={websiteUrl(lead.website)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            title="Website"
+                                            className="truncate text-[var(--list-link)] hover:underline"
+                                        >
+                                            {lead.website}
+                                        </a>
+                                    </div>
+                                )}
                                 <div className="flex items-center gap-2.5 py-0.5">
                                     <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
                                     <span className="truncate capitalize text-[var(--crm-text)]">
@@ -2663,150 +2623,14 @@ export default function LeadShow({
 
             {/* ==================== MODALS ==================== */}
 
-            {/* Edit Lead Modal */}
-            <Modal open={editModalOpen} onClose={() => setEditModalOpen(false)} maxWidth="lg" title={`Edit ${lead.name}`}>
-                <form onSubmit={handleEditSubmit} className="p-6">
-                    <h3 className="text-base font-semibold text-[var(--crm-text)]">Edit Lead</h3>
-                    <div className="mt-4 space-y-3">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label className={labelClass}>Full Name *</label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={editForm.data.name}
-                                    onChange={(e) => editForm.setData('name', e.target.value)}
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Role / Title</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.role_title}
-                                    onChange={(e) => editForm.setData('role_title', e.target.value)}
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label className={labelClass}>Email</label>
-                                <input
-                                    type="email"
-                                    value={editForm.data.email}
-                                    onChange={(e) => editForm.setData('email', e.target.value)}
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Phone</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.phone}
-                                    onChange={(e) => editForm.setData('phone', e.target.value)}
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label className={labelClass}>Company</label>
-                                <select
-                                    value={editForm.data.company_id}
-                                    onChange={(e) => editForm.setData('company_id', e.target.value)}
-                                    className={inputClass}
-                                >
-                                    <option value="">No company</option>
-                                    {companies.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={labelClass}>Owner</label>
-                                <select
-                                    value={editForm.data.owner_id}
-                                    onChange={(e) => editForm.setData('owner_id', e.target.value)}
-                                    className={inputClass}
-                                >
-                                    <option value="">Unassigned</option>
-                                    {members.map((m) => (
-                                        <option key={m.id} value={m.id}>
-                                            {m.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label className={labelClass}>Lead Status</label>
-                                <select
-                                    value={editForm.data.lead_status}
-                                    onChange={(e) =>
-                                        editForm.setData('lead_status', e.target.value as LeadStatus)
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="new">New</option>
-                                    <option value="contacted">Contacted</option>
-                                    <option value="qualified">Qualified</option>
-                                    <option value="customer">Customer</option>
-                                    <option value="churned">Churned</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className={labelClass}>Lead Score (0–100)</label>
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    value={editForm.data.lead_score}
-                                    onChange={(e) => editForm.setData('lead_score', e.target.value)}
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Tags (comma-separated)</label>
-                            <input
-                                type="text"
-                                placeholder="enterprise, inbound, Q4"
-                                value={editForm.data.tags_text}
-                                onChange={(e) => editForm.setData('tags_text', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Description / Notes</label>
-                            <textarea
-                                rows={3}
-                                value={editForm.data.notes}
-                                onChange={(e) => editForm.setData('notes', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-                    <div className="mt-5 flex justify-end gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setEditModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            className="rounded-lg bg-emerald-600 px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-emerald-700"
-                        >
-                            Save Changes
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+            {editModalOpen && (
+                <PersonFormModal
+                    person={lead}
+                    companies={companies}
+                    members={members}
+                    onClose={() => setEditModalOpen(false)}
+                />
+            )}
 
             {/* Delete Lead Confirmation Modal */}
             <Modal open={deleteModalOpen} onClose={() => setDeleteModalOpen(false)} maxWidth="sm" title="Delete Lead">

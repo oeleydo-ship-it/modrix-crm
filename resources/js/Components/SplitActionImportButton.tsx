@@ -39,7 +39,7 @@ const ENTITY_META: Record<
         importLabel: 'Import Leads (CSV)',
         endpoint: '/import/leads',
         modalTitle: 'Import Leads from CSV',
-        columnsHint: 'name, email, phone, role_title, company, lead_status (new/contacted/qualified), lead_score, tags, notes',
+        columnsHint: 'name, email, phone, role_title, company, lead_status (new/contacted/qualified), lead_score, tags, notes, salutation, website',
         sampleFilename: 'leads-sample.csv',
         sampleCsv:
             'name,email,phone,role_title,company,lead_status,lead_score,tags,notes\n"Jordan Lee","jordan@northstar.io","+1 555 0142","VP Operations","Northstar Labs","new",72,"inbound,enterprise","Requested demo"\n',
@@ -48,7 +48,7 @@ const ENTITY_META: Record<
         importLabel: 'Import Contacts (CSV)',
         endpoint: '/import/contacts',
         modalTitle: 'Import Contacts from CSV',
-        columnsHint: 'name, email, phone, role_title, company, lead_status, lead_score, tags, notes',
+        columnsHint: 'name, email, phone, role_title, company, lead_status, lead_score, tags, notes, salutation, website',
         sampleFilename: 'contacts-sample.csv',
         sampleCsv:
             'name,email,phone,role_title,company,lead_status,lead_score,tags,notes\n"Elena Rostova","elena@clientcorp.com","+1 555 0198","Head of IT","ClientCorp","customer",90,"vip","Primary stakeholder"\n',

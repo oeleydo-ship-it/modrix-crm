@@ -40,6 +40,7 @@ import {
     type EmailTemplateOption,
 } from '@/Components/EmailMarketing/BulkMarketingModals';
 import type { ContactListRecord } from '@/types/emailMarketing';
+import { WEBSITE_HINT, WEBSITE_PATTERN } from '@/lib/website';
 import type {
     Company,
     Contact,
@@ -126,6 +127,7 @@ const SHOWN_ERRORS = [
     'name',
     'company_id',
     'role_title',
+    'website',
     'property_role',
     'notes',
     'owner_id',
@@ -194,6 +196,8 @@ export default function ContactsIndex({
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
     const form = useForm({
+        salutation: '',
+        website: '',
         first_name: '',
         last_name: '',
         email: '',
@@ -281,6 +285,8 @@ export default function ContactsIndex({
     const openCreateModal = () => {
         setEditingContact(null);
         form.setData({
+            salutation: '',
+            website: '',
             first_name: '',
             last_name: '',
             email: '',
@@ -313,6 +319,8 @@ export default function ContactsIndex({
         setEditingContact(contact);
         form.setData({
             ...splitName(contact.name),
+            salutation: contact.salutation ?? '',
+            website: contact.website ?? '',
             email: contact.email ?? '',
             phone: contact.phone ?? '',
             role_title: contact.role_title ?? '',
@@ -382,6 +390,8 @@ export default function ContactsIndex({
             email: form.data.email || null,
             phone: form.data.phone || null,
             role_title: form.data.role_title || null,
+            salutation: form.data.salutation || null,
+            website: form.data.website.trim() || null,
             property_role: propertiesEnabled ? form.data.property_role || null : undefined,
             company_id: form.data.company_id ? Number(form.data.company_id) : null,
             owner_id: form.data.owner_id ? Number(form.data.owner_id) : null,
@@ -997,6 +1007,7 @@ export default function ContactsIndex({
             >
                 <FormSection title="About">
                     <NameFields
+                        salutation={form.data.salutation}
                         first={form.data.first_name}
                         last={form.data.last_name}
                         onChange={(key, value) => form.setData(key, value)}
@@ -1021,6 +1032,18 @@ export default function ContactsIndex({
                             type="text"
                             value={form.data.role_title}
                             onChange={(e) => form.setData('role_title', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Website" error={formErrors.website}>
+                        <input
+                            type="text"
+                            inputMode="url"
+                            pattern={WEBSITE_PATTERN}
+                            title={WEBSITE_HINT}
+                            maxLength={255}
+                            value={form.data.website}
+                            onChange={(e) => form.setData('website', e.target.value)}
                             className={recordInputClass}
                         />
                     </FormField>

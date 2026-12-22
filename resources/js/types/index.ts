@@ -218,6 +218,8 @@ export interface Contact {
     email: string | null;
     phone: string | null;
     role_title: string | null;
+    salutation?: string | null;
+    website?: string | null;
     property_role?: string | null;
     lead_score: number;
     lead_status: LeadStatus;

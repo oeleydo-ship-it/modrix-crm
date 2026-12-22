@@ -187,15 +187,35 @@ export function FormField({
     );
 }
 
+const SALUTATIONS = ['Mr.', 'Ms.', 'Mrs.', 'Dr.', 'Prof.', 'Mx.'];
+
+export function SalutationOptions({ value }: { value: string }) {
+    // An imported salutation that is not in the list stays selectable.
+    const options = value && !SALUTATIONS.includes(value) ? [...SALUTATIONS, value] : SALUTATIONS;
+
+    return (
+        <>
+            <option value="">--None--</option>
+            {options.map((option) => (
+                <option key={option} value={option}>
+                    {option}
+                </option>
+            ))}
+        </>
+    );
+}
+
 export function NameFields({
+    salutation,
     first,
     last,
     onChange,
     error,
 }: {
+    salutation: string;
     first: string;
     last: string;
-    onChange: (key: 'first_name' | 'last_name', value: string) => void;
+    onChange: (key: 'salutation' | 'first_name' | 'last_name', value: string) => void;
     error?: string;
 }) {
     return (
@@ -204,6 +224,15 @@ export function NameFields({
                 <span className="mr-0.5 text-[#BA0517] dark:text-[#FDA29B]">*</span>
                 Name
             </legend>
+            <FormField label="Salutation">
+                <select
+                    value={salutation}
+                    onChange={(e) => onChange('salutation', e.target.value)}
+                    className={recordInputClass}
+                >
+                    <SalutationOptions value={salutation} />
+                </select>
+            </FormField>
             <FormField label="First Name">
                 <input
                     type="text"

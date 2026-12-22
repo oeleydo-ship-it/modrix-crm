@@ -410,6 +410,8 @@ class ContactController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_title' => ['nullable', 'string', 'max:255'],
+            'salutation' => ['nullable', 'string', 'max:20'],
+            'website' => ['nullable', 'string', 'max:255', 'regex:'.Contact::WEBSITE_PATTERN],
             'property_role' => ['nullable', 'string', 'max:40'],
             'company_id' => [
                 'nullable',
@@ -477,6 +479,8 @@ class ContactController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_title' => ['nullable', 'string', 'max:255'],
+            'salutation' => ['nullable', 'string', 'max:20'],
+            'website' => ['nullable', 'string', 'max:255', 'regex:'.Contact::WEBSITE_PATTERN],
             'property_role' => ['nullable', 'string', 'max:40'],
             'company_name' => ['nullable', 'string', 'max:255'],
             'source' => ['nullable', 'string', 'max:60'],

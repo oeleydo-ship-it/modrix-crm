@@ -63,6 +63,7 @@ import {
     type EmailTemplateOption,
 } from '@/Components/EmailMarketing/BulkMarketingModals';
 import type { ContactListRecord } from '@/types/emailMarketing';
+import { WEBSITE_HINT, WEBSITE_PATTERN } from '@/lib/website';
 import type {
     Company,
     Contact,
@@ -282,6 +283,7 @@ const SHOWN_ERRORS = [
     'lead_status',
     'company_name',
     'role_title',
+    'website',
     'notes',
     'owner_id',
     'lead_score',
@@ -364,6 +366,8 @@ export default function LeadsIndex({
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
     const leadForm = useForm({
+        salutation: '',
+        website: '',
         first_name: '',
         last_name: '',
         email: '',
@@ -686,6 +690,8 @@ export default function LeadsIndex({
     const openCreateModal = () => {
         setEditingLead(null);
         leadForm.setData({
+            salutation: '',
+            website: '',
             first_name: '',
             last_name: '',
             email: '',
@@ -718,6 +724,8 @@ export default function LeadsIndex({
         setEditingLead(lead);
         leadForm.setData({
             ...splitName(lead.name),
+            salutation: lead.salutation ?? '',
+            website: lead.website ?? '',
             email: lead.email ?? '',
             phone: lead.phone ?? '',
             role_title: lead.role_title ?? '',
@@ -798,6 +806,8 @@ export default function LeadsIndex({
             email: leadForm.data.email || null,
             phone: leadForm.data.phone || null,
             role_title: leadForm.data.role_title || null,
+            salutation: leadForm.data.salutation || null,
+            website: leadForm.data.website.trim() || null,
             company_name: leadForm.data.company_name || null,
             company_id: leadForm.data.company_id
                 ? Number(leadForm.data.company_id)
@@ -2351,6 +2361,7 @@ export default function LeadsIndex({
                         </select>
                     </FormField>
                     <NameFields
+                        salutation={leadForm.data.salutation}
                         first={leadForm.data.first_name}
                         last={leadForm.data.last_name}
                         onChange={(key, value) => leadForm.setData(key, value)}
@@ -2369,6 +2380,18 @@ export default function LeadsIndex({
                             type="text"
                             value={leadForm.data.role_title}
                             onChange={(e) => leadForm.setData('role_title', e.target.value)}
+                            className={recordInputClass}
+                        />
+                    </FormField>
+                    <FormField label="Website" error={formErrors.website}>
+                        <input
+                            type="text"
+                            inputMode="url"
+                            pattern={WEBSITE_PATTERN}
+                            title={WEBSITE_HINT}
+                            maxLength={255}
+                            value={leadForm.data.website}
+                            onChange={(e) => leadForm.setData('website', e.target.value)}
                             className={recordInputClass}
                         />
                     </FormField>

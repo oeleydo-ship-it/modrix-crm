@@ -35,6 +35,7 @@ import {
     Users,
     Wrench,
     X,
+    Globe,
 } from 'lucide-react';
 import AppLayout, { openAiCopilot } from '@/Layouts/AppLayout';
 import CallDialerModal from '@/Components/CallDialerModal';
@@ -80,6 +81,8 @@ import type {
 import type { Property } from '@/types/properties';
 import type { EmailTemplate } from '@/types/reports';
 import type { Ticket } from '@/types/tickets';
+import PersonFormModal from '@/Components/Contacts/PersonFormModal';
+import { websiteUrl } from '@/lib/website';
 
 interface ContactShowProps {
     contact: Contact;
@@ -363,20 +366,6 @@ export default function ContactShow({
         body: '',
     });
 
-    const editForm = useForm({
-        name: contact.name ?? '',
-        email: contact.email ?? '',
-        phone: contact.phone ?? '',
-        role_title: contact.role_title ?? '',
-        property_role: contact.property_role ?? '',
-        company_id: contact.company_id ? String(contact.company_id) : '',
-        owner_id: contact.owner_id ? String(contact.owner_id) : '',
-        lead_status: contact.lead_status ?? 'new',
-        lead_score: String(contact.lead_score ?? 50),
-        tags_text: (contact.tags ?? []).join(', '),
-        notes: contact.notes ?? '',
-    });
-
     const buildInlineData = (c: Contact) => ({
         name: c.name ?? '',
         company_id: c.company_id ? String(c.company_id) : '',
@@ -620,40 +609,6 @@ export default function ContactShow({
                     );
                 },
                 onFinish: () => setPortalSaving(false),
-            },
-        );
-    };
-
-    const handleUpdateContact = (e: React.FormEvent) => {
-        e.preventDefault();
-        const tags = editForm.data.tags_text
-            .split(',')
-            .map((t) => t.trim())
-            .filter(Boolean);
-
-        router.put(
-            `/contacts/${contact.id}`,
-            {
-                name: editForm.data.name,
-                email: editForm.data.email || null,
-                phone: editForm.data.phone || null,
-                role_title: editForm.data.role_title || null,
-                property_role: showPropertiesField
-                    ? editForm.data.property_role || null
-                    : contact.property_role || null,
-                company_id: editForm.data.company_id
-                    ? Number(editForm.data.company_id)
-                    : null,
-                owner_id: editForm.data.owner_id
-                    ? Number(editForm.data.owner_id)
-                    : null,
-                lead_status: editForm.data.lead_status,
-                lead_score: Number(editForm.data.lead_score || 0),
-                tags,
-                notes: editForm.data.notes || null,
-            },
-            {
-                onSuccess: () => setEditOpen(false),
             },
         );
     };
@@ -945,7 +900,7 @@ export default function ContactShow({
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <h1 className="!m-0 truncate text-[22px] !font-normal leading-[35px] !tracking-normal text-[var(--list-ink)] sm:text-[28px]">
-                                        {contact.name}
+                                        {[contact.salutation, contact.name].filter(Boolean).join(' ')}
                                     </h1>
                                 </div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--crm-text-muted)]">
@@ -1489,6 +1444,21 @@ export default function ContactShow({
                                             </div>
                                         )}
                                     </div>
+
+                                    {contact.website && (
+                                        <div className="flex min-w-0 items-center gap-2.5 py-1">
+                                            <Globe className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
+                                            <a
+                                                href={websiteUrl(contact.website)}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                title="Website"
+                                                className="truncate text-[var(--list-link)] hover:underline"
+                                            >
+                                                {contact.website}
+                                            </a>
+                                        </div>
+                                    )}
 
                                     {/* Title / Role */}
                                     <div
@@ -3989,237 +3959,15 @@ export default function ContactShow({
                 </div>
             </div>
 
-            {/* Edit Contact Modal */}
-            <Modal
-                open={editOpen}
-                onClose={() => setEditOpen(false)}
-                title={`Edit ${contact.is_lead ? 'Lead' : 'Contact'}`}
-            >
-                <form onSubmit={handleUpdateContact} className="space-y-4">
-                    <div className="text-right text-[11px] text-[var(--crm-text-muted)]">
-                        <span className="text-rose-600">*</span> = Required
-                        Information
-                    </div>
-
-                    <div className="space-y-3">
-                        <div>
-                            <label className={labelClass}>
-                                <span className="text-rose-600">*</span> Name
-                            </label>
-                            <input
-                                type="text"
-                                required
-                                value={editForm.data.name}
-                                onChange={(e) =>
-                                    editForm.setData('name', e.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-
-                        <div>
-                            <label className={labelClass}>Account Name</label>
-                            <select
-                                value={editForm.data.company_id}
-                                onChange={(e) =>
-                                    editForm.setData(
-                                        'company_id',
-                                        e.target.value,
-                                    )
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">None</option>
-                                {companies.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className={labelClass}>Title</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.role_title}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'role_title',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>
-                                    Contact Owner
-                                </label>
-                                <select
-                                    value={editForm.data.owner_id}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'owner_id',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="">Unassigned</option>
-                                    {members.map((m) => (
-                                        <option key={m.id} value={m.id}>
-                                            {m.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className={labelClass}>Status</label>
-                                <select
-                                    value={editForm.data.lead_status}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'lead_status',
-                                            e.target.value as LeadStatus,
-                                        )
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="new">New</option>
-                                    <option value="contacted">Contacted</option>
-                                    <option value="qualified">Qualified</option>
-                                    <option value="customer">Customer</option>
-                                    <option value="churned">Churned</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className={labelClass}>Lead Score</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    value={editForm.data.lead_score}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'lead_score',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className={labelClass}>Phone</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.phone}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'phone',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Email</label>
-                                <input
-                                    type="email"
-                                    value={editForm.data.email}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'email',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-
-                        {showPropertiesField && (
-                            <div>
-                                <label className={labelClass}>
-                                    Property Role
-                                </label>
-                                <select
-                                    value={editForm.data.property_role}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'property_role',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="">None</option>
-                                    <option value="tenant">Tenant</option>
-                                    <option value="landlord">
-                                        Landlord / Owner
-                                    </option>
-                                    <option value="buyer">Buyer</option>
-                                    <option value="seller">Seller</option>
-                                    <option value="agent">Agent / Broker</option>
-                                </select>
-                            </div>
-                        )}
-
-                        <div>
-                            <label className={labelClass}>
-                                Tags (comma separated)
-                            </label>
-                            <input
-                                type="text"
-                                value={editForm.data.tags_text}
-                                onChange={(e) =>
-                                    editForm.setData(
-                                        'tags_text',
-                                        e.target.value,
-                                    )
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-
-                        <div>
-                            <label className={labelClass}>Description</label>
-                            <textarea
-                                rows={3}
-                                value={editForm.data.notes}
-                                onChange={(e) =>
-                                    editForm.setData('notes', e.target.value)
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 border-t border-[var(--crm-border)] pt-3">
-                        <button
-                            type="button"
-                            onClick={() => setEditOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            className="rounded-lg bg-emerald-600 px-5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-emerald-700"
-                        >
-                            Save
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+            {editOpen && (
+                <PersonFormModal
+                    person={contact}
+                    companies={companies}
+                    members={members}
+                    showPropertyRole={showPropertiesField}
+                    onClose={() => setEditOpen(false)}
+                />
+            )}
 
             {/* Delete Contact Confirmation Modal */}
             <Modal

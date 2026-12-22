@@ -178,4 +178,35 @@ class HomeAndContactListTest extends TestCase
         $this->put('/contacts/'.$lead->id, ['name' => 'Tom Long'])->assertSessionHasNoErrors();
         $this->assertSame('Acme Inc.', $lead->fresh()->company_name);
     }
+
+    public function test_salutation_and_website_are_saved_checked_and_exported(): void
+    {
+        foreach (['/leads', '/contacts'] as $url) {
+            $data = ['name' => 'Tom '.$url, 'salutation' => 'Dr.', 'website' => 'acme.example'];
+            $this->post($url, $data)->assertSessionHasNoErrors();
+            $person = Contact::withoutGlobalScopes()->where('name', 'Tom '.$url)->sole();
+            $this->assertSame(['Dr.', 'acme.example'], [$person->salutation, $person->website]);
+
+            foreach (['javascript:alert(1.2)', 'nodots', 'two words.example'] as $bad) {
+                $this->post($url, ['website' => $bad] + $data)->assertSessionHasErrors('website');
+            }
+
+            $this->put('/contacts/'.$person->id, ['name' => $person->name, 'website' => 'https://acme.example/a?b=1'])->assertSessionHasNoErrors();
+            $this->assertSame(['Dr.', 'https://acme.example/a?b=1'], [$person->fresh()->salutation, $person->fresh()->website]);
+            $this->assertStringContainsString('Dr.,https://acme.example/a?b=1', $this->get($url.'/export.csv')->assertOk()->streamedContent());
+        }
+    }
+
+    public function test_csv_import_keeps_salutation_and_website_and_refuses_unsafe_links(): void
+    {
+        $csv = "name,email,salutation,website\nAnn Lee,ann@acme.example,Dr.,acme.example\nBad Link,bad@acme.example,,javascript:alert(1.2)\n";
+
+        foreach (['leads', 'contacts'] as $type) {
+            $file = \Illuminate\Http\UploadedFile::fake()->createWithContent($type.'.csv', str_replace('acme.example,', $type.'.example,', $csv));
+            $this->postJson('/import/'.$type, ['file' => $file, 'duplicate_mode' => 'skip'])
+                ->assertOk()->assertJsonPath('imported', 1)->assertJsonCount(1, 'errors');
+            $ann = Contact::withoutGlobalScopes()->where('email', 'ann@'.$type.'.example')->sole();
+            $this->assertSame(['Dr.', 'acme.example'], [$ann->salutation, $ann->website]);
+        }
+    }
 }

@@ -12,15 +12,20 @@ class Contact extends Model
 {
     use BelongsToOrganization;
 
+    /** "example.com" or a full http(s) address; anything else could be an unsafe link. */
+    public const WEBSITE_PATTERN = '/^(https?:\/\/)?[^\s\/:]+\.\S+$/i';
+
     protected $fillable = [
         'org_id',
         'is_lead',
         'company_id',
         'company_name',
         'owner_id',
+        'salutation',
         'name',
         'email',
         'phone',
+        'website',
         'role_title',
         'property_role',
         'lead_score',

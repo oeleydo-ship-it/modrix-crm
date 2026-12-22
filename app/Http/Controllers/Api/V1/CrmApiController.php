@@ -81,6 +81,8 @@ class CrmApiController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_title' => ['nullable', 'string', 'max:255'],
+            'salutation' => ['nullable', 'string', 'max:20'],
+            'website' => ['nullable', 'string', 'max:255', 'regex:'.Contact::WEBSITE_PATTERN],
             'company_id' => [
                 'nullable',
                 'integer',

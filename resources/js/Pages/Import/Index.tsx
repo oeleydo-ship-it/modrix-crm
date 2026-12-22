@@ -79,6 +79,16 @@ const CONTACT_FIELDS: FieldDefinition[] = [
         label: 'Notes',
         aliases: ['notes', 'note', 'description'],
     },
+    {
+        key: 'salutation',
+        label: 'Salutation',
+        aliases: ['salutation', 'prefix'],
+    },
+    {
+        key: 'website',
+        label: 'Website',
+        aliases: ['website', 'url', 'web_site'],
+    },
 ];
 
 const COMPANY_FIELDS: FieldDefinition[] = [

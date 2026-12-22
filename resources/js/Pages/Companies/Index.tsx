@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import {
     Caret,
@@ -19,6 +19,8 @@ import type { ContactListRecord } from '@/types/emailMarketing';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import type { Company, PageProps } from '@/types';
+import { websiteUrl } from '@/lib/website';
+import CompanyFormModal, { SIZE_OPTIONS } from '@/Components/Companies/CompanyFormModal';
 
 type CompanyRow = Company & { labels?: string[] | null; contact_ids?: number[] };
 
@@ -74,17 +76,11 @@ function readPinnedView(): ViewKey {
     return LIST_VIEWS.find((item) => item.key === saved)?.key ?? 'all';
 }
 
-/** Address to open. Only web links: a saved "javascript:" value must not run. */
-function website(company: Company): string | undefined {
-    const value = (company.website || company.domain || '').trim();
-    if (!value) return undefined;
-    return /^https?:\/\//i.test(value) ? value : `https://${value}`;
-}
+const website = (company: Company) => websiteUrl(company.website || company.domain);
 
 const filterClass =
     'h-8 rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)]';
 
-const SIZE_OPTIONS = ['1-10', '11-50', '51-200', '201-1000', '1000+'];
 
 const formatCurrency = (value: number | string | null | undefined) => {
     const num = Number(value ?? 0);
@@ -139,28 +135,6 @@ export default function CompaniesIndex({
     const [modalOpen, setModalOpen] = useState(false);
     const [editingCompany, setEditingCompany] = useState<Company | null>(null);
     const [deletingCompany, setDeletingCompany] = useState<Company | null>(null);
-
-    const form = useForm({
-        name: '',
-        domain: '',
-        website: '',
-        phone: '',
-        email: '',
-        industry: '',
-        company_type: '',
-        size: '',
-        arr: '',
-        location: '',
-        address: '',
-        city: '',
-        state: '',
-        postal_code: '',
-        country: '',
-        tax_id: '',
-        linkedin_url: '',
-        founded_year: '',
-        description: '',
-    });
 
     const industries = useMemo(() => {
         const set = new Set<string>(propIndustries ?? []);
@@ -279,28 +253,6 @@ export default function CompaniesIndex({
 
     const openCreateModal = () => {
         setEditingCompany(null);
-        form.setData({
-            name: '',
-            domain: '',
-            website: '',
-            phone: '',
-            email: '',
-            industry: '',
-            company_type: '',
-            size: '',
-            arr: '',
-            location: '',
-            address: '',
-            city: '',
-            state: '',
-            postal_code: '',
-            country: '',
-            tax_id: '',
-            linkedin_url: '',
-            founded_year: '',
-            description: '',
-        });
-        form.clearErrors();
         setModalOpen(true);
     };
 
@@ -308,51 +260,7 @@ export default function CompaniesIndex({
 
     const openEditModal = (company: Company) => {
         setEditingCompany(company);
-        form.setData({
-            name: company.name ?? '',
-            domain: company.domain ?? '',
-            website: company.website ?? '',
-            phone: company.phone ?? '',
-            email: company.email ?? '',
-            industry: company.industry ?? '',
-            company_type: company.company_type ?? '',
-            size: company.size ?? '',
-            arr:
-                company.arr !== null && company.arr !== undefined
-                    ? String(company.arr)
-                    : '',
-            location: company.location ?? '',
-            address: company.address ?? '',
-            city: company.city ?? '',
-            state: company.state ?? '',
-            postal_code: company.postal_code ?? '',
-            country: company.country ?? '',
-            tax_id: company.tax_id ?? '',
-            linkedin_url: company.linkedin_url ?? '',
-            founded_year:
-                company.founded_year !== null && company.founded_year !== undefined
-                    ? String(company.founded_year)
-                    : '',
-            description: company.description ?? '',
-        });
-        form.clearErrors();
         setModalOpen(true);
-    };
-
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (editingCompany) {
-            form.put(`/companies/${editingCompany.id}`, {
-                onSuccess: () => setModalOpen(false),
-            });
-        } else {
-            form.post('/companies', {
-                onSuccess: () => {
-                    form.reset();
-                    setModalOpen(false);
-                },
-            });
-        }
     };
 
     const handleDelete = () => {
@@ -746,296 +654,13 @@ export default function CompaniesIndex({
                 </div>
             </div>
 
-            {/* Create / Edit Modal */}
-            <Modal
-                open={modalOpen}
-                onClose={() => setModalOpen(false)}
-                title={editingCompany ? 'Edit Company' : 'New Company'}
-                subtitle="Manage organization profile, website, office address, tax ID, and ARR metrics."
-                maxWidth="xl"
-            >
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
-                            <label className={labelClass}>Company Name *</label>
-                            <input
-                                type="text"
-                                required
-                                value={form.data.name}
-                                onChange={(e) => form.setData('name', e.target.value)}
-                                placeholder="Acme Cloud Inc."
-                                className={inputClass}
-                            />
-                            {form.errors.name && (
-                                <p className="mt-1 text-xs text-[#8E1F0B] dark:text-rose-400">
-                                    {form.errors.name}
-                                </p>
-                            )}
-                        </div>
-
-                        <div>
-                            <label className={labelClass}>Website URL</label>
-                            <input
-                                type="text"
-                                value={form.data.website}
-                                onChange={(e) => form.setData('website', e.target.value)}
-                                placeholder="https://acmecloud.io"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Primary Domain</label>
-                            <input
-                                type="text"
-                                value={form.data.domain}
-                                onChange={(e) =>
-                                    form.setData('domain', e.target.value)
-                                }
-                                placeholder="acmecloud.io"
-                                className={inputClass}
-                            />
-                        </div>
-
-                        <div>
-                            <label className={labelClass}>Office Phone</label>
-                            <input
-                                type="text"
-                                value={form.data.phone}
-                                onChange={(e) => form.setData('phone', e.target.value)}
-                                placeholder="+1 (415) 555-0190"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>General / Billing Email</label>
-                            <input
-                                type="email"
-                                value={form.data.email}
-                                onChange={(e) => form.setData('email', e.target.value)}
-                                placeholder="billing@acmecloud.io"
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className={labelClass}>Industry</label>
-                            <input
-                                type="text"
-                                value={form.data.industry}
-                                onChange={(e) =>
-                                    form.setData('industry', e.target.value)
-                                }
-                                placeholder="SaaS / FinTech"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Company Size</label>
-                            <select
-                                value={form.data.size}
-                                onChange={(e) =>
-                                    form.setData('size', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">Select...</option>
-                                {SIZE_OPTIONS.map((sz) => (
-                                    <option key={sz} value={sz}>
-                                        {sz}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>ARR (USD)</label>
-                            <input
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={form.data.arr}
-                                onChange={(e) => form.setData('arr', e.target.value)}
-                                placeholder="120000"
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    {propertiesEnabled && (
-                        <div>
-                            <label className={labelClass}>
-                                Property Entity Type
-                            </label>
-                            <select
-                                value={form.data.company_type}
-                                onChange={(e) =>
-                                    form.setData('company_type', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">None (Standard B2B)</option>
-                                <option value="landlord_entity">Landlord / Owner Entity</option>
-                                <option value="property_management">Property Management</option>
-                                <option value="brokerage">Real Estate Brokerage</option>
-                                <option value="developer">Developer</option>
-                                <option value="hoa_community">HOA / Community</option>
-                                <option value="maintenance_vendor">Maintenance Vendor</option>
-                                <option value="corporate_tenant">Corporate Tenant</option>
-                            </select>
-                        </div>
-                    )}
-
-                    {/* Office & Billing Address */}
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3.5 space-y-3">
-                        <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                            Office &amp; Billing Address
-                        </div>
-                        <div>
-                            <label className={labelClass}>Street / Office Address</label>
-                            <input
-                                type="text"
-                                value={form.data.address}
-                                onChange={(e) => form.setData('address', e.target.value)}
-                                placeholder="Level 24, Boulevard Plaza Tower 1 / 548 Market St, Suite 4200"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                            <div>
-                                <label className={labelClass}>City</label>
-                                <input
-                                    type="text"
-                                    value={form.data.city}
-                                    onChange={(e) => form.setData('city', e.target.value)}
-                                    placeholder="Dubai / San Francisco"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>State / Emirate</label>
-                                <input
-                                    type="text"
-                                    value={form.data.state}
-                                    onChange={(e) => form.setData('state', e.target.value)}
-                                    placeholder="Dubai / CA"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Postal / ZIP Code</label>
-                                <input
-                                    type="text"
-                                    value={form.data.postal_code}
-                                    onChange={(e) =>
-                                        form.setData('postal_code', e.target.value)
-                                    }
-                                    placeholder="00000 / 94104"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Country</label>
-                                <input
-                                    type="text"
-                                    value={form.data.country}
-                                    onChange={(e) =>
-                                        form.setData('country', e.target.value)
-                                    }
-                                    placeholder="United Arab Emirates"
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div>
-                                <label className={labelClass}>HQ Display Label</label>
-                                <input
-                                    type="text"
-                                    value={form.data.location}
-                                    onChange={(e) =>
-                                        form.setData('location', e.target.value)
-                                    }
-                                    placeholder="Dubai, UAE"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Tax ID / VAT / TRN</label>
-                                <input
-                                    type="text"
-                                    value={form.data.tax_id}
-                                    onChange={(e) => form.setData('tax_id', e.target.value)}
-                                    placeholder="TRN-100293847500003"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Founded Year</label>
-                                <input
-                                    type="number"
-                                    min="1800"
-                                    max="2100"
-                                    value={form.data.founded_year}
-                                    onChange={(e) =>
-                                        form.setData('founded_year', e.target.value)
-                                    }
-                                    placeholder="2020"
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>LinkedIn Page URL</label>
-                            <input
-                                type="text"
-                                value={form.data.linkedin_url}
-                                onChange={(e) =>
-                                    form.setData('linkedin_url', e.target.value)
-                                }
-                                placeholder="https://linkedin.com/company/acmecloud"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Company Overview / Notes</label>
-                            <input
-                                type="text"
-                                value={form.data.description}
-                                onChange={(e) =>
-                                    form.setData('description', e.target.value)
-                                }
-                                placeholder="Key account summary, products, or billing notes..."
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[12px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
-                        >
-                            {form.processing
-                                ? 'Saving...'
-                                : editingCompany
-                                  ? 'Save Changes'
-                                  : 'Create Company'}
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+            {modalOpen && (
+                <CompanyFormModal
+                    company={editingCompany}
+                    showEntityType={propertiesEnabled}
+                    onClose={() => setModalOpen(false)}
+                />
+            )}
 
             {/* Delete Confirmation Modal */}
             <Modal

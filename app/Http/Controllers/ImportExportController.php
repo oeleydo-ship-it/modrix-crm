@@ -28,6 +28,8 @@ class ImportExportController extends Controller
         'lead_score' => ['lead_score', 'score'],
         'tags' => ['tags', 'labels'],
         'notes' => ['notes', 'note', 'description'],
+        'salutation' => ['salutation', 'prefix'],
+        'website' => ['website', 'url', 'web_site'],
     ];
 
     private const COMPANY_ALIASES = [
@@ -95,6 +97,8 @@ class ImportExportController extends Controller
                 'notes',
                 'last_contacted_at',
                 'created_at',
+                'salutation',
+                'website',
             ]);
 
             foreach ($contacts as $contact) {
@@ -111,6 +115,8 @@ class ImportExportController extends Controller
                     $contact->notes ?? '',
                     $contact->last_contacted_at?->toIso8601String() ?? '',
                     $contact->created_at?->toIso8601String() ?? '',
+                    $contact->salutation ?? '',
+                    $contact->website ?? '',
                 ]);
             }
 
@@ -331,6 +337,17 @@ class ImportExportController extends Controller
                 $leadScore = (int) $leadScoreRaw;
             }
 
+            $website = trim((string) ($record['website'] ?? ''));
+            if ($website !== '' && (mb_strlen($website) > 255 || ! preg_match(Contact::WEBSITE_PATTERN, $website))) {
+                $errors[] = [
+                    'row' => $rowNumber,
+                    'message' => "Invalid website '{$website}'. Use an address such as example.com.",
+                    'values' => $record,
+                ];
+
+                continue;
+            }
+
             $companyName = mb_strtolower(trim((string) ($record['company'] ?? '')));
             $companyId = $companyName !== '' ? ($companiesByName[$companyName] ?? null) : null;
 
@@ -349,6 +366,8 @@ class ImportExportController extends Controller
                 'lead_score' => $leadScore,
                 'tags' => $tags,
                 'notes' => trim((string) ($record['notes'] ?? '')) ?: null,
+                'salutation' => mb_substr(trim((string) ($record['salutation'] ?? '')), 0, 20) ?: null,
+                'website' => $website ?: null,
             ];
 
             if ($email !== null && isset($existingByEmail[$email])) {

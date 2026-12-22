@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import Modal from '@/Components/Modal';
 import { LineItemEditor } from '@/Components/Invoicing/BillableHelpers';
 import type {
     Contact,
     Deal,
-    LeadStatus,
+    PageProps,
     PriorityLevel,
     Project,
     ProjectStatus,
@@ -14,6 +14,7 @@ import type {
 import type { ExpenseCategory } from '@/types/expenses';
 import type { LineItem } from '@/types/invoicing';
 import type { TicketCategory } from '@/types/tickets';
+import PersonFormModal from '@/Components/Contacts/PersonFormModal';
 
 export type ActiveCompanyModal =
     | null
@@ -56,40 +57,7 @@ export default function CompanyHubModals({
     members,
     defaultCurrency = 'USD',
 }: CompanyHubModalsProps) {
-    // 1. Contact Form
-    const contactForm = useForm({
-        company_id: companyId,
-        name: '',
-        email: '',
-        phone: '',
-        role_title: '',
-        owner_id: '',
-        lead_status: 'new' as LeadStatus,
-        lead_score: '50',
-        notes: '',
-    });
-
-    const handleContactSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        contactForm.transform((d) => ({
-            company_id: companyId,
-            name: d.name,
-            email: d.email || null,
-            phone: d.phone || null,
-            role_title: d.role_title || null,
-            owner_id: d.owner_id ? Number(d.owner_id) : null,
-            lead_status: d.lead_status,
-            lead_score: Number(d.lead_score || 50),
-            notes: d.notes || null,
-        }));
-        contactForm.post('/contacts', {
-            preserveScroll: true,
-            onSuccess: () => {
-                contactForm.reset();
-                onClose();
-            },
-        });
-    };
+    const { auth } = usePage<PageProps>().props;
 
     // 2. Quote State
     const [quoteDealId, setQuoteDealId] = useState('');
@@ -309,147 +277,16 @@ export default function CompanyHubModals({
 
     return (
         <>
-            {/* Add Contact */}
-            <Modal
-                open={activeModal === 'contact'}
-                onClose={onClose}
-                title="Add Contact"
-                subtitle={`Create a stakeholder under ${companyName}`}
-                maxWidth="lg"
-                footer={
-                    <>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            form="company-contact-form"
-                            disabled={contactForm.processing}
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
-                        >
-                            {contactForm.processing ? 'Saving...' : 'Create Contact'}
-                        </button>
-                    </>
-                }
-            >
-                <form
-                    id="company-contact-form"
-                    onSubmit={handleContactSubmit}
-                    className="space-y-4"
-                >
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Full Name *</label>
-                            <input
-                                type="text"
-                                required
-                                value={contactForm.data.name}
-                                onChange={(e) => contactForm.setData('name', e.target.value)}
-                                placeholder="e.g. Jordan Rivera"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Role / Title</label>
-                            <input
-                                type="text"
-                                value={contactForm.data.role_title}
-                                onChange={(e) =>
-                                    contactForm.setData('role_title', e.target.value)
-                                }
-                                placeholder="e.g. VP of Engineering"
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Email</label>
-                            <input
-                                type="email"
-                                value={contactForm.data.email}
-                                onChange={(e) => contactForm.setData('email', e.target.value)}
-                                placeholder="name@company.com"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Phone</label>
-                            <input
-                                type="text"
-                                value={contactForm.data.phone}
-                                onChange={(e) => contactForm.setData('phone', e.target.value)}
-                                placeholder="+1-555-0100"
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className={labelClass}>Lead Status</label>
-                            <select
-                                value={contactForm.data.lead_status}
-                                onChange={(e) =>
-                                    contactForm.setData(
-                                        'lead_status',
-                                        e.target.value as LeadStatus,
-                                    )
-                                }
-                                className={inputClass}
-                            >
-                                <option value="new">New</option>
-                                <option value="contacted">Contacted</option>
-                                <option value="qualified">Qualified</option>
-                                <option value="customer">Customer</option>
-                                <option value="churned">Churned</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Lead Score</label>
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={contactForm.data.lead_score}
-                                onChange={(e) =>
-                                    contactForm.setData('lead_score', e.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Owner</label>
-                            <select
-                                value={contactForm.data.owner_id}
-                                onChange={(e) =>
-                                    contactForm.setData('owner_id', e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                <option value="">Assign me</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label className={labelClass}>Notes</label>
-                        <textarea
-                            rows={2}
-                            value={contactForm.data.notes}
-                            onChange={(e) => contactForm.setData('notes', e.target.value)}
-                            className={textareaClass}
-                        />
-                    </div>
-                </form>
-            </Modal>
+            {activeModal === 'contact' && (
+                <PersonFormModal
+                    person={null}
+                    companyId={String(companyId)}
+                    companies={[{ id: companyId, name: companyName }]}
+                    members={members}
+                    currentUserId={auth.user?.id}
+                    onClose={onClose}
+                />
+            )}
 
             {/* New Quote */}
             <Modal

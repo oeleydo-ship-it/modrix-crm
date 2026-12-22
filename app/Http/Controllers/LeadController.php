@@ -318,6 +318,8 @@ class LeadController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_title' => ['nullable', 'string', 'max:255'],
+            'salutation' => ['nullable', 'string', 'max:20'],
+            'website' => ['nullable', 'string', 'max:255', 'regex:'.Contact::WEBSITE_PATTERN],
             'company_name' => ['nullable', 'string', 'max:255'],
             'company_id' => [
                 'nullable',
@@ -347,6 +349,8 @@ class LeadController extends Controller
             'email' => $validated['email'] ?? null,
             'phone' => $validated['phone'] ?? null,
             'role_title' => $validated['role_title'] ?? null,
+            'salutation' => $validated['salutation'] ?? null,
+            'website' => $validated['website'] ?? null,
             'company_name' => $validated['company_name'] ?? null,
             'company_id' => $validated['company_id'] ?? null,
             'owner_id' => $validated['owner_id'] ?? $request->user()->id,
@@ -794,6 +798,7 @@ class LeadController extends Controller
             fputcsv($handle, [
                 'name', 'email', 'phone', 'role_title', 'company',
                 'lead_status', 'lead_score', 'estimated_value', 'source', 'owner', 'created_at',
+                'salutation', 'website',
             ]);
             foreach ($leads as $lead) {
                 fputcsv($handle, [
@@ -808,6 +813,8 @@ class LeadController extends Controller
                     $lead->source,
                     $lead->owner?->name,
                     $lead->created_at?->toIso8601String(),
+                    $lead->salutation,
+                    $lead->website,
                 ]);
             }
             fclose($handle);

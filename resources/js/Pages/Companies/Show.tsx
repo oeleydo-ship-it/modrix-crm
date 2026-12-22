@@ -93,6 +93,7 @@ import type {
 } from '@/types/records';
 import type { Subscription } from '@/types/subscriptions';
 import type { Ticket } from '@/types/tickets';
+import CompanyFormModal from '@/Components/Companies/CompanyFormModal';
 
 type WorkspaceTabKey =
     | 'timeline'
@@ -281,13 +282,8 @@ function normalizeUrl(raw: string | null | undefined): string | null {
     return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
-const inputClass =
-    'h-10 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]';
-
 const inlineInputClass =
     'h-8 w-full rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600';
-
-const labelClass = 'mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]';
 
 export default function CompanyShow({
     company,
@@ -507,14 +503,6 @@ export default function CompanyShow({
     const handleTabChange = (tab: WorkspaceTabKey) => {
         setActiveTab(tab);
         syncTabToUrl(tab);
-    };
-
-    const handleUpdateCompany = (e: React.FormEvent) => {
-        e.preventDefault();
-        editForm.put(`/companies/${company.id}`, {
-            preserveScroll: true,
-            onSuccess: () => setEditOpen(false),
-        });
     };
 
     const handleDeleteCompany = () => {
@@ -4134,239 +4122,13 @@ export default function CompanyShow({
                 />
             )}
 
-            {/* Edit Company Modal */}
-            <Modal
-                open={editOpen}
-                onClose={() => setEditOpen(false)}
-                title="Edit Company"
-                subtitle="Update company website, office address, tax ID, and account details."
-                maxWidth="xl"
-            >
-                <form onSubmit={handleUpdateCompany} className="space-y-4">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
-                            <label className={labelClass}>Company Name *</label>
-                            <input
-                                type="text"
-                                required
-                                value={editForm.data.name}
-                                onChange={(e) => editForm.setData('name', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Website / Site URL</label>
-                            <input
-                                type="text"
-                                value={editForm.data.website}
-                                onChange={(e) => editForm.setData('website', e.target.value)}
-                                placeholder="https://codearena.dev"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Primary Domain</label>
-                            <input
-                                type="text"
-                                value={editForm.data.domain}
-                                onChange={(e) => editForm.setData('domain', e.target.value)}
-                                placeholder="codearena.dev"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Office Phone</label>
-                            <input
-                                type="text"
-                                value={editForm.data.phone}
-                                onChange={(e) => editForm.setData('phone', e.target.value)}
-                                placeholder="+971 4 555 0190"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Billing / General Email</label>
-                            <input
-                                type="email"
-                                value={editForm.data.email}
-                                onChange={(e) => editForm.setData('email', e.target.value)}
-                                placeholder="billing@codearena.dev"
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className={labelClass}>Industry</label>
-                            <input
-                                type="text"
-                                value={editForm.data.industry}
-                                onChange={(e) => editForm.setData('industry', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Company Size</label>
-                            <input
-                                type="text"
-                                value={editForm.data.size}
-                                onChange={(e) => editForm.setData('size', e.target.value)}
-                                placeholder="1-10 / 51-200"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>ARR (USD)</label>
-                            <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={editForm.data.arr}
-                                onChange={(e) => editForm.setData('arr', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    {/* Office & Billing Address */}
-                    <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3.5 space-y-3">
-                        <div className="text-[13px] font-semibold text-[var(--list-ink)]">
-                            Office &amp; Billing Address
-                        </div>
-                        <div>
-                            <label className={labelClass}>Street / Office Address</label>
-                            <input
-                                type="text"
-                                value={editForm.data.address}
-                                onChange={(e) => editForm.setData('address', e.target.value)}
-                                placeholder="Level 24, Boulevard Plaza Tower 1, Downtown"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                            <div>
-                                <label className={labelClass}>City</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.city}
-                                    onChange={(e) => editForm.setData('city', e.target.value)}
-                                    placeholder="Dubai"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>State / Emirate</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.state}
-                                    onChange={(e) => editForm.setData('state', e.target.value)}
-                                    placeholder="Dubai"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Postal / ZIP Code</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.postal_code}
-                                    onChange={(e) =>
-                                        editForm.setData('postal_code', e.target.value)
-                                    }
-                                    placeholder="00000"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Country</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.country}
-                                    onChange={(e) => editForm.setData('country', e.target.value)}
-                                    placeholder="United Arab Emirates"
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div>
-                                <label className={labelClass}>HQ Display Label</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.location}
-                                    onChange={(e) => editForm.setData('location', e.target.value)}
-                                    placeholder="Dubai, UAE"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Tax ID / VAT / TRN</label>
-                                <input
-                                    type="text"
-                                    value={editForm.data.tax_id}
-                                    onChange={(e) => editForm.setData('tax_id', e.target.value)}
-                                    placeholder="TRN-100293847500003"
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Founded Year</label>
-                                <input
-                                    type="number"
-                                    min="1800"
-                                    max="2100"
-                                    value={editForm.data.founded_year}
-                                    onChange={(e) =>
-                                        editForm.setData('founded_year', e.target.value)
-                                    }
-                                    placeholder="2020"
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>LinkedIn Page URL</label>
-                            <input
-                                type="text"
-                                value={editForm.data.linkedin_url}
-                                onChange={(e) => editForm.setData('linkedin_url', e.target.value)}
-                                placeholder="https://linkedin.com/company/codearena"
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Company Overview / Notes</label>
-                            <input
-                                type="text"
-                                value={editForm.data.description}
-                                onChange={(e) => editForm.setData('description', e.target.value)}
-                                placeholder="Account summary or billing notes..."
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setEditOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={editForm.processing}
-                            className="rounded-lg bg-emerald-600 px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-emerald-700"
-                        >
-                            Save Changes
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+            {editOpen && (
+                <CompanyFormModal
+                    company={company}
+                    showEntityType={showPropertyEntity}
+                    onClose={() => setEditOpen(false)}
+                />
+            )}
 
             {/* Delete Company Modal */}
             <Modal
