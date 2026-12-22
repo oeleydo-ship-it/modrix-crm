@@ -35,6 +35,9 @@ export function RecordFormModal({
     saving,
     errors,
     allowSaveAndNew,
+    submitLabel = 'Save',
+    canSubmit = true,
+    showRequiredNote = true,
     children,
 }: {
     open: boolean;
@@ -44,6 +47,9 @@ export function RecordFormModal({
     saving: boolean;
     errors: string[];
     allowSaveAndNew: boolean;
+    submitLabel?: string;
+    canSubmit?: boolean;
+    showRequiredNote?: boolean;
     children: React.ReactNode;
 }) {
     const formId = useId();
@@ -92,13 +98,13 @@ export function RecordFormModal({
                     <button
                         type="submit"
                         form={formId}
-                        disabled={saving}
+                        disabled={saving || !canSubmit}
                         onClick={() => {
                             addAnother.current = false;
                         }}
                         className={`${buttonClass} border-transparent bg-[var(--crm-primary)] text-[var(--crm-primary-fg)] hover:opacity-90`}
                     >
-                        Save
+                        {submitLabel}
                     </button>
                 </>
             }
@@ -112,13 +118,15 @@ export function RecordFormModal({
                 }}
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (!saving) onSubmit(addAnother.current);
+                    if (!saving && canSubmit) onSubmit(addAnother.current);
                 }}
                 className="-mx-4 -mt-1 space-y-4"
             >
-                <p className="px-2 text-right text-[12px] text-[var(--list-muted)]">
-                    <span className="text-[#BA0517] dark:text-[#FDA29B]">*</span> = Required Information
-                </p>
+                {showRequiredNote && (
+                    <p className="px-2 text-right text-[12px] text-[var(--list-muted)]">
+                        <span className="text-[#BA0517] dark:text-[#FDA29B]">*</span> = Required Information
+                    </p>
+                )}
                 {errors.length > 0 && (
                     <div
                         role="alert"

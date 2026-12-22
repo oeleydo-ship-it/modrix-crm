@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Company;
+use App\Models\Contact;
 use App\Models\ContactList;
 use App\Models\FileAttachment;
 use App\Models\RecentView;
 use App\Models\Task;
 use App\Services\AuditService;
 use App\Support\TenantContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -468,6 +470,73 @@ class CompanyController extends Controller
             'founded_year' => ['nullable', 'integer', 'min:1800', 'max:2100'],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);
+    }
+
+    /** Contacts and leads that can still be linked to this company; people without a company come first. */
+    public function availableContacts(Request $request, Company $company): JsonResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'kind' => ['nullable', 'in:all,contacts,leads'],
+        ]);
+        $search = trim((string) ($validated['search'] ?? ''));
+        $kind = $validated['kind'] ?? 'all';
+        $limit = 50;
+
+        $people = Contact::query()
+            ->with('company:id,name')
+            ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', '!=', $company->id))
+            ->when($kind !== 'all', fn ($q) => $q->where('is_lead', $kind === 'leads'))
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.mb_strtolower($search).'%';
+                $q->where(fn ($sub) => $sub
+                    ->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw("LOWER(COALESCE(email, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(company_name, '')) LIKE ?", [$like])
+                    ->orWhereHas('company', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like])));
+            })
+            ->orderByRaw('CASE WHEN company_id IS NULL THEN 0 ELSE 1 END')
+            ->orderByRaw('LOWER(name)')
+            ->orderBy('id')
+            ->limit($limit + 1)
+            ->get();
+
+        return response()->json([
+            'people' => $people->take($limit)->map(fn (Contact $person) => [
+                'id' => $person->id,
+                'name' => $person->name,
+                'email' => $person->email,
+                'phone' => $person->phone,
+                'is_lead' => $person->is_lead,
+                'company' => $person->company?->only(['id', 'name']),
+            ])->values(),
+            'more' => $people->count() > $limit,
+        ]);
+    }
+
+    public function addContacts(Request $request, Company $company, AuditService $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+        ]);
+
+        // The workspace scope keeps other workspaces' people out.
+        $people = Contact::query()->whereKey($validated['ids'])->get();
+        if ($people->isEmpty()) {
+            return redirect()->back()->with('error', 'The chosen contacts no longer exist.');
+        }
+
+        $people->each(fn (Contact $person) => $person->update(['company_id' => $company->id]));
+        $audit->record('company.contacts_added', 'company', $company->id, [
+            'name' => $company->name,
+            'contact_ids' => $people->modelKeys(),
+        ]);
+
+        $who = $people->count() === 1 ? $people->first()->name : "{$people->count()} people";
+
+        return redirect()->back()->with('success', "{$who} added to {$company->name}.");
     }
 
     public function destroy(Company $company, AuditService $audit): RedirectResponse

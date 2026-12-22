@@ -71,6 +71,7 @@ export default function PersonFormModal({
     companyId = '',
     currentUserId,
     showPropertyRole = false,
+    onAddExisting,
     onClose,
 }: {
     person: Contact | null;
@@ -80,6 +81,8 @@ export default function PersonFormModal({
     companyId?: string;
     currentUserId?: number;
     showPropertyRole?: boolean;
+    /** Offers to choose someone who is already in the workspace instead. */
+    onAddExisting?: () => void;
     onClose: () => void;
 }) {
     const kind = person?.is_lead ? 'Lead' : 'Contact';
@@ -142,6 +145,18 @@ export default function PersonFormModal({
             errors={otherErrors}
             allowSaveAndNew={!person}
         >
+            {onAddExisting && (
+                <p className="px-3 text-[13px] text-[var(--crm-text)] sm:px-8">
+                    Already in your workspace?{' '}
+                    <button
+                        type="button"
+                        onClick={onAddExisting}
+                        className="font-semibold text-[var(--list-link)] hover:underline"
+                    >
+                        Add an existing contact or lead
+                    </button>
+                </p>
+            )}
             <FormSection title="About">
                 {person?.is_lead && status}
                 <NameFields

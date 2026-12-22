@@ -1864,21 +1864,31 @@ export default function CompanyShow({
                                         count={contacts.length}
                                         action={
                                             canMutate && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setActiveModal('contact')}
-                                                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-emerald-700"
-                                                >
-                                                    <Plus className="h-3.5 w-3.5" />
-                                                    Add Contact
-                                                </button>
+                                                <div className="flex flex-wrap justify-end gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActiveModal('existing-contact')}
+                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
+                                                    >
+                                                        <Users className="h-3.5 w-3.5" />
+                                                        Add Existing
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActiveModal('contact')}
+                                                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-emerald-700"
+                                                    >
+                                                        <Plus className="h-3.5 w-3.5" />
+                                                        Add Contact
+                                                    </button>
+                                                </div>
                                             )
                                         }
                                     />
                                     {contacts.length === 0 ? (
                                         <EmptyPanel
                                             message="No contacts linked to this company yet."
-                                            hint="Add stakeholders, buyers, or technical leads."
+                                            hint="Add a new contact, or choose existing contacts and leads."
                                         />
                                     ) : (
                                         <div className="overflow-x-auto">
@@ -1901,11 +1911,16 @@ export default function CompanyShow({
                                                         >
                                                             <td className="px-4 py-3 font-medium">
                                                                 <Link
-                                                                    href={`/contacts/${contact.id}`}
+                                                                    href={`/${contact.is_lead ? 'leads' : 'contacts'}/${contact.id}`}
                                                                     className="text-[var(--list-link)] hover:underline"
                                                                 >
                                                                     {contact.name}
                                                                 </Link>
+                                                                {contact.is_lead && (
+                                                                    <span className="ml-2 rounded-full border border-[var(--crm-border)] px-2 py-0.5 text-[12px] font-normal text-[var(--crm-text)]">
+                                                                        Lead
+                                                                    </span>
+                                                                )}
                                                             </td>
                                                             <td className="px-4 py-3 text-[var(--crm-text-muted)]">
                                                                 {contact.role_title || '—'}
@@ -4112,6 +4127,7 @@ export default function CompanyShow({
                 <CompanyHubModals
                     activeModal={activeModal}
                     onClose={() => setActiveModal(null)}
+                    onAddExistingContact={() => setActiveModal('existing-contact')}
                     companyId={company.id}
                     companyName={company.name}
                     contacts={contacts}

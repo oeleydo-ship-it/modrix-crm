@@ -13,12 +13,14 @@ import type {
 import type { ExpenseCategory } from '@/types/expenses';
 import type { LineItem } from '@/types/invoicing';
 import type { TicketCategory } from '@/types/tickets';
+import AddExistingContactsModal from '@/Components/Companies/AddExistingContactsModal';
 import PersonFormModal from '@/Components/Contacts/PersonFormModal';
 import ProjectFormModal from '@/Components/Projects/ProjectFormModal';
 
 export type ActiveCompanyModal =
     | null
     | 'contact'
+    | 'existing-contact'
     | 'quote'
     | 'invoice'
     | 'project'
@@ -29,6 +31,7 @@ export type ActiveCompanyModal =
 interface CompanyHubModalsProps {
     activeModal: ActiveCompanyModal;
     onClose: () => void;
+    onAddExistingContact: () => void;
     companyId: number;
     companyName: string;
     contacts: Contact[];
@@ -49,6 +52,7 @@ const labelClass = 'mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]'
 export default function CompanyHubModals({
     activeModal,
     onClose,
+    onAddExistingContact,
     companyId,
     companyName,
     contacts,
@@ -248,8 +252,13 @@ export default function CompanyHubModals({
                     companies={[{ id: companyId, name: companyName }]}
                     members={members}
                     currentUserId={auth.user?.id}
+                    onAddExisting={onAddExistingContact}
                     onClose={onClose}
                 />
+            )}
+
+            {activeModal === 'existing-contact' && (
+                <AddExistingContactsModal companyId={companyId} companyName={companyName} onClose={onClose} />
             )}
 
             {/* New Quote */}

@@ -78,6 +78,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/companies', [CompanyController::class, 'store'])->name('companies.store');
             Route::post('/companies/labels', [CompanyController::class, 'updateLabels'])->name('companies.labels');
             Route::put('/companies/{company}', [CompanyController::class, 'update'])->name('companies.update');
+            Route::get('/companies/{company}/available-contacts', [CompanyController::class, 'availableContacts'])->whereNumber('company')->name('companies.available-contacts');
+            Route::post('/companies/{company}/contacts', [CompanyController::class, 'addContacts'])->whereNumber('company')->name('companies.contacts.store');
             Route::delete('/companies/{company}', [CompanyController::class, 'destroy'])->name('companies.destroy');
 
             Route::post('/leads', [LeadController::class, 'store'])->name('leads.store');

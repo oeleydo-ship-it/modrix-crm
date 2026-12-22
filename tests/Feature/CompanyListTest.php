@@ -42,6 +42,42 @@ class CompanyListTest extends TestCase
         return array_column($this->get('/companies'.$query)->assertOk()->inertiaProps('companies.data'), 'name');
     }
 
+    public function test_existing_contacts_and_leads_can_be_added_to_a_company(): void
+    {
+        $company = $this->make(Company::class, ['name' => 'Orbit']);
+        $rival = $this->make(Company::class, ['name' => 'Rival']);
+        $linked = $this->make(Contact::class, ['name' => 'Already Here', 'company_id' => $company->id]);
+        $moving = $this->make(Contact::class, ['name' => 'Amy Mover', 'company_id' => $rival->id]);
+        $lead = $this->make(Contact::class, ['name' => 'Zoe Lead', 'is_lead' => true, 'email' => 'zoe@example.test']);
+        $other = Organization::create(['name' => 'Other', 'slug' => 'other', 'plan' => 'pro']);
+        $foreign = $this->make(Contact::class, ['name' => 'Foreign'], $other);
+        $foreignCompany = $this->make(Company::class, ['name' => 'Foreign Co'], $other);
+
+        $list = fn (string $query = '') => array_column(
+            $this->getJson("/companies/{$company->id}/available-contacts{$query}")->assertOk()->json('people'),
+            'name'
+        );
+        $this->assertSame(['Zoe Lead', 'Amy Mover'], $list());
+        $this->assertSame(['Zoe Lead'], $list('?kind=leads'));
+        $this->assertSame(['Amy Mover'], $list('?kind=contacts'));
+        $this->assertSame(['Amy Mover'], $list('?search=rival'));
+        $this->assertSame(['Zoe Lead'], $list('?search=ZOE@'));
+
+        $this->post("/companies/{$company->id}/contacts", ['ids' => [$lead->id, $moving->id, $foreign->id]])
+            ->assertSessionHas('success', '2 people added to Orbit.');
+        $this->assertSame([$company->id, $company->id], [$lead->refresh()->company_id, $moving->refresh()->company_id]);
+        $this->assertTrue($lead->is_lead);
+        $this->assertNull(Contact::withoutGlobalScopes()->find($foreign->id)->company_id);
+
+        $this->post("/companies/{$company->id}/contacts", ['ids' => [$foreign->id]])->assertSessionHas('error');
+        $this->post("/companies/{$company->id}/contacts", ['ids' => []])->assertSessionHasErrors('ids');
+        $this->get("/companies/{$foreignCompany->id}/available-contacts")->assertNotFound();
+        $this->post("/companies/{$foreignCompany->id}/contacts", ['ids' => [$linked->id]])->assertNotFound();
+
+        $this->user->organizations()->updateExistingPivot($this->org->id, ['role' => 'viewer']);
+        $this->post("/companies/{$company->id}/contacts", ['ids' => [$linked->id]])->assertForbidden();
+    }
+
     public function test_list_sorts_by_known_columns_only(): void
     {
         $this->make(Company::class, ['name' => 'beta', 'city' => 'Austin']);
