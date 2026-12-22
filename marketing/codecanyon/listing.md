@@ -129,6 +129,13 @@ To charge your own customers for access to ModrixCRM as a SaaS, purchase the **E
 
 ### Changelog
 
+**Version 1.0.1 (22 December 2026)**
+- Security update: safer sign-in, registration and password reset
+- Limits on repeated attempts for sign-in, two-factor, registration and client portal
+- Two-factor codes are also required for Google and Microsoft sign-in
+- Stronger password rules, and other devices are signed out when a password changes
+- The "Allow registration" switch is now enforced
+
 **Version 1.0.0 (6 December 2026)**
 - Initial release
 
@@ -138,7 +145,7 @@ crm, saas, laravel, react, invoice, project management, helpdesk, booking, live 
 
 ## Message to the reviewer (CodeCanyon "Comments" field)
 
-Hello, and thank you for reviewing ModrixCRM 1.0.0.
+Hello, and thank you for reviewing ModrixCRM 1.0.1.
 
 ModrixCRM is a multi-tenant SaaS CRM built with Laravel 13 (PHP 8.3+), React 19, TypeScript and Inertia. It can run as a SaaS (Super Admin, workspaces, plans, subdomains and custom domains) or as a CRM for a single company.
 

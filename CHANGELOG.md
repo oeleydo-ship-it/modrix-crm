@@ -2,7 +2,7 @@
 
 All notable changes to ModrixCRM are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-22
 
 ### Security
 

@@ -135,7 +135,7 @@ td code{white-space:nowrap}
 <aside class="side" id="side">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">M</div>
-    <div><b>ModrixCRM</b><span>Documentation · v1.0.0</span></div>
+    <div><b>ModrixCRM</b><span>Documentation · v1.0.1</span></div>
   </div>
   <div class="find">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -288,7 +288,7 @@ td code{white-space:nowrap}
 <section class="tab" id="package" data-group="Getting started">
   <h1>What’s in the download</h1>
   <p class="lede">Unzip the file you downloaded from CodeCanyon. You will see:</p>
-  <pre><code>modrixcrm-codecanyon-v1.0.0/
+  <pre><code>modrixcrm-codecanyon-v1.0.1/
 ├── documentation/      ← this guide (open index.html)
 ├── upload/             ← the application: upload its CONTENTS to your server
 │   ├── app/  bootstrap/  config/  database/  deploy/
@@ -922,6 +922,20 @@ php artisan modrix:package            # dist/modrixcrm-codecanyon-v1.1.0.zip</co
 
 <section class="tab" id="changelog" data-group="Help">
   <h1>Changelog</h1>
+  <h3>Version 1.0.1 · 22 December 2026</h3>
+  <ul>
+    <li>Sign-in, two-factor, registration, password reset and client portal forms now limit repeated attempts.</li>
+    <li>Google and Microsoft sign-in ask for the two-factor code, and only accept email addresses the provider has verified.</li>
+    <li>Password reset links are always built from <code>APP_URL</code>. Check that it is correct before updating.</li>
+    <li>"Forgot password" gives the same answer whether or not the account exists.</li>
+    <li>Changing or resetting a password signs out every other device and emails the account owner.</li>
+    <li>Suspended users can no longer sign in with a password.</li>
+    <li>Two-factor codes work once, and the code step expires after 10 minutes.</li>
+    <li>New passwords need at least 10 characters with a letter and a number; common passwords are refused. Existing passwords keep working.</li>
+    <li>The "Allow registration" switch in Super Admin is now enforced.</li>
+    <li>Sign-in pages cannot be framed or cached, and session cookies are marked secure on HTTPS.</li>
+    <li>New optional <code>TRUSTED_PROXIES</code> setting for sites behind a load balancer or Cloudflare.</li>
+  </ul>
   <h3>Version 1.0.0 · 6 December 2026</h3>
   <ul>
     <li>Initial release.</li>
