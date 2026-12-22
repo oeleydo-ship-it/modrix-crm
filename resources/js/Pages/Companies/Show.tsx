@@ -706,24 +706,28 @@ export default function CompanyShow({
             <Head title={company.name} />
             <div className="space-y-4">
                 {/* 1. Top Record Header Strip */}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-5 py-4 print:hidden">
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 pb-1 pt-6 lg:pt-[27px] print:hidden">
                     <div className="flex min-w-0 items-center gap-3.5">
                         <Link
                             href="/companies"
                             title="Back to Companies"
                             aria-label="Back to Companies"
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:border-[var(--crm-border-strong)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] transition hover:bg-[var(--list-hover)]"
                         >
                             <ArrowLeft className="h-4 w-4" />
                         </Link>
 
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-[14px] font-bold text-emerald-700 dark:text-emerald-300">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white"
+                                style={{ backgroundColor: '#5867E8' }}>
                             {getCompanyInitials(company.name)}
                         </div>
 
                         <div className="min-w-0">
+                            <p className="text-[13px] leading-[18px] text-[var(--list-muted)]">
+                                Company
+                            </p>
                             <div className="flex flex-wrap items-center gap-2">
-                                <h1 className="truncate text-[18px] font-bold tracking-tight text-[var(--crm-text)]">
+                                <h1 className="!m-0 truncate text-[22px] !font-normal leading-[35px] !tracking-normal text-[var(--list-ink)] sm:text-[28px]">
                                     {company.name}
                                 </h1>
                                 {Number(company.arr || 0) > 0 && (
@@ -739,7 +743,7 @@ export default function CompanyShow({
                                         href={websiteHref}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                        className="inline-flex items-center gap-1 font-medium text-[var(--list-link)] hover:underline"
                                     >
                                         <Globe className="h-3.5 w-3.5" />
                                         <span className="max-w-[200px] truncate">
@@ -767,7 +771,8 @@ export default function CompanyShow({
                     </div>
 
                     {/* Right Actions: Send Mail / New Deal + Edit + More (...) */}
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="crm-page-actions">
+                    <div className="flex flex-wrap items-center">
                         {company.email ? (
                             <a
                                 href={`mailto:${company.email}`}
@@ -834,7 +839,7 @@ export default function CompanyShow({
                                         }}
                                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                     >
-                                        <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                        <Sparkles className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                         AI Account Summary
                                     </button>
                                     {canMutate && (
@@ -923,6 +928,7 @@ export default function CompanyShow({
                             )}
                         </div>
                     </div>
+                    </div>
                 </div>
 
                 {/* 2. Clean 2-Pane Split Card */}
@@ -931,7 +937,7 @@ export default function CompanyShow({
                     <aside className="w-full lg:w-[320px] xl:w-[350px] shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--crm-border)] p-5 space-y-5 print:hidden">
                         {/* Stats */}
                         <section>
-                            <h2 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                 Stats
                             </h2>
                             <ul className="mt-2.5 space-y-1.5 text-[13px] text-[var(--crm-text)]">
@@ -940,7 +946,7 @@ export default function CompanyShow({
                                     <button
                                         type="button"
                                         onClick={() => handleTabChange('pipelines')}
-                                        className="hover:text-emerald-600 hover:underline dark:hover:text-emerald-400"
+                                        className="hover:text-[var(--list-link)] hover:underline dark:hover:text-emerald-400"
                                     >
                                         Open Pipeline Records ·{' '}
                                         <strong className="tabular-nums">{deals.length}</strong>
@@ -951,7 +957,7 @@ export default function CompanyShow({
                                     <button
                                         type="button"
                                         onClick={() => handleTabChange('contacts')}
-                                        className="hover:text-emerald-600 hover:underline dark:hover:text-emerald-400"
+                                        className="hover:text-[var(--list-link)] hover:underline dark:hover:text-emerald-400"
                                     >
                                         Contacts ·{' '}
                                         <strong className="tabular-nums">{contacts.length}</strong>
@@ -965,7 +971,7 @@ export default function CompanyShow({
                                             setWorkSubTab('projects');
                                             handleTabChange('projects_tickets');
                                         }}
-                                        className="hover:text-emerald-600 hover:underline dark:hover:text-emerald-400"
+                                        className="hover:text-[var(--list-link)] hover:underline dark:hover:text-emerald-400"
                                     >
                                         Active Projects ·{' '}
                                         <strong className="tabular-nums">{projects.length}</strong>
@@ -988,14 +994,14 @@ export default function CompanyShow({
                         {/* Basic Info */}
                         <section>
                             <div className="flex items-center justify-between">
-                                <h2 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                     Basic Info
                                 </h2>
                                 {canMutate && (
                                     <button
                                         type="button"
                                         onClick={() => setEditOpen(true)}
-                                        className="text-[11.5px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                        className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                     >
                                         Edit all
                                     </button>
@@ -1030,7 +1036,7 @@ export default function CompanyShow({
                                         company.email ? (
                                             <a
                                                 href={`mailto:${company.email}`}
-                                                className="break-all font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                className="break-all font-medium text-[var(--list-link)] hover:underline"
                                             >
                                                 {company.email}
                                             </a>
@@ -1067,7 +1073,7 @@ export default function CompanyShow({
                                         company.phone ? (
                                             <a
                                                 href={`tel:${company.phone}`}
-                                                className="font-medium text-[var(--crm-text)] hover:text-emerald-600 hover:underline dark:hover:text-emerald-400"
+                                                className="font-medium text-[var(--crm-text)] hover:text-[var(--list-link)] hover:underline dark:hover:text-emerald-400"
                                             >
                                                 {company.phone}
                                             </a>
@@ -1106,7 +1112,7 @@ export default function CompanyShow({
                                                 href={websiteHref}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="break-all font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                className="break-all font-medium text-[var(--list-link)] hover:underline"
                                             >
                                                 {websiteDisplay}
                                             </a>
@@ -1349,7 +1355,7 @@ export default function CompanyShow({
                         {/* Description */}
                         <section>
                             <div className="flex items-center justify-between">
-                                <h2 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                     Description
                                 </h2>
                                 {canMutate && !inlineEditingFields.description && (
@@ -1416,7 +1422,7 @@ export default function CompanyShow({
                                                     onClick={() =>
                                                         setDescriptionExpanded((prev) => !prev)
                                                     }
-                                                    className="mt-1 text-[12px] font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                                                    className="mt-1 text-[12px] font-semibold text-[var(--list-link)] hover:underline"
                                                 >
                                                     {descriptionExpanded ? 'Show less' : 'Show more'}
                                                 </button>
@@ -1435,7 +1441,7 @@ export default function CompanyShow({
 
                         {/* Other Info */}
                         <section>
-                            <h2 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                 Other Info
                             </h2>
                             <div className="mt-3 space-y-3 text-[13px]">
@@ -1544,7 +1550,7 @@ export default function CompanyShow({
                                                 href={linkedinHref}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="inline-flex items-center gap-1 break-all font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                className="inline-flex items-center gap-1 break-all font-medium text-[var(--list-link)] hover:underline"
                                             >
                                                 <span>View Profile</span>
                                                 <ExternalLink className="h-3 w-3 shrink-0" />
@@ -1611,9 +1617,9 @@ export default function CompanyShow({
                                         key={tab.key}
                                         type="button"
                                         onClick={() => handleTabChange(tab.key)}
-                                        className={`inline-flex shrink-0 items-center gap-2 py-3.5 text-[13.5px] font-semibold transition border-b-2 -mb-px ${
+                                        className={`inline-flex shrink-0 items-center gap-2 py-3.5 text-[13px] font-semibold transition border-b-2 -mb-px ${
                                             isActive
-                                                ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
+                                                ? 'border-[var(--list-link)] text-[var(--list-link)]'
                                                 : 'border-transparent text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
                                         }`}
                                     >
@@ -1622,7 +1628,7 @@ export default function CompanyShow({
                                             <span
                                                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                                                     isActive
-                                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                        ? 'bg-[var(--list-hover)] text-[var(--list-link)]'
                                                         : 'bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]'
                                                 }`}
                                             >
@@ -1734,7 +1740,7 @@ export default function CompanyShow({
                                                 }
                                                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                             >
-                                                <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                <Sparkles className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                 AI Summary
                                             </button>
                                             <button
@@ -1820,7 +1826,7 @@ export default function CompanyShow({
                                                             <Badge variant="neutral" size="sm">
                                                                 {formatLabel(act.type)}
                                                             </Badge>
-                                                            <span className="text-[13.5px] font-semibold text-[var(--crm-text)]">
+                                                            <span className="text-[13px] font-semibold text-[var(--crm-text)]">
                                                                 {act.subject}
                                                             </span>
                                                         </div>
@@ -1865,7 +1871,7 @@ export default function CompanyShow({
                             {activeTab === 'contacts' && (
                                 <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                     <SectionHeader
-                                        icon={<Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+                                        icon={<Users className="h-4 w-4 text-[var(--list-link)]" />}
                                         title="Contacts"
                                         count={contacts.length}
                                         action={
@@ -1888,7 +1894,7 @@ export default function CompanyShow({
                                         />
                                     ) : (
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left text-[13.5px]">
+                                            <table className="w-full text-left text-[13px]">
                                                 <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                     <tr>
                                                         <th className="px-4 py-2.5">Name</th>
@@ -1908,7 +1914,7 @@ export default function CompanyShow({
                                                             <td className="px-4 py-3 font-medium">
                                                                 <Link
                                                                     href={`/contacts/${contact.id}`}
-                                                                    className="text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                    className="text-[var(--list-link)] hover:underline"
                                                                 >
                                                                     {contact.name}
                                                                 </Link>
@@ -1950,7 +1956,7 @@ export default function CompanyShow({
                             {activeTab === 'pipelines' && (
                                 <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                     <SectionHeader
-                                        icon={<Briefcase className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+                                        icon={<Briefcase className="h-4 w-4 text-[var(--list-link)]" />}
                                         title="Deals & Pipeline Records"
                                         count={deals.length}
                                         action={
@@ -1970,7 +1976,7 @@ export default function CompanyShow({
                                         />
                                     ) : (
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left text-[13.5px]">
+                                            <table className="w-full text-left text-[13px]">
                                                 <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                     <tr>
                                                         <th className="px-4 py-2.5">Deal</th>
@@ -2119,7 +2125,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <FileText className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Quotes"
                                                 count={quotes.length}
@@ -2143,7 +2149,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Number</th>
@@ -2169,7 +2175,7 @@ export default function CompanyShow({
                                                                     <td className="px-4 py-3 font-semibold">
                                                                         <Link
                                                                             href={`/quotes/${quote.id}`}
-                                                                            className="text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                            className="text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {quote.number}
                                                                         </Link>
@@ -2226,7 +2232,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <Receipt className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Invoices"
                                                 count={invoices.length}
@@ -2252,7 +2258,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Number</th>
@@ -2290,7 +2296,7 @@ export default function CompanyShow({
                                                                         <td className="px-4 py-3 font-semibold">
                                                                             <Link
                                                                                 href={`/invoices/${inv.id}`}
-                                                                                className="text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                className="text-[var(--list-link)] hover:underline"
                                                                             >
                                                                                 {inv.number}
                                                                             </Link>
@@ -2363,7 +2369,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <FileSpreadsheet className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Customer Statement of Account"
                                                 count={statement.entries.length}
@@ -2432,7 +2438,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Date</th>
@@ -2490,7 +2496,7 @@ export default function CompanyShow({
                                                                         {entry.link ? (
                                                                             <Link
                                                                                 href={entry.link}
-                                                                                className="text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                className="text-[var(--list-link)] hover:underline"
                                                                             >
                                                                                 {entry.reference}
                                                                             </Link>
@@ -2566,7 +2572,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <RefreshCw className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <RefreshCw className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Subscriptions & Recurring Plans"
                                                 count={subscriptions.length}
@@ -2598,7 +2604,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Plan</th>
@@ -2707,7 +2713,7 @@ export default function CompanyShow({
                                                                                     }
                                                                                     className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                                                                 >
-                                                                                    <Receipt className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                                                    <Receipt className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                                                     Generate Invoice
                                                                                 </button>
                                                                             </td>
@@ -2727,7 +2733,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <FileSignature className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <FileSignature className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Contracts & Agreements"
                                                 count={contracts.length}
@@ -2748,7 +2754,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">
@@ -2778,7 +2784,7 @@ export default function CompanyShow({
                                                                     <td className="px-4 py-3">
                                                                         <Link
                                                                             href={`/contracts/${contract.id}`}
-                                                                            className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                            className="font-semibold text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {contract.title}
                                                                         </Link>
@@ -2866,7 +2872,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <CreditCard className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <CreditCard className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Credit Notes"
                                                 count={creditNotes.length}
@@ -2887,7 +2893,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Number</th>
@@ -2950,7 +2956,7 @@ export default function CompanyShow({
                                                                             {cn.invoice ? (
                                                                                 <Link
                                                                                     href={`/invoices/${cn.invoice.id}`}
-                                                                                    className="font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                    className="font-medium text-[var(--list-link)] hover:underline"
                                                                                 >
                                                                                     {
                                                                                         cn.invoice
@@ -3004,7 +3010,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <DollarSign className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Expenses"
                                                 count={expenses.length}
@@ -3030,7 +3036,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Date</th>
@@ -3097,7 +3103,7 @@ export default function CompanyShow({
                                                                         {exp.invoice ? (
                                                                             <Link
                                                                                 href={`/invoices/${exp.invoice.id}`}
-                                                                                className="text-[13px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                className="text-[13px] font-medium text-[var(--list-link)] hover:underline"
                                                                             >
                                                                                 {exp.invoice.number}
                                                                             </Link>
@@ -3132,7 +3138,7 @@ export default function CompanyShow({
                                             <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                                 <SectionHeader
                                                     icon={
-                                                        <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                        <FileText className="h-4 w-4 text-[var(--list-link)]" />
                                                     }
                                                     title="Proposals"
                                                     count={proposalsCount}
@@ -3155,10 +3161,10 @@ export default function CompanyShow({
                                                     <div className="divide-y divide-[var(--crm-border)]">
                                                         {proposalDeals.length > 0 && (
                                                             <div className="overflow-x-auto">
-                                                                <div className="bg-[var(--crm-surface-muted)] px-4 py-2 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                                <div className="bg-[var(--crm-surface-muted)] px-4 py-2 text-[13px] font-semibold text-[var(--list-ink)]">
                                                                     Proposal-Stage Deals ({proposalDeals.length})
                                                                 </div>
-                                                                <table className="w-full text-left text-[13.5px]">
+                                                                <table className="w-full text-left text-[13px]">
                                                                     <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                                         <tr>
                                                                             <th className="px-4 py-2.5">Deal</th>
@@ -3177,7 +3183,7 @@ export default function CompanyShow({
                                                                                 <td className="px-4 py-3 font-medium text-[var(--crm-text)]">
                                                                                     <Link
                                                                                         href="/deals"
-                                                                                        className="text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                        className="text-[var(--list-link)] hover:underline"
                                                                                     >
                                                                                         {deal.title}
                                                                                     </Link>
@@ -3205,10 +3211,10 @@ export default function CompanyShow({
 
                                                         {quotes.length > 0 && (
                                                             <div className="overflow-x-auto">
-                                                                <div className="bg-[var(--crm-surface-muted)] px-4 py-2 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                                <div className="bg-[var(--crm-surface-muted)] px-4 py-2 text-[13px] font-semibold text-[var(--list-ink)]">
                                                                     Customer Proposals / Quotes ({quotes.length})
                                                                 </div>
-                                                                <table className="w-full text-left text-[13.5px]">
+                                                                <table className="w-full text-left text-[13px]">
                                                                     <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                                         <tr>
                                                                             <th className="px-4 py-2.5">Number</th>
@@ -3227,7 +3233,7 @@ export default function CompanyShow({
                                                                                 <td className="px-4 py-3 font-semibold">
                                                                                     <Link
                                                                                         href={`/quotes/${q.id}`}
-                                                                                        className="text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                        className="text-[var(--list-link)] hover:underline"
                                                                                     >
                                                                                         {q.number}
                                                                                     </Link>
@@ -3263,7 +3269,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <Receipt className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Payment Receipts"
                                                 count={receipts.length}
@@ -3275,7 +3281,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Receipt #</th>
@@ -3299,7 +3305,7 @@ export default function CompanyShow({
                                                                     <td className="px-4 py-3">
                                                                         <Link
                                                                             href={`/invoices/${rc.invoice.id}`}
-                                                                            className="font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                            className="font-medium text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {rc.invoice.number}
                                                                         </Link>
@@ -3330,7 +3336,7 @@ export default function CompanyShow({
                                                                                     href={`/pay/invoice/${rc.invoice.payment_token}/receipt/${rc.id}`}
                                                                                     target="_blank"
                                                                                     rel="noreferrer"
-                                                                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-1 text-[11.5px] font-medium text-emerald-600 hover:bg-[var(--crm-surface-muted)] dark:text-emerald-400"
+                                                                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2 py-1 text-[11.5px] font-medium text-[var(--list-link)] hover:bg-[var(--crm-surface-muted)]"
                                                                                 >
                                                                                     <ExternalLink className="h-3 w-3" />
                                                                                     View
@@ -3354,7 +3360,7 @@ export default function CompanyShow({
                                 <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                     <SectionHeader
                                         icon={
-                                            <StickyNote className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                            <StickyNote className="h-4 w-4 text-[var(--list-link)]" />
                                         }
                                         title="Notes"
                                         count={companyNotes.length}
@@ -3402,7 +3408,7 @@ export default function CompanyShow({
                                                     companyNotes.map((note) => (
                                                         <div key={note.id} className="px-5 py-3.5">
                                                             <div className="flex items-center justify-between gap-2">
-                                                                <div className="font-semibold text-[13.5px] text-[var(--crm-text)]">
+                                                                <div className="font-semibold text-[13px] text-[var(--crm-text)]">
                                                                     {note.subject}
                                                                 </div>
                                                                 <span className="text-[12px] text-[var(--crm-text-muted)]">
@@ -3485,7 +3491,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <FolderKanban className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <FolderKanban className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Projects"
                                                 count={projects.length}
@@ -3511,7 +3517,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">
@@ -3540,7 +3546,7 @@ export default function CompanyShow({
                                                                     <td className="px-4 py-3">
                                                                         <Link
                                                                             href={`/projects/${project.id}`}
-                                                                            className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                            className="font-semibold text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {project.name}
                                                                         </Link>
@@ -3597,7 +3603,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <CheckSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <CheckSquare className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Tasks Across Company Projects"
                                                 count={tasks.length}
@@ -3609,7 +3615,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Task</th>
@@ -3651,7 +3657,7 @@ export default function CompanyShow({
                                                                         {task.project ? (
                                                                             <Link
                                                                                 href={`/projects/${task.project.id}`}
-                                                                                className="font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                className="font-medium text-[var(--list-link)] hover:underline"
                                                                             >
                                                                                 {task.project.name}
                                                                             </Link>
@@ -3724,7 +3730,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <LifeBuoy className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <LifeBuoy className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Support Tickets"
                                                 count={tickets.length}
@@ -3748,7 +3754,7 @@ export default function CompanyShow({
                                                 />
                                             ) : (
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-[13.5px]">
+                                                    <table className="w-full text-left text-[13px]">
                                                         <thead className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[12.5px] font-medium text-[var(--crm-text-muted)]">
                                                             <tr>
                                                                 <th className="px-4 py-2.5">Ticket</th>
@@ -3779,7 +3785,7 @@ export default function CompanyShow({
                                                                     <td className="px-4 py-3 font-mono text-[13px] font-semibold">
                                                                         <Link
                                                                             href={`/tickets/${ticket.id}`}
-                                                                            className="text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                            className="text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {ticket.number}
                                                                         </Link>
@@ -3899,7 +3905,7 @@ export default function CompanyShow({
 
                                         {canMutate && filesSubTab === 'files' && (
                                             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]">
-                                                <Upload className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                <Upload className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                 Quick Upload
                                                 <input
                                                     type="file"
@@ -3925,7 +3931,7 @@ export default function CompanyShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] overflow-hidden">
                                             <SectionHeader
                                                 icon={
-                                                    <Lock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                    <Lock className="h-4 w-4 text-[var(--list-link)]" />
                                                 }
                                                 title="Encrypted Customer Vault"
                                                 count={vaultItems.length}
@@ -3972,7 +3978,7 @@ export default function CompanyShow({
                                                             >
                                                                 <div className="min-w-0 flex-1 space-y-1.5">
                                                                     <div className="flex flex-wrap items-center gap-2">
-                                                                        <KeyRound className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                                        <KeyRound className="h-4 w-4 text-[var(--list-link)]" />
                                                                         <h4 className="text-[14px] font-semibold text-[var(--crm-text)]">
                                                                             {item.title}
                                                                         </h4>
@@ -3999,7 +4005,7 @@ export default function CompanyShow({
                                                                                     href={safeUrl}
                                                                                     target="_blank"
                                                                                     rel="noreferrer"
-                                                                                    className="inline-flex items-center gap-1 text-emerald-600 hover:underline dark:text-emerald-400"
+                                                                                    className="inline-flex items-center gap-1 text-[var(--list-link)] hover:underline"
                                                                                 >
                                                                                     {item.host_url}
                                                                                     <ExternalLink className="h-3 w-3" />
@@ -4034,7 +4040,7 @@ export default function CompanyShow({
                                                                                 {copiedVaultId ===
                                                                                 item.id ? (
                                                                                     <>
-                                                                                        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                                                                        <Check className="h-3 w-3 text-[var(--list-link)]" />
                                                                                         Copied
                                                                                     </>
                                                                                 ) : (
@@ -4077,7 +4083,7 @@ export default function CompanyShow({
                                                                                 </>
                                                                             ) : (
                                                                                 <>
-                                                                                    <Eye className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                                                    <Eye className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                                                     {revealingId ===
                                                                                     item.id
                                                                                         ? 'Decrypting...'
@@ -4225,7 +4231,7 @@ export default function CompanyShow({
 
                     {/* Office & Billing Address */}
                     <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/40 p-3.5 space-y-3">
-                        <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                        <div className="text-[13px] font-semibold text-[var(--list-ink)]">
                             Office &amp; Billing Address
                         </div>
                         <div>
@@ -4436,7 +4442,7 @@ function InlineInfoRow({
                             type="button"
                             onClick={onSave}
                             disabled={saving}
-                            className="rounded p-1 text-emerald-600 hover:bg-[var(--crm-surface)] dark:text-emerald-400"
+                            className="rounded p-1 text-[var(--list-link)] hover:bg-[var(--crm-surface)]"
                             title="Save"
                         >
                             <Check className="h-3.5 w-3.5" />

@@ -18,14 +18,7 @@ import {
     KeyRound,
     List,
     Phone,
-    PieChart,
-    Pencil,
-    RotateCw,
-    Search,
     Send,
-    Settings,
-    Table2,
-    ArrowUpDown,
     Sparkles,
     Target,
     Trash2,
@@ -46,8 +39,8 @@ import {
     EmptyList,
     ListMenu,
     ListTitle,
+    ListToolbar,
     groupButtonClass as groupButton,
-    roundButtonClass,
     useTimeAgo,
     type SortDir,
 } from '@/Components/ListView';
@@ -1021,101 +1014,35 @@ export default function LeadsIndex({
                             </ListMenu>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1">
-                            <div className="relative w-full sm:w-[240px]">
-                                <Search
-                                    className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--list-muted)]"
-                                    strokeWidth={2.5}
-                                />
-                                <input
-                                    type="search"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') applyServerFilters({ search });
-                                    }}
-                                    aria-label="Search this list"
-                                    placeholder="Search this list..."
-                                    className="h-8 w-full rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] pl-8 pr-2 text-[13px] text-[var(--crm-text)] placeholder:text-[var(--list-muted)] focus:border-[var(--list-link)] focus:outline-none focus:ring-1 focus:ring-[var(--list-link)]"
-                                />
-                            </div>
-                            <ListMenu
-                                label="List view controls"
-                                items={[
-                                    {
-                                        label: showAllColumns ? 'Show fewer columns' : 'Show all columns',
-                                        onSelect: () => setShowAllColumns((prev) => !prev),
-                                    },
-                                    { label: 'Clear filters', onSelect: handleClearFilters },
-                                    { label: 'Export', href: '/leads/export.csv' },
-                                ]}
-                                className={`${roundButtonClass} w-11`}
-                            >
-                                <Settings className="h-4 w-4" strokeWidth={2.5} />
-                                <Caret size={8} />
-                            </ListMenu>
-                            <ListMenu label="Display as" items={viewModeItems} className={`${roundButtonClass} w-11`}>
-                                <Table2 className="h-4 w-4" strokeWidth={2.5} />
-                                <Caret size={8} />
-                            </ListMenu>
-                            <button
-                                type="button"
-                                onClick={() => router.reload()}
-                                aria-label="Refresh"
-                                title="Refresh"
-                                className={`${roundButtonClass} w-8`}
-                            >
-                                <RotateCw className="h-4 w-4" strokeWidth={2.5} />
-                            </button>
-                            <ListMenu
-                                label="Sort"
-                                items={LEAD_COLUMNS.map((column) => ({
-                                    label: column.label,
-                                    active: column.key === sort,
-                                    onSelect: () =>
-                                        handleSort(
-                                            column.key,
-                                            column.key === sort && dir === 'asc' ? 'desc' : 'asc',
-                                        ),
-                                }))}
-                                className={`${roundButtonClass} ml-1 w-8`}
-                            >
-                                <ArrowUpDown className="h-4 w-4" strokeWidth={2.5} />
-                            </ListMenu>
-                            {canMutate && (
-                                <button
-                                    type="button"
-                                    onClick={handleEditSelected}
-                                    aria-label="Edit selected lead"
-                                    title="Edit selected lead"
-                                    className={`${roundButtonClass} ml-1 w-8`}
-                                >
-                                    <Pencil className="h-3.5 w-3.5" fill="currentColor" />
-                                </button>
-                            )}
-                            <div className="ml-1 flex">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowCharts((prev) => !prev)}
-                                    aria-pressed={showCharts}
-                                    aria-label="Show charts and insights"
-                                    title="Show charts and insights"
-                                    className={`${roundButtonClass} w-8 rounded-r-none ${showCharts ? '!bg-[var(--list-hover)]' : ''}`}
-                                >
-                                    <PieChart className="h-4 w-4" strokeWidth={2.5} />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowFilters((prev) => !prev)}
-                                    aria-pressed={showFilters}
-                                    aria-label="Show filters"
-                                    title="Show filters"
-                                    className={`${roundButtonClass} -ml-px w-8 rounded-l-none ${showFilters ? '!bg-[var(--list-hover)]' : ''}`}
-                                >
-                                    <Filter className="h-4 w-4" fill="currentColor" />
-                                </button>
-                            </div>
-                        </div>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                applyServerFilters({ search });
+                            }}
+                        >
+                        <ListToolbar
+                            search={search}
+                            onSearch={setSearch}
+                            controls={[
+                                {
+                                    label: showAllColumns ? 'Show fewer columns' : 'Show all columns',
+                                    onSelect: () => setShowAllColumns((prev) => !prev),
+                                },
+                                { label: 'Clear filters', onSelect: handleClearFilters },
+                                { label: 'Export', href: '/leads/export.csv' },
+                            ]}
+                            displays={viewModeItems}
+                            columns={LEAD_COLUMNS}
+                            sort={sort}
+                            dir={dir}
+                            onSort={handleSort}
+                            onEdit={canMutate ? handleEditSelected : undefined}
+                            showCharts={showCharts}
+                            onToggleCharts={() => setShowCharts((prev) => !prev)}
+                            showFilters={showFilters}
+                            onToggleFilters={() => setShowFilters((prev) => !prev)}
+                        />
+                        </form>
                     </div>
                 </div>
 

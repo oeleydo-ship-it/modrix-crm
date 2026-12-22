@@ -122,7 +122,7 @@ const activityIcons: Record<ActivityType, React.ElementType> = {
 
 const activityAccentClasses: Record<ActivityType, string> = {
     call: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
-    email: 'bg-sky-500/12 text-sky-600 dark:text-sky-400',
+    email: 'bg-sky-500/12 text-[var(--list-link)]',
     meeting: 'bg-violet-500/12 text-violet-600 dark:text-violet-400',
     note: 'bg-amber-500/12 text-amber-600 dark:text-amber-400',
 };
@@ -150,7 +150,7 @@ const formatDateTime = (str: string | null | undefined) => {
 };
 
 const inputClass =
-    'h-9 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 text-[13.5px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600';
+    'h-9 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 text-[13px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600';
 
 const inlineInputClass =
     'h-8 w-full rounded-md border border-emerald-600 bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)] focus:outline-none focus:ring-1 focus:ring-emerald-600';
@@ -864,7 +864,7 @@ export default function ContactShow({
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[13.5px] font-semibold text-[var(--crm-text)]">
+                                <span className="text-[13px] font-semibold text-[var(--crm-text)]">
                                     {act.subject}
                                 </span>
                                 <Badge variant="neutral">
@@ -918,7 +918,7 @@ export default function ContactShow({
 
             <div className="space-y-4">
                 {/* 1. Top Record Header Strip */}
-                <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-5 py-3.5 shadow-2xs">
+                <div className="px-4 pb-1 pt-6 lg:pt-[27px]">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         {/* Left: Back arrow + Avatar + Name + Company / Owner / Status */}
                         <div className="flex min-w-0 items-center gap-3.5">
@@ -929,18 +929,22 @@ export default function ContactShow({
                                         ? 'Back to Leads'
                                         : 'Back to Contacts'
                                 }
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] transition hover:bg-[var(--list-hover)]"
                             >
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
 
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-100 text-[15px] font-bold text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white"
+                                style={{ backgroundColor: '#9602C7' }}>
                                 {initials}
                             </div>
 
                             <div className="min-w-0">
+                                <p className="text-[13px] leading-[18px] text-[var(--list-muted)]">
+                                    {contact.is_lead ? 'Lead' : 'Contact'}
+                                </p>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h1 className="truncate text-[18px] font-bold tracking-tight text-[var(--crm-text)]">
+                                    <h1 className="!m-0 truncate text-[22px] !font-normal leading-[35px] !tracking-normal text-[var(--list-ink)] sm:text-[28px]">
                                         {contact.name}
                                     </h1>
                                 </div>
@@ -952,7 +956,7 @@ export default function ContactShow({
                                             {contact.company ? (
                                                 <Link
                                                     href={`/companies/${contact.company.id}`}
-                                                    className="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                    className="font-medium text-[var(--list-link)] hover:underline"
                                                 >
                                                     {contact.company.name}
                                                 </Link>
@@ -1013,7 +1017,8 @@ export default function ContactShow({
                         </div>
 
                         {/* Right: Primary Send Mail + Compact circular icon buttons */}
-                        <div className="flex shrink-0 items-center gap-2">
+                        <div className="crm-page-actions">
+                        <div className="flex flex-wrap items-center">
                             <button
                                 type="button"
                                 onClick={openSendEmailModal}
@@ -1040,7 +1045,7 @@ export default function ContactShow({
                                     }
                                     className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 text-[13px] font-semibold text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                 >
-                                    <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                                    <Phone className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                     Call
                                 </button>
                             )}
@@ -1129,7 +1134,7 @@ export default function ContactShow({
                                             }}
                                             className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12.5px] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                         >
-                                            <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
+                                            <MessageSquare className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                             Send WhatsApp
                                         </button>
 
@@ -1146,7 +1151,7 @@ export default function ContactShow({
                                             }}
                                             className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12.5px] text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                         >
-                                            <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                                            <Sparkles className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                             Ask AI Copilot
                                         </button>
 
@@ -1239,6 +1244,7 @@ export default function ContactShow({
                                 )}
                             </div>
                         </div>
+                        </div>
                     </div>
                 </div>
 
@@ -1288,7 +1294,7 @@ export default function ContactShow({
 
                             {/* Basic Info */}
                             <div className="space-y-2.5 border-b border-[var(--crm-border)] pb-5">
-                                <h2 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                     Basic Info
                                 </h2>
 
@@ -1362,7 +1368,7 @@ export default function ContactShow({
                                                             onClick={
                                                                 openSendEmailModal
                                                             }
-                                                            className="truncate text-left font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                            className="truncate text-left font-medium text-[var(--list-link)] hover:underline"
                                                         >
                                                             {contact.email}
                                                         </button>
@@ -1456,7 +1462,7 @@ export default function ContactShow({
                                                     {contact.phone ? (
                                                         <a
                                                             href={`tel:${contact.phone}`}
-                                                            className="truncate font-medium text-[var(--crm-text)] hover:text-emerald-600 hover:underline"
+                                                            className="truncate font-medium text-[var(--crm-text)] hover:text-[var(--list-link)] hover:underline"
                                                         >
                                                             {contact.phone}
                                                         </a>
@@ -1656,7 +1662,7 @@ export default function ContactShow({
                                                     {contact.company ? (
                                                         <Link
                                                             href={`/companies/${contact.company.id}`}
-                                                            className="truncate font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                            className="truncate font-medium text-[var(--list-link)] hover:underline"
                                                         >
                                                             {
                                                                 contact.company
@@ -1720,7 +1726,7 @@ export default function ContactShow({
                                 className="group space-y-2 border-b border-[var(--crm-border)] pb-5"
                             >
                                 <div className="flex items-center justify-between">
-                                    <h2 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                    <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                         Description
                                     </h2>
                                     {canMutate && !inlineEditingFields.notes && (
@@ -1806,7 +1812,7 @@ export default function ContactShow({
                                                                 (prev) => !prev,
                                                             )
                                                         }
-                                                        className="mt-1.5 text-[12px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                        className="mt-1.5 text-[12px] font-medium text-[var(--list-link)] hover:underline"
                                                     >
                                                         {descriptionExpanded
                                                             ? 'Show less'
@@ -1825,7 +1831,7 @@ export default function ContactShow({
 
                             {/* Other Info */}
                             <div className="space-y-3">
-                                <h2 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                     Other Info
                                 </h2>
 
@@ -2205,7 +2211,7 @@ export default function ContactShow({
                                                             true,
                                                         );
                                                     }}
-                                                    className="text-[11.5px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                    className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                                 >
                                                     Manage
                                                 </button>
@@ -2219,8 +2225,8 @@ export default function ContactShow({
                             {showPropertiesField && (
                                 <div className="space-y-2.5 border-b border-[var(--crm-border)] pb-5">
                                     <div className="flex items-center justify-between">
-                                        <h2 className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
-                                            <Home className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                        <h2 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--list-ink)]">
+                                            <Home className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                             Tenant &amp; Property Summary
                                         </h2>
                                         <button
@@ -2228,7 +2234,7 @@ export default function ContactShow({
                                             onClick={() =>
                                                 setActiveTab('properties')
                                             }
-                                            className="text-[11.5px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                            className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                         >
                                             Open Tab
                                         </button>
@@ -2297,7 +2303,7 @@ export default function ContactShow({
                                                             className="flex items-center justify-between gap-2 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] transition hover:border-emerald-600/50"
                                                         >
                                                             <div className="min-w-0">
-                                                                <div className="truncate font-semibold text-sky-600 dark:text-sky-400">
+                                                                <div className="truncate font-semibold text-[var(--list-link)]">
                                                                     {prop.code}{' '}
                                                                     &middot;{' '}
                                                                     {prop.name}
@@ -2385,9 +2391,9 @@ export default function ContactShow({
                                         key={tab.id}
                                         type="button"
                                         onClick={() => setActiveTab(tab.id)}
-                                        className={`relative inline-flex shrink-0 items-center gap-2 border-b-2 py-3.5 text-[13.5px] transition ${
+                                        className={`relative inline-flex shrink-0 items-center gap-2 border-b-2 py-3.5 text-[13px] transition ${
                                             active
-                                                ? 'border-emerald-600 font-semibold text-emerald-700 dark:border-emerald-500 dark:text-emerald-400'
+                                                ? 'border-[var(--list-link)] font-semibold text-[var(--list-link)]'
                                                 : 'border-transparent font-medium text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
                                         }`}
                                     >
@@ -2396,7 +2402,7 @@ export default function ContactShow({
                                             <span
                                                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                                                     active
-                                                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                                        ? 'bg-[var(--list-hover)] text-[var(--list-link)]'
                                                         : 'bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]'
                                                 }`}
                                             >
@@ -2415,7 +2421,7 @@ export default function ContactShow({
                                 <div className="space-y-4">
                                     <div className="flex flex-wrap items-center justify-between gap-3">
                                         <div>
-                                            <h3 className="text-[14.5px] font-semibold text-[var(--crm-text)]">
+                                            <h3 className="text-[14px] font-semibold text-[var(--crm-text)]">
                                                 History
                                             </h3>
                                             <p className="text-[12px] text-[var(--crm-text-muted)]">
@@ -2478,7 +2484,7 @@ export default function ContactShow({
                                                         autoSummarize: true,
                                                     })
                                                 }
-                                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-2.5 text-[12px] font-medium text-sky-600 transition hover:bg-[var(--crm-surface-muted)] dark:text-sky-400"
+                                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-2.5 text-[12px] font-medium text-[var(--list-link)] transition hover:bg-[var(--crm-surface-muted)]"
                                             >
                                                 <Sparkles className="h-3.5 w-3.5" />
                                                 AI Summary
@@ -2489,7 +2495,7 @@ export default function ContactShow({
                                     {filteredTimelineActivities.length === 0 ? (
                                         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--crm-border)] py-12 text-center">
                                             <Activity className="h-8 w-8 text-[var(--crm-text-muted)]/50" />
-                                            <p className="mt-2.5 text-[13.5px] font-medium text-[var(--crm-text)]">
+                                            <p className="mt-2.5 text-[13px] font-medium text-[var(--crm-text)]">
                                                 No timeline history yet
                                             </p>
                                             <p className="mt-1 max-w-sm text-[12px] text-[var(--crm-text-muted)]">
@@ -2549,7 +2555,7 @@ export default function ContactShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/35 p-3.5">
                                             <div className="flex items-center justify-between text-[12px] text-[var(--crm-text-muted)]">
                                                 <span>Total Rent Paid</span>
-                                                <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                <Check className="h-4 w-4 text-[var(--list-link)]" />
                                             </div>
                                             <div className="mt-1 text-[18px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                                                 {formatMoneyWithCurrency(
@@ -2602,7 +2608,7 @@ export default function ContactShow({
                                                 <span>
                                                     Owned / Maintenance
                                                 </span>
-                                                <Wrench className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                                                <Wrench className="h-4 w-4 text-[var(--list-link)]" />
                                             </div>
                                             <div className="mt-1 text-[18px] font-bold tabular-nums text-[var(--crm-text)]">
                                                 {ownedProperties.length} /{' '}
@@ -2631,7 +2637,7 @@ export default function ContactShow({
                                                 href="/properties"
                                                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                             >
-                                                <Building2 className="h-3.5 w-3.5 text-emerald-600" />
+                                                <Building2 className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                 All Properties
                                             </Link>
                                         </div>
@@ -2729,7 +2735,7 @@ export default function ContactShow({
                                                                         </div>
                                                                         <Link
                                                                             href={`/properties/${prop.id}`}
-                                                                            className="mt-1 block truncate text-[14.5px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                                                                            className="mt-1 block truncate text-[14px] font-semibold text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {
                                                                                 prop.name
@@ -2808,7 +2814,7 @@ export default function ContactShow({
                                     <div className="space-y-3 border-t border-[var(--crm-border)] pt-5">
                                         <div>
                                             <h3 className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--crm-text)]">
-                                                <FileSignature className="h-4 w-4 text-emerald-600" />
+                                                <FileSignature className="h-4 w-4 text-[var(--list-link)]" />
                                                 Lease &amp; Rental Agreements (
                                                 {propertyAgreements.length})
                                             </h3>
@@ -2828,7 +2834,7 @@ export default function ContactShow({
                                             <div className="overflow-x-auto rounded-xl border border-[var(--crm-border)]">
                                                 <table className="w-full border-collapse text-left text-[12.5px]">
                                                     <thead>
-                                                        <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-wide text-[var(--crm-text-muted)]">
+                                                        <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 text-[11px] font-semibold text-[var(--crm-text-muted)]">
                                                             <th className="px-3.5 py-2.5">
                                                                 Agreement
                                                             </th>
@@ -2897,7 +2903,7 @@ export default function ContactShow({
                                                                                 <div>
                                                                                     <Link
                                                                                         href={`/properties/${agr.property.id}`}
-                                                                                        className="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                                        className="font-medium text-[var(--list-link)] hover:underline"
                                                                                     >
                                                                                         {
                                                                                             agr
@@ -3043,7 +3049,7 @@ export default function ContactShow({
                                             <div className="overflow-x-auto rounded-xl border border-[var(--crm-border)]">
                                                 <table className="w-full border-collapse text-left text-[12.5px]">
                                                     <thead>
-                                                        <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-wide text-[var(--crm-text-muted)]">
+                                                        <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 text-[11px] font-semibold text-[var(--crm-text-muted)]">
                                                             <th className="px-3.5 py-2.5">
                                                                 Due Date
                                                             </th>
@@ -3089,7 +3095,7 @@ export default function ContactShow({
                                                                         {pay.property ? (
                                                                             <Link
                                                                                 href={`/properties/${pay.property.id}`}
-                                                                                className="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                                className="font-medium text-[var(--list-link)] hover:underline"
                                                                             >
                                                                                 {
                                                                                     pay
@@ -3147,7 +3153,7 @@ export default function ContactShow({
                                                                         {pay.invoice && (
                                                                             <Link
                                                                                 href={`/invoices/${pay.invoice.id}`}
-                                                                                className="text-[11px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                                className="text-[11px] font-medium text-[var(--list-link)] hover:underline"
                                                                             >
                                                                                 {
                                                                                     pay
@@ -3188,7 +3194,7 @@ export default function ContactShow({
                                         {/* Owned Properties */}
                                         <div className="space-y-3">
                                             <h3 className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--crm-text)]">
-                                                <Building2 className="h-4 w-4 text-emerald-600" />
+                                                <Building2 className="h-4 w-4 text-[var(--list-link)]" />
                                                 Owned Properties (
                                                 {ownedProperties.length})
                                             </h3>
@@ -3208,7 +3214,7 @@ export default function ContactShow({
                                                                 <div className="min-w-0">
                                                                     <Link
                                                                         href={`/properties/${prop.id}`}
-                                                                        className="block truncate font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                                                                        className="block truncate font-semibold text-[var(--list-link)] hover:underline"
                                                                     >
                                                                         {
                                                                             prop.code
@@ -3283,7 +3289,7 @@ export default function ContactShow({
                                                                         {m.property && (
                                                                             <Link
                                                                                 href={`/properties/${m.property.id}`}
-                                                                                className="text-[11.5px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                                className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                                                             >
                                                                                 {
                                                                                     m
@@ -3399,7 +3405,7 @@ export default function ContactShow({
                                     {noteActivities.length === 0 ? (
                                         <div className="rounded-xl border border-dashed border-[var(--crm-border)] py-12 text-center">
                                             <MessageSquare className="mx-auto h-7 w-7 text-[var(--crm-text-muted)]/50" />
-                                            <p className="mt-2 text-[13.5px] font-medium text-[var(--crm-text)]">
+                                            <p className="mt-2 text-[13px] font-medium text-[var(--crm-text)]">
                                                 No notes yet
                                             </p>
                                             <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
@@ -3428,7 +3434,7 @@ export default function ContactShow({
                                             onClick={() => setCallModalOpen(true)}
                                             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                         >
-                                            <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                                            <Phone className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                             Call
                                         </button>
                                         <button
@@ -3448,7 +3454,7 @@ export default function ContactShow({
                                             }
                                             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                         >
-                                            <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
+                                            <MessageSquare className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                             Send WhatsApp
                                         </button>
                                     </div>
@@ -3534,7 +3540,7 @@ export default function ContactShow({
                                     {activities.length === 0 ? (
                                         <div className="rounded-xl border border-dashed border-[var(--crm-border)] py-12 text-center">
                                             <Activity className="mx-auto h-7 w-7 text-[var(--crm-text-muted)]/50" />
-                                            <p className="mt-2 text-[13.5px] font-medium text-[var(--crm-text)]">
+                                            <p className="mt-2 text-[13px] font-medium text-[var(--crm-text)]">
                                                 No activities logged yet
                                             </p>
                                         </div>
@@ -3606,7 +3612,7 @@ export default function ContactShow({
                                     {emailActivities.length === 0 ? (
                                         <div className="rounded-xl border border-dashed border-[var(--crm-border)] py-12 text-center">
                                             <Mail className="mx-auto h-7 w-7 text-[var(--crm-text-muted)]/50" />
-                                            <p className="mt-2 text-[13.5px] font-medium text-[var(--crm-text)]">
+                                            <p className="mt-2 text-[13px] font-medium text-[var(--crm-text)]">
                                                 No emails sent yet
                                             </p>
                                             <p className="mt-0.5 text-[12px] text-[var(--crm-text-muted)]">
@@ -3644,7 +3650,7 @@ export default function ContactShow({
                                         {deals.length === 0 ? (
                                             <div className="rounded-xl border border-dashed border-[var(--crm-border)] py-10 text-center">
                                                 <Briefcase className="mx-auto h-7 w-7 text-[var(--crm-text-muted)]/50" />
-                                                <p className="mt-2 text-[13.5px] font-medium text-[var(--crm-text)]">
+                                                <p className="mt-2 text-[13px] font-medium text-[var(--crm-text)]">
                                                     No pipeline deals linked
                                                 </p>
                                             </div>
@@ -3657,7 +3663,7 @@ export default function ContactShow({
                                                         className="block rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4 transition hover:border-emerald-600/50 hover:shadow-xs"
                                                     >
                                                         <div className="flex items-start justify-between gap-2">
-                                                            <span className="truncate text-[13.5px] font-semibold text-[var(--crm-text)]">
+                                                            <span className="truncate text-[13px] font-semibold text-[var(--crm-text)]">
                                                                 {deal.title}
                                                             </span>
                                                             <StageBadge
@@ -3699,7 +3705,7 @@ export default function ContactShow({
                                                         </span>
                                                         <Link
                                                             href="/quotes"
-                                                            className="text-[11.5px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                            className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                                         >
                                                             View all
                                                         </Link>
@@ -3715,7 +3721,7 @@ export default function ContactShow({
                                                                     <div>
                                                                         <Link
                                                                             href={`/quotes/${q.id}`}
-                                                                            className="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                            className="font-medium text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {
                                                                                 q.number
@@ -3742,13 +3748,13 @@ export default function ContactShow({
                                                 <div className="rounded-xl border border-[var(--crm-border)] p-4">
                                                     <div className="mb-2.5 flex items-center justify-between">
                                                         <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--crm-text)]">
-                                                            <Receipt className="h-4 w-4 text-emerald-600" />
+                                                            <Receipt className="h-4 w-4 text-[var(--list-link)]" />
                                                             Invoices (
                                                             {invoices.length})
                                                         </span>
                                                         <Link
                                                             href="/invoices"
-                                                            className="text-[11.5px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                            className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                                         >
                                                             View all
                                                         </Link>
@@ -3764,7 +3770,7 @@ export default function ContactShow({
                                                                     <div>
                                                                         <Link
                                                                             href={`/invoices/${inv.id}`}
-                                                                            className="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                            className="font-medium text-[var(--list-link)] hover:underline"
                                                                         >
                                                                             {
                                                                                 inv.number
@@ -3800,7 +3806,7 @@ export default function ContactShow({
                                                         </span>
                                                         <Link
                                                             href="/projects"
-                                                            className="text-[11.5px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                            className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                                         >
                                                             View all
                                                         </Link>
@@ -3815,7 +3821,7 @@ export default function ContactShow({
                                                                 >
                                                                     <Link
                                                                         href={`/projects/${p.id}`}
-                                                                        className="truncate font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                        className="truncate font-medium text-[var(--list-link)] hover:underline"
                                                                     >
                                                                         {p.name}
                                                                     </Link>
@@ -3835,7 +3841,7 @@ export default function ContactShow({
                                                                 >
                                                                     <Link
                                                                         href={`/contracts/${c.id}`}
-                                                                        className="truncate font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                        className="truncate font-medium text-[var(--list-link)] hover:underline"
                                                                     >
                                                                         {
                                                                             c.number
@@ -3869,7 +3875,7 @@ export default function ContactShow({
                                                         </span>
                                                         <Link
                                                             href="/tickets"
-                                                            className="text-[11.5px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                            className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                                         >
                                                             View all
                                                         </Link>
@@ -3884,7 +3890,7 @@ export default function ContactShow({
                                                                 >
                                                                     <Link
                                                                         href={`/tickets/${t.id}`}
-                                                                        className="truncate font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                                        className="truncate font-medium text-[var(--list-link)] hover:underline"
                                                                     >
                                                                         {
                                                                             t.number
@@ -3964,7 +3970,7 @@ export default function ContactShow({
                                                         <FileText className="h-4 w-4 shrink-0 text-[var(--crm-text-muted)]" />
                                                         <a
                                                             href={`/files/${f.id}/download`}
-                                                            className="truncate font-medium text-sky-600 hover:underline dark:text-sky-400"
+                                                            className="truncate font-medium text-[var(--list-link)] hover:underline"
                                                         >
                                                             {f.original_name}
                                                         </a>
@@ -4330,7 +4336,7 @@ export default function ContactShow({
 
                     {(emailSubject || emailBody) && (
                         <div className="rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] p-3 text-[12px]">
-                            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <p className="mb-1 text-[13px] font-semibold text-[var(--list-ink)]">
                                 Rendered Preview
                             </p>
                             <p className="font-semibold text-emerald-700 dark:text-emerald-400">

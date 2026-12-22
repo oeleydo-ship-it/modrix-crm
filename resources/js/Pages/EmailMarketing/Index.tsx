@@ -689,7 +689,7 @@ export default function EmailMarketingIndex({
             headerIcon={<Megaphone className="h-4 w-4 text-white" />}
             headerActions={
                 canMutate ? (
-                    <div className="inline-flex items-center divide-x divide-[#747474] overflow-hidden rounded-full border border-[#747474] bg-white shadow-2xs">
+                    <div className="flex flex-wrap items-center">
                         <button
                             type="button"
                             onClick={openCreateList}

@@ -985,6 +985,14 @@ export default function ProjectsIndex({
             title="Projects"
             subtitle="Monitor portfolio health, delivery progress, budgets, and timelines."
             headerIcon={<FolderKanban className="h-5 w-5 text-[var(--crm-text-muted)]" />}
+            headerActions={
+                canEdit && (
+                    <button type="button" onClick={openCreateModal}>
+                        <Plus className="mr-1.5 h-3.5 w-3.5" />
+                        New Project
+                    </button>
+                )
+            }
         >
             <div className="space-y-3">
                 {/* Interactive Portfolio Health Summary Cards (Click to Filter) */}
@@ -1225,17 +1233,6 @@ export default function ProjectsIndex({
                                     );
                                 })}
                             </div>
-
-                            {canEdit && (
-                                <button
-                                    type="button"
-                                    onClick={openCreateModal}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--crm-primary)] px-3 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] transition hover:opacity-90"
-                                >
-                                    <Plus className="h-3.5 w-3.5" />
-                                    New Project
-                                </button>
-                            )}
                         </div>
                     </div>
 

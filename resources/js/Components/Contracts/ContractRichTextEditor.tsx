@@ -267,7 +267,7 @@ export default function ContractRichTextEditor({
             {!disabled && (
                 <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 p-3 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--crm-text)]">
                                 <FileCheck2 className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
                                 Contract Template:

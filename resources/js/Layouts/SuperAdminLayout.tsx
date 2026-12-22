@@ -21,7 +21,9 @@ import {
     Sparkles,
     Users,
     X,
+    ShieldCheck,
 } from 'lucide-react';
+import PageHeader from '@/Layouts/PageHeader';
 import Badge from '@/Components/Badge';
 import type { PageProps } from '@/types';
 
@@ -474,36 +476,18 @@ export default function SuperAdminLayout({
 
                     {/* Page Header */}
                     {(title || headerActions) && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6">
-                            <div className="min-w-0">
-                                {title && (
-                                    <div className="flex items-center gap-2">
-                                        {headerIcon && (
-                                            <span className="flex h-5 w-5 shrink-0 items-center justify-center text-[var(--crm-text)]">
-                                                {headerIcon}
-                                            </span>
-                                        )}
-                                        <h1 className="truncate text-[22px] font-semibold leading-tight tracking-tight text-[var(--crm-text)]">
-                                            {title}
-                                        </h1>
-                                    </div>
-                                )}
-                                {subtitle && (
-                                    <p className="mt-0.5 text-[14px] text-[var(--crm-text-muted)]">
-                                        {subtitle}
-                                    </p>
-                                )}
-                            </div>
-                            {headerActions && (
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {headerActions}
-                                </div>
-                            )}
-                        </div>
+                        <PageHeader
+                            section="Super Admin"
+                            title={title}
+                            subtitle={subtitle}
+                            icon={headerIcon ?? <ShieldCheck />}
+                            color="#5867E8"
+                            actions={headerActions}
+                        />
                     )}
 
                     {/* Main Content */}
-                    <main className="flex-1 px-4 py-5 pb-12 sm:px-6">
+                    <main className="crm-page flex-1 px-2 pb-12 pt-1 sm:px-[17px]">
                         {children}
                     </main>
                 </div>

@@ -31,11 +31,13 @@ class Company extends Model
         'linkedin_url',
         'founded_year',
         'description',
+        'labels',
     ];
 
     protected function casts(): array
     {
         return [
+            'labels' => 'array',
             'arr' => 'decimal:2',
             'founded_year' => 'integer',
         ];

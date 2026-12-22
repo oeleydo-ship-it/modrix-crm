@@ -1,43 +1,88 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import {
-    Building2,
-    Download,
-    Edit2,
-    ExternalLink,
-    Globe,
-    Mail,
-    MapPin,
-    Phone,
-    Plus,
-    Search,
-    Trash2,
-    Users,
-} from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
-import Badge from '@/Components/Badge';
+import {
+    Caret,
+    ColumnHeader,
+    EmptyList,
+    ListMenu,
+    ListTitle,
+    ListToolbar,
+    groupButtonClass,
+    useTimeAgo,
+    type SortDir,
+} from '@/Components/ListView';
+import { RecordIcon } from '@/Components/RecordIcon';
+import { AssignContactGroupModal } from '@/Components/EmailMarketing/BulkMarketingModals';
+import { useCreateFromLink } from '@/lib/createFromLink';
+import type { ContactListRecord } from '@/types/emailMarketing';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import type { Company, PageProps } from '@/types';
 
+type CompanyRow = Company & { labels?: string[] | null; contact_ids?: number[] };
+
 interface PaginatedCompanies {
-    data: Company[];
+    data: CompanyRow[];
     current_page?: number;
+    per_page?: number;
     last_page?: number;
     total?: number;
     links?: Array<{ url: string | null; label: string; active: boolean }>;
 }
 
 interface CompaniesIndexProps {
-    companies: Company[] | PaginatedCompanies;
+    companies: CompanyRow[] | PaginatedCompanies;
     industries?: string[];
+    labelOptions?: string[];
+    contactLists?: ContactListRecord[];
     filters?: {
         search?: string;
-        q?: string;
         industry?: string;
         size?: string;
+        label?: string;
+        view?: ViewKey;
+        sort?: SortKey | '';
+        dir?: string;
     };
 }
+
+type SortKey = 'name' | 'phone' | 'website' | 'city' | 'state';
+
+const COMPANY_COLUMNS: Array<{ key: SortKey; label: string }> = [
+    { key: 'name', label: 'Company Name' },
+    { key: 'phone', label: 'Phone' },
+    { key: 'website', label: 'Website' },
+    { key: 'city', label: 'Billing City' },
+    { key: 'state', label: 'Billing State/Province (text only)' },
+];
+
+const LIST_VIEWS = [
+    { key: 'all', label: 'All Companies' },
+    { key: 'mine', label: 'My Companies' },
+    { key: 'recent', label: 'Recently Viewed' },
+    { key: 'new_this_month', label: 'New This Month' },
+] as const;
+
+type ViewKey = (typeof LIST_VIEWS)[number]['key'];
+
+const PINNED_VIEW_KEY = 'modrix_companies_pinned_view';
+
+function readPinnedView(): ViewKey {
+    if (typeof window === 'undefined') return 'all';
+    const saved = window.localStorage.getItem(PINNED_VIEW_KEY);
+    return LIST_VIEWS.find((item) => item.key === saved)?.key ?? 'all';
+}
+
+/** Address to open. Only web links: a saved "javascript:" value must not run. */
+function website(company: Company): string | undefined {
+    const value = (company.website || company.domain || '').trim();
+    if (!value) return undefined;
+    return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+const filterClass =
+    'h-8 rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)]';
 
 const SIZE_OPTIONS = ['1-10', '11-50', '51-200', '201-1000', '1000+'];
 
@@ -59,20 +104,37 @@ const labelClass =
 export default function CompaniesIndex({
     companies,
     industries: propIndustries,
+    labelOptions = [],
+    contactLists = [],
     filters = {},
 }: CompaniesIndexProps) {
     const { currentRole, moduleSetup } = usePage<PageProps>().props;
     const canMutate = currentRole !== 'viewer';
     const propertiesEnabled = moduleSetup?.modules?.properties !== false;
 
-    const companyList: Company[] = Array.isArray(companies)
+    const companyList: CompanyRow[] = Array.isArray(companies)
         ? companies
         : (companies?.data ?? []);
     const pagination = Array.isArray(companies) ? null : companies;
 
-    const [search, setSearch] = useState(filters.search ?? filters.q ?? '');
-    const [industryFilter, setIndustryFilter] = useState(filters.industry ?? '');
-    const [sizeFilter, setSizeFilter] = useState(filters.size ?? '');
+    const [search, setSearch] = useState(filters.search ?? '');
+    const industryFilter = filters.industry ?? '';
+    const sizeFilter = filters.size ?? '';
+    const labelFilter = filters.label ?? '';
+    const view = filters.view ?? 'all';
+    const sort: SortKey | '' = filters.sort ?? 'name';
+    const dir: SortDir = filters.dir === 'desc' ? 'desc' : 'asc';
+    const isFiltered = Boolean(search || industryFilter || sizeFilter || labelFilter);
+    const [pinnedView, setPinnedView] = useState<ViewKey>(readPinnedView);
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [showFilters, setShowFilters] = useState(false);
+    const [showCharts, setShowCharts] = useState(false);
+    const [showAllColumns, setShowAllColumns] = useState(false);
+    const [notice, setNotice] = useState('');
+    const [groupModalOpen, setGroupModalOpen] = useState(false);
+    const [labelModalOpen, setLabelModalOpen] = useState(false);
+    const [label, setLabel] = useState('');
+    const updatedAgo = useTimeAgo(companies);
 
     const [modalOpen, setModalOpen] = useState(false);
     const [editingCompany, setEditingCompany] = useState<Company | null>(null);
@@ -109,30 +171,111 @@ export default function CompaniesIndex({
         return Array.from(set).sort();
     }, [propIndustries, companyList, industryFilter]);
 
+    const applyFilters = (changes: Record<string, string>) => {
+        const query: Record<string, string> = {
+            search,
+            industry: industryFilter,
+            size: sizeFilter,
+            label: labelFilter,
+            view,
+            sort,
+            dir,
+            ...changes,
+        };
+        if (query.view === 'all') query.view = '';
+        if (query.sort === 'name' && query.dir === 'asc') {
+            query.sort = '';
+            query.dir = '';
+        }
+        setSelectedIds([]);
+        router.get(
+            '/companies',
+            Object.fromEntries(Object.entries(query).filter(([, value]) => value)),
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
     useEffect(() => {
-        const timer = setTimeout(() => {
-            const currentSearch = filters.search ?? filters.q ?? '';
-            const currentIndustry = filters.industry ?? '';
-            const currentSize = filters.size ?? '';
-            if (
-                search === currentSearch &&
-                industryFilter === currentIndustry &&
-                sizeFilter === currentSize
-            ) {
+        if (search === (filters.search ?? '')) return;
+        const timer = setTimeout(() => applyFilters({}), 250);
+        return () => clearTimeout(timer);
+        // Only typing starts a search.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+
+    useEffect(() => {
+        if (window.location.search === '' && pinnedView !== 'all') applyFilters({ view: pinnedView });
+        // Only when the page is first opened.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handlePinView = () => {
+        window.localStorage.setItem(PINNED_VIEW_KEY, view);
+        setPinnedView(view);
+    };
+
+    const handleSort = (key: SortKey, nextDir: SortDir) => applyFilters({ sort: key, dir: nextDir });
+
+    const handleClearFilters = () => {
+        setSearch('');
+        applyFilters({ search: '', industry: '', size: '', label: '' });
+    };
+
+    const toggleSelect = (id: number) =>
+        setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+
+    const toggleSelectAll = () =>
+        setSelectedIds((prev) => (prev.length === companyList.length ? [] : companyList.map((company) => company.id)));
+
+    const withSelection = (action: () => void) => {
+        if (selectedIds.length === 0) {
+            setNotice('Select at least one company first.');
+            return;
+        }
+        setNotice('');
+        action();
+    };
+
+    const handleEditSelected = () => {
+        const selected = companyList.filter((company) => selectedIds.includes(company.id));
+        if (selected.length !== 1) {
+            setNotice('Select one company to edit.');
+            return;
+        }
+        setNotice('');
+        openEditModal(selected[0]);
+    };
+
+    // Lists hold people, so a company joins a list through its contacts.
+    const selectedContactIds = companyList
+        .filter((company) => selectedIds.includes(company.id))
+        .flatMap((company) => company.contact_ids ?? []);
+
+    const handleAddToList = () =>
+        withSelection(() => {
+            if (selectedContactIds.length === 0) {
+                setNotice('The selected companies have no contacts to add to a list.');
                 return;
             }
-            router.get(
-                '/companies',
-                {
-                    search: search || undefined,
-                    industry: industryFilter || undefined,
-                    size: sizeFilter || undefined,
+            setGroupModalOpen(true);
+        });
+
+    const saveLabel = (remove: boolean) => {
+        if (!label.trim()) return;
+        router.post(
+            '/companies/labels',
+            { ids: selectedIds, label: label.trim(), remove },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    setLabelModalOpen(false);
+                    setLabel('');
+                    setSelectedIds([]);
                 },
-                { preserveState: true, replace: true },
-            );
-        }, 250);
-        return () => clearTimeout(timer);
-    }, [search, industryFilter, sizeFilter]);
+            },
+        );
+    };
 
     const openCreateModal = () => {
         setEditingCompany(null);
@@ -160,6 +303,8 @@ export default function CompaniesIndex({
         form.clearErrors();
         setModalOpen(true);
     };
+
+    useCreateFromLink(openCreateModal, canMutate);
 
     const openEditModal = (company: Company) => {
         setEditingCompany(company);
@@ -217,368 +362,387 @@ export default function CompaniesIndex({
         });
     };
 
-    const displayedCompanies = useMemo(() => {
-        return companyList.filter((c) => {
-            if (search) {
-                const q = search.toLowerCase();
-                const hit =
-                    c.name.toLowerCase().includes(q) ||
-                    (c.domain ?? '').toLowerCase().includes(q) ||
-                    (c.website ?? '').toLowerCase().includes(q) ||
-                    (c.email ?? '').toLowerCase().includes(q) ||
-                    (c.phone ?? '').toLowerCase().includes(q) ||
-                    (c.industry ?? '').toLowerCase().includes(q) ||
-                    (c.location ?? '').toLowerCase().includes(q) ||
-                    (c.address ?? '').toLowerCase().includes(q) ||
-                    (c.city ?? '').toLowerCase().includes(q) ||
-                    (c.country ?? '').toLowerCase().includes(q) ||
-                    (c.tax_id ?? '').toLowerCase().includes(q);
-                if (!hit) return false;
-            }
-            if (industryFilter && c.industry !== industryFilter) return false;
-            if (sizeFilter && c.size !== sizeFilter) return false;
-            return true;
-        });
-    }, [companyList, search, industryFilter, sizeFilter]);
-
     const metrics = useMemo(() => {
-        const total = pagination?.total ?? companyList.length;
-        const totalArr = displayedCompanies.reduce(
+        const totalArr = companyList.reduce(
             (acc, c) => acc + Number(c.arr ?? 0),
             0,
         );
-        const totalContacts = displayedCompanies.reduce(
+        const totalContacts = companyList.reduce(
             (acc, c) => acc + (c.contacts_count ?? 0),
             0,
         );
-        const totalDeals = displayedCompanies.reduce(
+        const totalDeals = companyList.reduce(
             (acc, c) => acc + (c.deals_count ?? 0),
             0,
         );
-        return { total, totalArr, totalContacts, totalDeals };
-    }, [pagination?.total, companyList.length, displayedCompanies]);
+        return { totalArr, totalContacts, totalDeals };
+    }, [companyList]);
+
+    const itemCount = pagination?.total ?? companyList.length;
+    const firstRow = ((pagination?.current_page ?? 1) - 1) * (pagination?.per_page ?? 0) + 1;
+    const filterNames = [industryFilter && 'Industry', sizeFilter && 'Size', labelFilter && 'Label'].filter(Boolean);
+    const listMeta = [
+        `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
+        `Sorted by ${COMPANY_COLUMNS.find((column) => column.key === sort)?.label ?? 'Last Viewed'}`,
+        `Filtered by ${view === 'mine' ? 'My companies' : 'All companies'}${
+            filterNames.length > 0 ? ` - ${filterNames.join(', ')}` : ''
+        }`,
+        `Updated ${updatedAgo}`,
+    ].join(' • ');
 
     return (
-        <AppLayout
-            title="Companies"
-            subtitle="Accounts, ARR tiers, and linked revenue relationships"
-            headerIcon={
-                <Building2 className="h-5 w-5 text-[var(--crm-text-muted)]" />
-            }
-            headerActions={
-                <div className="flex flex-wrap items-center gap-2">
-                    <a
-                        href="/companies/export.csv"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
-                    >
-                        <Download className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                        Export CSV
-                    </a>
-                    {canMutate && (
-                        <SplitActionImportButton
-                            entity="companies"
-                            primaryLabel="Add Company"
-                            onPrimaryClick={openCreateModal}
-                            heightClass="h-8"
+        <AppLayout title="Companies" fullBleed>
+            <div className="crm-list-view flex flex-1 flex-col">
+                <div className="flex flex-col gap-3 px-2 pb-3 pt-[31px] sm:px-4 lg:flex-row lg:items-start lg:justify-between">
+                    <ListTitle
+                        label="Companies"
+                        icon={<RecordIcon type="company" />}
+                        views={LIST_VIEWS.map((item) => ({
+                            label: item.label,
+                            active: item.key === view,
+                            onSelect: () => applyFilters({ view: item.key }),
+                        }))}
+                        activeLabel={LIST_VIEWS.find((item) => item.key === view)?.label ?? 'All Companies'}
+                        pinned={pinnedView === view}
+                        onPin={handlePinView}
+                        meta={listMeta}
+                    />
+
+                    <div className="flex min-w-0 flex-col gap-[31px] lg:items-end">
+                        <div className="flex max-w-full overflow-x-auto lg:overflow-visible">
+                            {canMutate && (
+                                <>
+                                    <button type="button" onClick={openCreateModal} className={groupButtonClass}>
+                                        New
+                                    </button>
+                                    <SplitActionImportButton
+                                        entity="companies"
+                                        primaryLabel="New"
+                                        onPrimaryClick={openCreateModal}
+                                        renderTrigger={(openImport) => (
+                                            <button type="button" onClick={openImport} className={groupButtonClass}>
+                                                Import
+                                            </button>
+                                        )}
+                                    />
+                                    <button type="button" onClick={handleAddToList} className={groupButtonClass}>
+                                        Add to an Actionable List
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => withSelection(() => setLabelModalOpen(true))}
+                                        className={groupButtonClass}
+                                    >
+                                        Assign Label
+                                    </button>
+                                </>
+                            )}
+                            <ListMenu
+                                label="More actions"
+                                wrapperClassName={canMutate ? '-ml-px' : ''}
+                                items={[
+                                    { label: 'Export', href: '/companies/export.csv' },
+                                    { label: 'View Contacts', onSelect: () => router.visit('/contacts') },
+                                ]}
+                                className={`inline-flex h-8 w-8 items-center justify-center border border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)] ${
+                                    canMutate ? 'rounded-r-full' : 'rounded-full'
+                                }`}
+                            >
+                                <Caret size={12} />
+                            </ListMenu>
+                        </div>
+
+                        <ListToolbar
+                            search={search}
+                            onSearch={setSearch}
+                            controls={[
+                                { label: 'Clear filters', onSelect: handleClearFilters },
+                                { label: 'Export', href: '/companies/export.csv' },
+                            ]}
+                            displays={[
+                                { label: 'Main columns', active: !showAllColumns, onSelect: () => setShowAllColumns(false) },
+                                { label: 'All columns', active: showAllColumns, onSelect: () => setShowAllColumns(true) },
+                            ]}
+                            columns={COMPANY_COLUMNS}
+                            sort={sort}
+                            dir={dir}
+                            onSort={handleSort}
+                            onEdit={canMutate ? handleEditSelected : undefined}
+                            showCharts={showCharts}
+                            onToggleCharts={() => setShowCharts((prev) => !prev)}
+                            showFilters={showFilters}
+                            onToggleFilters={() => setShowFilters((prev) => !prev)}
                         />
-                    )}
-                </div>
-            }
-        >
-            <div className="space-y-4">
-                {/* Metric Summary Strip */}
-                <div className="polaris-card grid grid-cols-2 divide-y divide-[var(--crm-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Total companies
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {metrics.total}
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Combined ARR (page)
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[#0C5132] tabular-nums dark:text-emerald-400">
-                            {formatCurrency(metrics.totalArr)}
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Linked contacts
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {metrics.totalContacts}
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Linked deals
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {metrics.totalDeals}
-                        </div>
                     </div>
                 </div>
 
-                {/* Single Polaris Table Card */}
-                <div className="polaris-card overflow-hidden">
-                    {/* Compact Filter Bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--crm-border)] px-3 py-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setIndustryFilter('');
-                                    setSizeFilter('');
-                                }}
-                                className={`rounded-lg px-2.5 py-1 text-[13px] font-medium transition ${
-                                    !industryFilter && !sizeFilter
-                                        ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]'
-                                        : 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
-                                }`}
-                            >
-                                All
-                            </button>
+                {notice && (
+                    <p
+                        role="status"
+                        className="mx-2 mb-3 rounded-lg border border-[var(--list-line)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] sm:mx-4"
+                    >
+                        {notice}
+                    </p>
+                )}
+
+                {showCharts && (
+                    <dl className="mb-3 grid grid-cols-2 gap-4 rounded-lg border border-[var(--list-line)] bg-[var(--crm-surface)] px-4 py-3 sm:grid-cols-4">
+                        {[
+                            ['Companies in this list', itemCount],
+                            ['Combined ARR on this page', formatCurrency(metrics.totalArr)],
+                            ['Linked contacts on this page', metrics.totalContacts],
+                            ['Linked deals on this page', metrics.totalDeals],
+                        ].map(([label, value]) => (
+                            <div key={label}>
+                                <dt className="text-[13px] text-[var(--list-muted)]">{label}</dt>
+                                <dd className="text-[20px] leading-7 text-[var(--list-ink)] tabular-nums">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+
+                <div className="flex flex-1 flex-col overflow-hidden rounded-t-[4px] rounded-b-lg border border-[var(--list-line)]">
+                    {showFilters && (
+                        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--list-line)] bg-[var(--crm-surface)] p-3">
                             <select
                                 value={industryFilter}
-                                onChange={(e) => setIndustryFilter(e.target.value)}
-                                className="h-8 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                onChange={(e) => applyFilters({ industry: e.target.value })}
+                                aria-label="Filter by industry"
+                                className={filterClass}
                             >
                                 <option value="">All Industries</option>
-                                {industries.map((ind) => (
-                                    <option key={ind} value={ind}>
-                                        {ind}
+                                {industries.map((item) => (
+                                    <option key={item} value={item}>
+                                        {item}
                                     </option>
                                 ))}
                             </select>
                             <select
                                 value={sizeFilter}
-                                onChange={(e) => setSizeFilter(e.target.value)}
-                                className="h-8 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                onChange={(e) => applyFilters({ size: e.target.value })}
+                                aria-label="Filter by size"
+                                className={filterClass}
                             >
                                 <option value="">All Sizes</option>
-                                {SIZE_OPTIONS.map((sz) => (
-                                    <option key={sz} value={sz}>
-                                        {sz} employees
+                                {SIZE_OPTIONS.map((item) => (
+                                    <option key={item} value={item}>
+                                        {item} employees
                                     </option>
                                 ))}
                             </select>
+                            <select
+                                value={labelFilter}
+                                onChange={(e) => applyFilters({ label: e.target.value })}
+                                aria-label="Filter by label"
+                                className={filterClass}
+                            >
+                                <option value="">All Labels</option>
+                                {labelOptions.map((item) => (
+                                    <option key={item} value={item}>
+                                        {item}
+                                    </option>
+                                ))}
+                            </select>
+                            {isFiltered && (
+                                <button
+                                    type="button"
+                                    onClick={handleClearFilters}
+                                    className="px-1 text-[13px] text-[var(--list-link)] hover:underline"
+                                >
+                                    Clear filters
+                                </button>
+                            )}
                         </div>
+                    )}
 
-                        <div className="relative w-full min-w-[220px] sm:w-64">
-                            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search company, domain, location..."
-                                className="h-8 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-8 pr-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Table */}
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-[14px]">
+                    <div className="relative overflow-x-auto">
+                        <table
+                            className={`w-full table-fixed text-left text-[13px] text-[var(--crm-text)] ${
+                                showAllColumns ? 'min-w-[1700px]' : 'min-w-[900px]'
+                            }`}
+                        >
                             <thead>
-                                <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                    <th className="px-3 py-2.5 pl-4 font-medium">Company</th>
-                                    <th className="px-3 py-2.5 font-medium">Industry</th>
-                                    <th className="px-3 py-2.5 font-medium">Size</th>
-                                    <th className="px-3 py-2.5 text-right font-medium">
-                                        ARR
+                                <tr className="border-b border-[var(--list-line)] text-[var(--list-muted)]">
+                                    <th scope="col" className="h-8 w-[92px] p-0 pl-[68px]">
+                                        {canMutate && (
+                                            <input
+                                                type="checkbox"
+                                                checked={
+                                                    companyList.length > 0 &&
+                                                    companyList.every((c) => selectedIds.includes(c.id))
+                                                }
+                                                onChange={toggleSelectAll}
+                                                disabled={companyList.length === 0}
+                                                aria-label="Select all companies"
+                                                className="block h-4 w-4"
+                                            />
+                                        )}
                                     </th>
-                                    <th className="px-3 py-2.5 text-center font-medium">
-                                        Contacts
+                                    {COMPANY_COLUMNS.map((column) => (
+                                        <ColumnHeader
+                                            key={column.key}
+                                            column={column}
+                                            sort={sort}
+                                            dir={dir}
+                                            onSort={handleSort}
+                                        />
+                                    ))}
+                                    {showAllColumns &&
+                                        ['Industry', 'Size', 'ARR', 'Contacts', 'Deals', 'Projects', 'Labels'].map((label) => (
+                                            <th
+                                                key={label}
+                                                scope="col"
+                                                className="h-8 truncate border-r border-[var(--list-line)] px-2 py-0 font-semibold"
+                                            >
+                                                {label}
+                                            </th>
+                                        ))}
+                                    <th scope="col" className="w-[52px] p-0">
+                                        <span className="sr-only">Actions</span>
                                     </th>
-                                    <th className="px-3 py-2.5 text-center font-medium">
-                                        Deals
-                                    </th>
-                                    <th className="px-3 py-2.5 text-center font-medium">
-                                        Projects
-                                    </th>
-                                    {canMutate && (
-                                        <th className="px-3 py-2.5 pr-4 text-right font-medium">
-                                            Actions
-                                        </th>
-                                    )}
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[var(--crm-border)]">
-                                {displayedCompanies.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={canMutate ? 8 : 7}
-                                            className="px-4 py-10 text-center text-[14px] text-[var(--crm-text-muted)]"
-                                        >
-                                            No companies match your criteria.
+                            <tbody className="divide-y divide-[var(--list-line)] border-b border-[var(--list-line)]">
+                                {companyList.map((company, index) => (
+                                    <tr
+                                        key={company.id}
+                                        className="h-[38px] bg-[var(--crm-surface)] hover:bg-[var(--crm-surface-muted)] [&>td]:truncate [&>td]:px-2 [&>td]:py-0"
+                                    >
+                                        <td className="!px-0">
+                                            <div className="flex items-center">
+                                                <span className="w-[68px] pr-9 text-right text-[12px] text-[var(--list-muted)]">
+                                                    {firstRow + index}
+                                                </span>
+                                                {canMutate && (
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedIds.includes(company.id)}
+                                                        onChange={() => toggleSelect(company.id)}
+                                                        aria-label={`Select ${company.name}`}
+                                                        className="block h-4 w-4"
+                                                    />
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <Link
+                                                href={`/companies/${company.id}`}
+                                                className="font-semibold text-[var(--list-link)] hover:underline"
+                                            >
+                                                {company.name}
+                                            </Link>
+                                        </td>
+                                        <td>{company.phone}</td>
+                                        <td>
+                                            {website(company) && (
+                                                <a
+                                                    href={website(company)}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-[var(--list-link)] hover:underline"
+                                                >
+                                                    {company.website || company.domain}
+                                                </a>
+                                            )}
+                                        </td>
+                                        <td>{company.city}</td>
+                                        <td>{company.state}</td>
+                                        {showAllColumns && (
+                                            <>
+                                                <td>{company.industry}</td>
+                                                <td>{company.size}</td>
+                                                <td>{formatCurrency(company.arr)}</td>
+                                                <td>{company.contacts_count ?? 0}</td>
+                                                <td>{company.deals_count ?? 0}</td>
+                                                <td>{company.projects_count ?? 0}</td>
+                                                <td>{(company.labels ?? []).join(', ')}</td>
+                                            </>
+                                        )}
+                                        <td className="!px-0 text-center">
+                                            <ListMenu
+                                                label={`Actions for ${company.name}`}
+                                                items={[
+                                                    {
+                                                        label: 'View',
+                                                        onSelect: () => router.visit(`/companies/${company.id}`),
+                                                    },
+                                                    ...(canMutate
+                                                        ? [
+                                                              { label: 'Edit', onSelect: () => openEditModal(company) },
+                                                              {
+                                                                  label: 'Delete',
+                                                                  danger: true,
+                                                                  onSelect: () => setDeletingCompany(company),
+                                                              },
+                                                          ]
+                                                        : []),
+                                                ]}
+                                                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--list-control)] text-[var(--list-link)] hover:bg-[var(--list-hover)]"
+                                            >
+                                                <Caret size={8} />
+                                            </ListMenu>
                                         </td>
                                     </tr>
-                                ) : (
-                                    displayedCompanies.map((company) => (
-                                        <tr
-                                            key={company.id}
-                                            className="transition hover:bg-[var(--crm-surface-muted)]/60"
-                                        >
-                                            <td className="px-3 py-2.5 pl-4">
-                                                <div className="flex items-center gap-2.5">
-                                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-accent)]">
-                                                        <Building2 className="h-4 w-4" />
-                                                    </div>
-                                                    <div>
-                                                        <Link
-                                                            href={`/companies/${company.id}`}
-                                                            className="font-semibold text-[var(--crm-text)] hover:text-[var(--crm-accent)]"
-                                                        >
-                                                            {company.name}
-                                                        </Link>
-                                                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-[var(--crm-text-muted)]">
-                                                            {(company.website || company.domain) && (
-                                                                <a
-                                                                    href={
-                                                                        company.website
-                                                                            ? company.website.startsWith('http')
-                                                                                ? company.website
-                                                                                : `https://${company.website}`
-                                                                            : `https://${company.domain}`
-                                                                    }
-                                                                    target="_blank"
-                                                                    rel="noreferrer"
-                                                                    className="inline-flex items-center gap-1 hover:text-[var(--crm-accent)]"
-                                                                >
-                                                                    <Globe className="h-3 w-3" />
-                                                                    {company.domain || company.website}
-                                                                    <ExternalLink className="h-3 w-3" />
-                                                                </a>
-                                                            )}
-                                                            {(company.address || company.city || company.location) && (
-                                                                <span className="inline-flex items-center gap-1">
-                                                                    <MapPin className="h-3 w-3" />
-                                                                    {company.address
-                                                                        ? `${company.address}${company.city ? `, ${company.city}` : ''}`
-                                                                        : company.location ||
-                                                                          [company.city, company.state, company.country]
-                                                                              .filter(Boolean)
-                                                                              .join(', ')}
-                                                                </span>
-                                                            )}
-                                                            {company.phone && (
-                                                                <span className="inline-flex items-center gap-1">
-                                                                    <Phone className="h-3 w-3" />
-                                                                    {company.phone}
-                                                                </span>
-                                                            )}
-                                                            {company.email && (
-                                                                <span className="inline-flex items-center gap-1">
-                                                                    <Mail className="h-3 w-3" />
-                                                                    {company.email}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-2.5">
-                                                {company.industry ? (
-                                                    <Badge variant="neutral">
-                                                        {company.industry}
-                                                    </Badge>
-                                                ) : (
-                                                    <span className="text-[13px] text-[var(--crm-text-muted)]">
-                                                        —
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td className="px-3 py-2.5 text-[13px] text-[var(--crm-text-muted)]">
-                                                {company.size || '—'}
-                                            </td>
-                                            <td className="px-3 py-2.5 text-right font-semibold text-[#0C5132] tabular-nums dark:text-emerald-400">
-                                                {formatCurrency(company.arr)}
-                                            </td>
-                                            <td className="px-3 py-2.5 text-center text-[13px] text-[var(--crm-text)] tabular-nums">
-                                                <span className="inline-flex items-center gap-1">
-                                                    <Users className="h-3 w-3 text-[var(--crm-text-muted)]" />
-                                                    {company.contacts_count ?? 0}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-2.5 text-center text-[13px] text-[var(--crm-text)] tabular-nums">
-                                                {company.deals_count ?? 0}
-                                            </td>
-                                            <td className="px-3 py-2.5 text-center text-[13px] text-[var(--crm-text)] tabular-nums">
-                                                {company.projects_count ?? 0}
-                                            </td>
-                                            {canMutate && (
-                                                <td className="px-3 py-2.5 pr-4 text-right">
-                                                    <div className="inline-flex items-center gap-1">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                openEditModal(company)
-                                                            }
-                                                            className="rounded-lg p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                                            title="Edit company"
-                                                        >
-                                                            <Edit2 className="h-3.5 w-3.5" />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                setDeletingCompany(
-                                                                    company,
-                                                                )
-                                                            }
-                                                            className="rounded-lg p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[#FEE8EB] hover:text-[#8E1F0B] dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
-                                                            title="Delete company"
-                                                        >
-                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            )}
-                                        </tr>
-                                    ))
-                                )}
+                                ))}
                             </tbody>
                         </table>
                     </div>
 
-                    {pagination?.links &&
-                        pagination.last_page &&
-                        pagination.last_page > 1 && (
-                            <div className="flex items-center justify-between border-t border-[var(--crm-border)] px-4 py-2.5">
-                                <span className="text-[12px] text-[var(--crm-text-muted)]">
-                                    Page {pagination.current_page} of{' '}
-                                    {pagination.last_page}
-                                </span>
-                                <div className="flex items-center gap-1">
-                                    {pagination.links.map((link, idx) => (
-                                        <button
-                                            key={idx}
-                                            type="button"
-                                            disabled={!link.url}
-                                            onClick={() =>
-                                                link.url &&
-                                                router.visit(link.url, {
-                                                    preserveState: true,
-                                                })
-                                            }
-                                            className={`rounded-lg px-2.5 py-1 text-[12px] transition ${
-                                                link.active
-                                                    ? 'bg-[var(--crm-primary)] font-semibold text-[var(--crm-primary-fg)]'
-                                                    : link.url
-                                                      ? 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
-                                                      : 'cursor-not-allowed text-[var(--crm-text-muted)] opacity-45'
-                                            }`}
-                                            dangerouslySetInnerHTML={{
-                                                __html: link.label,
-                                            }}
-                                        />
-                                    ))}
-                                </div>
+                    {companyList.length === 0 && (
+                        <EmptyList
+                            color="#B4BBF5"
+                            title={
+                                isFiltered
+                                    ? 'No companies match this list'
+                                    : view === 'recent'
+                                      ? 'No recently viewed companies'
+                                      : 'Know every company you work with'
+                            }
+                            text={
+                                isFiltered
+                                    ? 'Clear the search and filters to see more companies.'
+                                    : view === 'recent'
+                                      ? 'Companies you open appear here, newest first.'
+                                      : 'Companies group your contacts, deals and invoices. Add one, or import them from a file.'
+                            }
+                            action={
+                                isFiltered
+                                    ? { label: 'Clear filters', onClick: handleClearFilters }
+                                    : view !== 'all'
+                                      ? { label: 'Show All Companies', onClick: () => applyFilters({ view: 'all' }) }
+                                      : canMutate
+                                        ? { label: 'Add a Company', onClick: openCreateModal }
+                                        : undefined
+                            }
+                        />
+                    )}
+
+                    {pagination && (pagination.last_page ?? 1) > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--list-line)] bg-[var(--crm-surface)] px-4 py-2 text-[12px] text-[var(--list-muted)]">
+                            <span>
+                                Page {pagination.current_page} of {pagination.last_page} ({pagination.total} companies)
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                                {(pagination.links ?? []).map((link, idx) => (
+                                    <button
+                                        key={idx}
+                                        type="button"
+                                        disabled={!link.url}
+                                        onClick={() =>
+                                            link.url &&
+                                            router.visit(link.url, { preserveState: true, preserveScroll: true })
+                                        }
+                                        className={`rounded-md border px-2.5 py-1 text-[12px] font-medium transition ${
+                                            link.active
+                                                ? 'border-[#0250D9] bg-[#0250D9] text-white'
+                                                : 'border-[var(--list-line)] text-[var(--crm-text)] hover:bg-[var(--list-hover)] disabled:opacity-40'
+                                        }`}
+                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                    />
+                                ))}
                             </div>
-                        )}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -903,6 +1067,66 @@ export default function CompaniesIndex({
                         Delete Company
                     </button>
                 </div>
+            </Modal>
+
+            <AssignContactGroupModal
+                open={groupModalOpen}
+                onClose={() => setGroupModalOpen(false)}
+                selectedIds={selectedContactIds}
+                contactLists={contactLists}
+                defaultAudienceType="contacts"
+                onSuccess={() => setSelectedIds([])}
+            />
+
+            <Modal
+                open={labelModalOpen}
+                onClose={() => setLabelModalOpen(false)}
+                title="Assign Label"
+                subtitle={`For ${selectedIds.length} selected ${selectedIds.length === 1 ? 'company' : 'companies'}.`}
+                maxWidth="sm"
+            >
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        saveLabel(false);
+                    }}
+                >
+                    <label htmlFor="company-label" className={labelClass}>
+                        Label
+                    </label>
+                    <input
+                        id="company-label"
+                        list="company-label-options"
+                        value={label}
+                        onChange={(e) => setLabel(e.target.value)}
+                        maxLength={50}
+                        required
+                        placeholder="Choose a label or type a new one"
+                        className={inputClass}
+                    />
+                    <datalist id="company-label-options">
+                        {labelOptions.map((item) => (
+                            <option key={item} value={item} />
+                        ))}
+                    </datalist>
+                    <div className="mt-5 flex justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={() => saveLabel(true)}
+                            disabled={!label.trim()}
+                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)] disabled:opacity-50"
+                        >
+                            Remove Label
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={!label.trim()}
+                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
+                        >
+                            Assign Label
+                        </button>
+                    </div>
+                </form>
             </Modal>
         </AppLayout>
     );

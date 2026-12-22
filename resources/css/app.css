@@ -133,8 +133,8 @@ table td,
     background: rgb(100 105 110 / 0.65);
 }
 
-/* Record list views */
-.crm-list-view {
+/* Record lists and page titles */
+:root {
     --list-ink: #03234D;
     --list-muted: #5C5C5C;
     --list-link: #0250D9;
@@ -144,7 +144,7 @@ table td,
     --home-hero: #EDF4FF;
 }
 
-[data-theme-mode="dark"] .crm-list-view {
+[data-theme-mode="dark"] {
     --list-ink: var(--crm-text);
     --list-muted: var(--crm-text-muted);
     --list-link: #78B0FD;
@@ -152,6 +152,184 @@ table td,
     --list-control: var(--crm-border-strong);
     --list-hover: var(--crm-surface-muted);
     --home-hero: #12233B;
+}
+
+/*
+ * One design for every page: joined action buttons, plain table headers and
+ * round buttons. These rules sit outside the layers, so they win over the
+ * utility classes the pages were written with. The page builder shows a
+ * customer's own web page, so it is left alone.
+ */
+.crm-page-icon svg {
+    width: 18px;
+    height: 18px;
+    color: #fff;
+}
+
+.crm-page-actions :is(a, button):not(:is(.absolute, .fixed, [role="menu"], [role="dialog"]) *) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2rem;
+    border: 1px solid var(--list-control);
+    border-radius: 9999px;
+    background-color: var(--crm-surface);
+    padding-block: 0;
+    padding-inline: 1rem;
+    color: var(--list-link);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: none;
+    opacity: 1;
+}
+
+.crm-page-actions :is(a, button):not(:is(.absolute, .fixed, [role="menu"], [role="dialog"]) *):hover {
+    background-color: var(--list-hover);
+}
+
+.crm-page-actions button:disabled:not(:is(.absolute, .fixed, [role="menu"], [role="dialog"]) *) {
+    opacity: 0.5;
+}
+
+.crm-page-actions :is(a, button):not(:is(.absolute, .fixed, [role="menu"], [role="dialog"]) *) svg {
+    color: inherit;
+}
+
+/* Icon-only buttons */
+.crm-page-actions :is(a, button):is([class~="w-7"], [class~="w-8"], [class~="w-9"]):not(:is(.absolute, .fixed, [role="menu"], [role="dialog"]) *) {
+    width: 2.25rem;
+    padding-inline: 0;
+}
+
+/* A chosen toggle keeps its mark. */
+.crm-page-actions .inline-flex > button[class~="bg-[var(--crm-primary)]"],
+.crm-page-actions button[aria-pressed="true"],
+.crm-page-actions button[class~="border-[var(--crm-primary)]"],
+.crm-page-actions button[class~="border-[var(--crm-accent)]"] {
+    background-color: var(--list-hover);
+    box-shadow: inset 0 -2px 0 var(--list-link);
+}
+
+.crm-page-actions :is(select, input):not(:is(.absolute, .fixed, [role="dialog"]) *) {
+    height: 2rem;
+    border-color: var(--list-control);
+    font-size: 13px;
+}
+
+/* Join the buttons into one group when the row holds nothing else. */
+.crm-page-actions > .flex:not(:has(> :not(a, button, div))):not(:has(select, input:not([type="file"], :is(.fixed, .absolute) *))) {
+    gap: 0;
+    row-gap: 0.5rem;
+
+    & > * + * {
+        margin-left: -1px;
+    }
+
+    & > div {
+        gap: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        padding: 0;
+        box-shadow: none;
+    }
+
+    & > div > * + * {
+        margin-left: -1px;
+    }
+
+    & > :is(a, button):not(:first-child),
+    & > div:not(:first-child) :is(a, button):not(:is(.absolute, .fixed, [role="menu"], [role="dialog"]) *),
+    & > div > :not(:first-child):is(a, button) {
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+    }
+
+    & > :is(a, button):not(:last-child),
+    & > div:not(:last-child) :is(a, button):not(:is(.absolute, .fixed, [role="menu"], [role="dialog"]) *),
+    & > div > :is(a, button):not(:last-of-type) {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+}
+
+/* Tables. Quotes and invoices keep the look of the printed document. */
+.crm-page:not(:has([data-pb-live-canvas])) table:not(.crm-document *) {
+    font-size: 13px;
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) thead tr:not(.crm-document *) {
+    border-bottom: 1px solid var(--list-line);
+    background: transparent;
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) thead:not(.crm-document *) {
+    background-color: color-mix(in srgb, var(--crm-text) 4%, var(--crm-surface));
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) thead th:not(.crm-document *) {
+    height: 2rem;
+    border-right: 1px solid var(--list-line);
+    padding-block: 0;
+    color: var(--list-muted);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) thead th:last-child:not(.crm-document *) {
+    border-right: 0;
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) tbody tr + tr:not(.crm-document *) {
+    border-top: 1px solid var(--list-line);
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) tbody a:not([class*="bg-"], [class~="border"], .crm-document *) {
+    color: var(--list-link);
+}
+
+/* Cards and fields */
+.crm-page:not(:has([data-pb-live-canvas])) .polaris-card {
+    border-color: var(--list-line);
+    box-shadow: none;
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea)[class*="border-[var(--crm-border"] {
+    border-color: var(--list-control);
+}
+
+/* Wide content scrolls or shrinks inside its card on a phone. */
+.crm-page .grid > .polaris-card {
+    min-width: 0;
+}
+
+.crm-page select {
+    max-width: 100%;
+}
+
+/* Buttons. Large choice cards that happen to be buttons stay as they are. */
+.crm-page:not(:has([data-pb-live-canvas])) :is(a, button):is(
+    [class~="bg-[var(--crm-primary)]"],
+    [class~="bg-emerald-600"],
+    [class~="bg-emerald-700"],
+    [class~="bg-[#008060]"],
+    [class~="bg-[#102D84]"]
+):not(.crm-page-actions *, [class*="flex-col"], [class~="p-3"], [class~="p-4"], [class~="p-5"], [role="switch"], [role="tab"]) {
+    border-radius: 9999px;
+    background-color: var(--crm-primary);
+    color: var(--crm-primary-fg);
+}
+
+.crm-page:not(:has([data-pb-live-canvas])) :is(a, button)[class~="border"][class*="bg-[var(--crm-surface)]"]:is([class*="px-2"], [class*="px-3"], [class*="px-4"]):not(
+    .crm-page-actions *, [class*="flex-col"], [class~="w-full"], [class~="text-left"], [class~="block"], [class*="justify-between"], [role="switch"], [role="tab"]
+) {
+    border-color: var(--list-control);
+    border-radius: 9999px;
+    color: var(--list-link);
 }
 
 /* Polaris utility card & table helpers */
@@ -232,9 +410,9 @@ table td,
         color: var(--crm-text) !important;
     }
 
-    & :is(button, a, span)[class*="bg-[#102D84]"]:not([class*="bg-[#102D84]/"]):not([data-pb-live-canvas] *),
-    & :is(button, a, span)[class*="bg-[#0176D3]"]:not([class*="bg-[#0176D3]/"]):not([data-pb-live-canvas] *),
-    & :is(button, a, span)[class*="bg-[var(--crm-primary)]"]:not([class*="bg-[var(--crm-primary)]/"]):not([data-pb-live-canvas] *) {
+    & :is(button, a, span)[class*="bg-[#102D84]"]:not([class*="bg-[#102D84]/"]):not(.crm-page-actions *):not([data-pb-live-canvas] *),
+    & :is(button, a, span)[class*="bg-[#0176D3]"]:not([class*="bg-[#0176D3]/"]):not(.crm-page-actions *):not([data-pb-live-canvas] *),
+    & :is(button, a, span)[class*="bg-[var(--crm-primary)]"]:not([class*="bg-[var(--crm-primary)]/"]):not(.crm-page-actions *):not([data-pb-live-canvas] *) {
         color: #FFFFFF !important;
     }
 
@@ -276,14 +454,14 @@ table td,
         color: var(--crm-text) !important;
     }
 
-    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]):not([data-pb-live-canvas] *),
-    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]):not([data-pb-live-canvas] *) {
+    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]):not(.crm-page-actions *):not([data-pb-live-canvas] *),
+    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]):not(.crm-page-actions *):not([data-pb-live-canvas] *) {
         background-color: var(--crm-primary) !important;
         color: var(--crm-primary-fg) !important;
     }
 
-    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]):not([data-pb-live-canvas] *) .text-white,
-    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]):not([data-pb-live-canvas] *) .text-white {
+    & :is(button, a)[class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]):not(.crm-page-actions *):not([data-pb-live-canvas] *) .text-white,
+    & :is(button, a)[class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]):not(.crm-page-actions *):not([data-pb-live-canvas] *) .text-white {
         color: var(--crm-primary-fg) !important;
     }
 
@@ -295,6 +473,45 @@ table td,
         .hover\:bg-slate-800\/50
     ):not([data-pb-live-canvas] *):hover {
         background-color: var(--crm-surface-muted) !important;
+    }
+}
+
+/* Older screens wrote light colours into their classes. Give them a dark counterpart. */
+[data-theme-mode="dark"] .crm-page:not(:has([data-pb-live-canvas])) {
+    & [class~="bg-white"]:not(.crm-document, .crm-document *, [class*="dark:bg-"], .rounded-full:empty, img) {
+        background-color: var(--crm-surface);
+    }
+
+    & :is([class~="bg-[#F3F3F3]"], [class~="bg-[#FAFAFB]"], [class~="bg-[#F9FAFB]"], [class~="bg-[#EEF4FF]"], [class~="bg-[#D8DDE6]"]):not(.crm-document *, [class*="dark:bg-"]) {
+        background-color: var(--crm-surface-muted);
+    }
+
+    & :is([class~="text-[#181818]"], [class~="text-[#032D60]"]):not(.crm-document *, [class*="dark:text-"]) {
+        color: var(--crm-text);
+    }
+
+    & [class~="text-[#444444]"]:not(.crm-document *, [class*="dark:text-"]) {
+        color: var(--crm-text-muted);
+    }
+
+    & [class~="text-[#102D84]"]:not(.crm-document *, [class*="dark:text-"]) {
+        color: var(--list-link);
+    }
+
+    & :is([class~="text-[#8E1F0B]"], [class~="text-[#BA0517]"], [class~="text-[#D72C0D]"]):not(.crm-document *, [class*="bg-["], [class*="dark:text-"]) {
+        color: #FDA29B;
+    }
+
+    & :is([class~="text-[#0C5132]"], [class~="text-[#2E844A]"], [class~="text-[#1C7A4A]"]):not(.crm-document *, [class*="bg-["], [class*="dark:text-"]) {
+        color: #6CE9A6;
+    }
+
+    & :is([class~="text-[#66460D]"], [class~="text-[#7A4B00]"], [class~="text-[#DD7A01]"]):not(.crm-document *, [class*="bg-["], [class*="dark:text-"]) {
+        color: #FEC84B;
+    }
+
+    & :is([class~="border-[#747474]"], [class~="border-[#D8DDE6]"], [class~="border-[#E5E7EB]"]):not(.crm-document *) {
+        border-color: var(--crm-border-strong);
     }
 }
 

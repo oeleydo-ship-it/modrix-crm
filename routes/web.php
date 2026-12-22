@@ -76,6 +76,7 @@ Route::middleware('auth')->group(function () {
 
         Route::middleware('org.role:member')->group(function () {
             Route::post('/companies', [CompanyController::class, 'store'])->name('companies.store');
+            Route::post('/companies/labels', [CompanyController::class, 'updateLabels'])->name('companies.labels');
             Route::put('/companies/{company}', [CompanyController::class, 'update'])->name('companies.update');
             Route::delete('/companies/{company}', [CompanyController::class, 'destroy'])->name('companies.destroy');
 

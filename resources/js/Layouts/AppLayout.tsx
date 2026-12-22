@@ -55,6 +55,7 @@ import {
     X,
     Zap,
 } from 'lucide-react';
+import PageHeader from '@/Layouts/PageHeader';
 import AiCopilotDrawer from '@/Components/AiCopilotDrawer';
 import { PlanBadge, RoleBadge } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
@@ -149,6 +150,21 @@ interface AppSuite {
     icon: React.ComponentType<{ className?: string }>;
     items: NavItem[];
 }
+
+/** Icon colour of the page title, one per section. */
+const SUITE_COLORS: Record<string, string> = {
+    home: '#1B96FF',
+    contacts: '#9602C7',
+    companies: '#5867E8',
+    properties: '#06A59A',
+    sales: '#FF5D2D',
+    delivery: '#FF538A',
+    chat: '#1B96FF',
+    automation: '#3BA755',
+    marketing: '#DD7A01',
+    websites: '#06A59A',
+    workspace: '#5C5C5C',
+};
 
 const APP_SUITES: AppSuite[] = [
     {
@@ -1727,38 +1743,14 @@ export default function AppLayout({
 
                     {/* Enterprise Record / View Header Strip */}
                     {!fullBleed && (title || headerActions) && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
-                            <div className="flex min-w-0 items-center gap-3">
-                                {title && (
-                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#102D84] text-white shadow-xs">
-                                        {headerIcon ? (
-                                            <span className="flex h-4 w-4 items-center justify-center text-white [&>svg]:text-white">
-                                                {headerIcon}
-                                            </span>
-                                        ) : (
-                                            <ActiveEntityIcon className="h-4 w-4 text-white" />
-                                        )}
-                                    </div>
-                                )}
-                                <div className="min-w-0">
-                                    {title && (
-                                        <h1 className="fluent-page-title truncate text-[20px] font-bold leading-tight tracking-tight text-[var(--crm-text)]">
-                                            {title}
-                                        </h1>
-                                    )}
-                                    {subtitle && (
-                                        <p className="mt-0.5 truncate text-[12.5px] text-[var(--crm-text-muted)]">
-                                            {subtitle}
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-                            {headerActions && (
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {headerActions}
-                                </div>
-                            )}
-                        </div>
+                        <PageHeader
+                            section={activeSuite.headerTitle}
+                            title={title}
+                            subtitle={subtitle}
+                            icon={headerIcon ?? <ActiveEntityIcon />}
+                            color={SUITE_COLORS[activeSuite.id] ?? '#066AFE'}
+                            actions={headerActions}
+                        />
                     )}
 
                     {auth.impersonating && (
@@ -1782,7 +1774,7 @@ export default function AppLayout({
                         className={
                             fullBleed
                                 ? 'flex flex-1 flex-col px-2 pb-24 sm:px-[17px] lg:pb-[37px]'
-                                : 'flex-1 px-3 py-3 pb-24 sm:px-6 sm:py-4 lg:pb-14'
+                                : 'crm-page flex-1 px-2 pb-24 pt-1 sm:px-[17px] lg:pb-14'
                         }
                     >
                         {children}

@@ -72,7 +72,7 @@ export default function SuperAdminDashboard({
             subtitle="Monitor tenants, users, domains, AI credit consumption, and platform health."
             headerIcon={<LayoutDashboard className="h-5 w-5" />}
             headerActions={
-                <>
+                <div className="flex flex-wrap items-center">
                     <Link
                         href="/superadmin/workspaces"
                         className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 py-2 text-xs font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
@@ -87,7 +87,7 @@ export default function SuperAdminDashboard({
                         <Settings className="h-3.5 w-3.5" />
                         Platform Settings
                     </Link>
-                </>
+                </div>
             }
         >
             {/* Top KPI Cards */}

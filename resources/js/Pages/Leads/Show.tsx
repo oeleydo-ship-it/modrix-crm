@@ -939,25 +939,29 @@ export default function LeadShow({
 
             <div className="space-y-4 pb-10">
                 {/* 1. TOP RECORD HEADER STRIP */}
-                <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-5 py-4">
+                <div className="px-4 pb-1 pt-6 lg:pt-[27px]">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         {/* Left: Back arrow + Soft Avatar + Lead Name & Metadata */}
                         <div className="flex min-w-0 items-center gap-3.5">
                             <Link
                                 href="/leads"
                                 title="Back to Leads"
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface)] text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
+                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] transition hover:bg-[var(--list-hover)]"
                             >
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
 
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/12 text-[14px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white"
+                                style={{ backgroundColor: '#FF5D2D' }}>
                                 {initials || 'LD'}
                             </div>
 
                             <div className="min-w-0">
+                                <p className="text-[13px] leading-[18px] text-[var(--list-muted)]">
+                                    Lead
+                                </p>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h1 className="truncate text-[18px] font-semibold tracking-tight text-[var(--crm-text)]">
+                                    <h1 className="!m-0 truncate text-[22px] !font-normal leading-[35px] !tracking-normal text-[var(--list-ink)] sm:text-[28px]">
                                         {lead.name}
                                     </h1>
                                     <TemperatureBadge temperature={intelligence.temperature} />
@@ -968,7 +972,7 @@ export default function LeadShow({
                                             {lead.company ? (
                                                 <Link
                                                     href={`/companies/${lead.company.id}`}
-                                                    className="inline-flex items-center gap-1 font-medium text-[var(--crm-text)] hover:text-emerald-600 hover:underline"
+                                                    className="inline-flex items-center gap-1 font-medium text-[var(--crm-text)] hover:text-[var(--list-link)] hover:underline"
                                                 >
                                                     <Building2 className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
                                                     {lead.company.name}
@@ -1004,7 +1008,8 @@ export default function LeadShow({
                         </div>
 
                         {/* Right: Primary Emerald CTA + Send Mail + Quick Activity + Edit + More */}
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="crm-page-actions">
+                        <div className="flex flex-wrap items-center">
                             {canMutate && !isConverted && (
                                 <button
                                     type="button"
@@ -1036,7 +1041,7 @@ export default function LeadShow({
                                     }
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3 py-2 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                 >
-                                    <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                                    <Phone className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                     Call
                                 </button>
                             )}
@@ -1058,7 +1063,7 @@ export default function LeadShow({
                                     onClick={() => triggerQuickActivityFocus('call', `Call with ${lead.name}`)}
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-3 py-2 text-[12.5px] font-medium text-[var(--crm-text)] transition hover:bg-[var(--crm-surface-muted)]"
                                 >
-                                    <Plus className="h-3.5 w-3.5 text-emerald-600" />
+                                    <Plus className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                     Quick Activity
                                 </button>
                             )}
@@ -1096,7 +1101,7 @@ export default function LeadShow({
                                                     }}
                                                     className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                                 >
-                                                    <Briefcase className="h-3.5 w-3.5 text-emerald-600" />
+                                                    <Briefcase className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                     Create Deal
                                                 </button>
                                                 <button
@@ -1118,7 +1123,7 @@ export default function LeadShow({
                                                     }}
                                                     className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                                 >
-                                                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                                                    <MessageCircle className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                     Send WhatsApp
                                                 </button>
                                                 <button
@@ -1155,7 +1160,7 @@ export default function LeadShow({
                                             }}
                                             className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12.5px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                         >
-                                            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                                            <Sparkles className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                             AI Sales Copilot
                                         </button>
 
@@ -1213,12 +1218,13 @@ export default function LeadShow({
                                 )}
                             </div>
                         </div>
+                        </div>
                     </div>
 
                     {/* Compact Horizontal Lead Stage Progress Pill Strip */}
-                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--crm-border)] pt-3">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--crm-radius)] border border-[var(--list-line)] bg-[var(--crm-surface)] px-4 py-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <span className="mr-1 text-[13px] font-semibold text-[var(--list-ink)]">
                                 Lead Stage
                             </span>
                             {isConverted ? (
@@ -1239,17 +1245,17 @@ export default function LeadShow({
                                     const isBusy = stageUpdating === stage.key;
 
                                     let pillClasses =
-                                        'border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)] hover:border-emerald-500/40 hover:text-[var(--crm-text)]';
+                                        'border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)] hover:border-[var(--list-link)] hover:text-[var(--crm-text)]';
 
                                     if (isCurrent && isChurned) {
                                         pillClasses =
                                             'border-rose-600 bg-rose-600 text-white shadow-2xs';
                                     } else if (isCurrent) {
                                         pillClasses =
-                                            'border-emerald-600 bg-emerald-600 text-white shadow-2xs';
+                                            'border-[var(--crm-primary)] bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]';
                                     } else if (isPassed) {
                                         pillClasses =
-                                            'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15';
+                                            'border-[var(--list-link)] bg-[var(--list-hover)] text-[var(--list-link)]';
                                     }
 
                                     return (
@@ -1288,7 +1294,7 @@ export default function LeadShow({
                     <aside className="w-full shrink-0 space-y-5 border-b border-[var(--crm-border)] p-5 lg:w-[320px] lg:border-r lg:border-b-0 xl:w-[350px]">
                         {/* Stats */}
                         <div>
-                            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                 Stats
                             </h2>
                             <ul className="mt-2.5 space-y-2 text-[13px] text-[var(--crm-text)]">
@@ -1344,14 +1350,14 @@ export default function LeadShow({
                         {/* Basic Info */}
                         <div>
                             <div className="flex items-center justify-between">
-                                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                     Basic Info
                                 </h2>
                                 {canMutate && (
                                     <button
                                         type="button"
                                         onClick={() => setEditModalOpen(true)}
-                                        className="text-[11.5px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                        className="text-[11.5px] font-medium text-[var(--list-link)] hover:underline"
                                     >
                                         Edit
                                     </button>
@@ -1440,7 +1446,7 @@ export default function LeadShow({
                                                             row.href ? (
                                                                 <a
                                                                     href={row.href}
-                                                                    className="truncate text-[var(--crm-text)] hover:text-emerald-600 hover:underline"
+                                                                    className="truncate text-[var(--crm-text)] hover:text-[var(--list-link)] hover:underline"
                                                                 >
                                                                     {row.value}
                                                                 </a>
@@ -1475,7 +1481,7 @@ export default function LeadShow({
                                     {lead.company ? (
                                         <Link
                                             href={`/companies/${lead.company.id}`}
-                                            className="truncate font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                                            className="truncate font-medium text-[var(--list-link)] hover:underline"
                                         >
                                             {lead.company.name}
                                         </Link>
@@ -1520,7 +1526,7 @@ export default function LeadShow({
 
                         {/* Description */}
                         <div>
-                            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                 Description
                             </h2>
                             {leadNotesText ? (
@@ -1532,7 +1538,7 @@ export default function LeadShow({
                                         <button
                                             type="button"
                                             onClick={() => setShowFullNotes((v) => !v)}
-                                            className="mt-1.5 text-[12px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                            className="mt-1.5 text-[12px] font-medium text-[var(--list-link)] hover:underline"
                                         >
                                             {showFullNotes ? 'Show less' : 'Show more'}
                                         </button>
@@ -1549,7 +1555,7 @@ export default function LeadShow({
 
                         {/* Other Info */}
                         <div className="space-y-3">
-                            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                            <h2 className="text-[13px] font-semibold text-[var(--list-ink)]">
                                 Other Info
                             </h2>
 
@@ -1621,7 +1627,7 @@ export default function LeadShow({
                                     <div className="mt-2.5 space-y-3 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/50 p-3 text-[12px]">
                                         {intelligence.scoreBreakdown.length > 0 && (
                                             <div className="space-y-1">
-                                                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                                <div className="text-[13px] font-semibold text-[var(--list-ink)]">
                                                     Score Signals
                                                 </div>
                                                 {intelligence.scoreBreakdown.map((item) => (
@@ -1636,7 +1642,7 @@ export default function LeadShow({
                                         )}
 
                                         <div className="space-y-1 border-t border-[var(--crm-border)] pt-2">
-                                            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                            <div className="text-[13px] font-semibold text-[var(--list-ink)]">
                                                 Attribution
                                             </div>
                                             <div className="flex justify-between">
@@ -1660,7 +1666,7 @@ export default function LeadShow({
                                         </div>
 
                                         <div className="space-y-1.5 border-t border-[var(--crm-border)] pt-2">
-                                            <div className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--crm-text-muted)]">
+                                            <div className="flex items-center gap-1 text-[13px] font-semibold text-[var(--list-ink)]">
                                                 <ShieldCheck className="h-3 w-3" />
                                                 Consent
                                             </div>
@@ -1683,7 +1689,7 @@ export default function LeadShow({
                                                         }
                                                         className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
                                                             consent[c.key]
-                                                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                                ? 'bg-[var(--list-hover)] text-[var(--list-link)]'
                                                                 : 'bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]'
                                                         }`}
                                                     >
@@ -1735,7 +1741,7 @@ export default function LeadShow({
                                         onClick={() => setActiveTab(tab.id)}
                                         className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-[13px] font-medium transition ${
                                             active
-                                                ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
+                                                ? 'border-[var(--list-link)] text-[var(--list-link)]'
                                                 : 'border-transparent text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
                                         }`}
                                     >
@@ -1743,7 +1749,7 @@ export default function LeadShow({
                                         <span
                                             className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
                                                 active
-                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                    ? 'bg-[var(--list-hover)] text-[var(--list-link)]'
                                                     : 'bg-[var(--crm-surface-muted)] text-[var(--crm-text-muted)]'
                                             }`}
                                         >
@@ -1843,7 +1849,7 @@ export default function LeadShow({
                                                 }
                                                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                             >
-                                                <Phone className="h-3 w-3 text-emerald-600" />
+                                                <Phone className="h-3 w-3 text-[var(--list-link)]" />
                                                 Call
                                             </button>
                                             <button
@@ -2084,7 +2090,7 @@ export default function LeadShow({
                                                     >
                                                         <div className="flex items-start justify-between gap-2">
                                                             <div>
-                                                                <div className="text-[13.5px] font-semibold text-[var(--crm-text)]">
+                                                                <div className="text-[13px] font-semibold text-[var(--crm-text)]">
                                                                     {note.subject}
                                                                 </div>
                                                                 <div className="mt-0.5 text-[11.5px] text-[var(--crm-text-muted)]">
@@ -2153,7 +2159,7 @@ export default function LeadShow({
                                     <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <h3 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--crm-text)]">
-                                                <ListTodo className="h-4 w-4 text-emerald-600" />
+                                                <ListTodo className="h-4 w-4 text-[var(--list-link)]" />
                                                 Tasks &amp; Follow Ups
                                             </h3>
                                             <div className="flex items-center gap-2">
@@ -2277,7 +2283,7 @@ export default function LeadShow({
 
                                     {/* Calls & Meetings Log */}
                                     <div>
-                                        <h3 className="mb-2.5 text-[13.5px] font-semibold text-[var(--crm-text)]">
+                                        <h3 className="mb-2.5 text-[13px] font-semibold text-[var(--crm-text)]">
                                             Calls &amp; Meetings ({callAndMeetingActivities.length})
                                         </h3>
                                         {callAndMeetingActivities.length > 0 ? (
@@ -2359,7 +2365,7 @@ export default function LeadShow({
                                                                     <Mail className="h-3.5 w-3.5" />
                                                                 </div>
                                                                 <div>
-                                                                    <div className="text-[13.5px] font-semibold text-[var(--crm-text)]">
+                                                                    <div className="text-[13px] font-semibold text-[var(--crm-text)]">
                                                                         {mail.subject}
                                                                     </div>
                                                                     <div className="text-[11.5px] text-[var(--crm-text-muted)]">
@@ -2448,7 +2454,7 @@ export default function LeadShow({
                                     <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4">
                                         <div className="flex items-center justify-between">
                                             <h3 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--crm-text)]">
-                                                <Briefcase className="h-4 w-4 text-emerald-600" />
+                                                <Briefcase className="h-4 w-4 text-[var(--list-link)]" />
                                                 Linked Deals ({deals.length})
                                             </h3>
                                             {canMutate && (
@@ -2480,7 +2486,7 @@ export default function LeadShow({
                                                                 <td className="py-2.5 pr-3 font-medium text-[var(--crm-text)]">
                                                                     <Link
                                                                         href="/deals"
-                                                                        className="hover:text-emerald-600 hover:underline"
+                                                                        className="hover:text-[var(--list-link)] hover:underline"
                                                                     >
                                                                         {d.title}
                                                                     </Link>
@@ -2511,13 +2517,13 @@ export default function LeadShow({
                                         <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4">
                                             <div className="flex items-center justify-between">
                                                 <h3 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--crm-text)]">
-                                                    <Users className="h-4 w-4 text-emerald-600" />
+                                                    <Users className="h-4 w-4 text-[var(--list-link)]" />
                                                     Company Contacts ({companyContacts.length})
                                                 </h3>
                                                 {lead.company && (
                                                     <Link
                                                         href={`/companies/${lead.company.id}`}
-                                                        className="text-[12px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                        className="text-[12px] font-medium text-[var(--list-link)] hover:underline"
                                                     >
                                                         View Company
                                                     </Link>
@@ -2554,7 +2560,7 @@ export default function LeadShow({
                                     {/* Support & Service History */}
                                     <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] p-4">
                                         <h3 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--crm-text)]">
-                                            <LifeBuoy className="h-4 w-4 text-emerald-600" />
+                                            <LifeBuoy className="h-4 w-4 text-[var(--list-link)]" />
                                             Related Records
                                         </h3>
                                         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -2575,7 +2581,7 @@ export default function LeadShow({
                                                         className="flex items-center justify-between rounded-lg border border-[var(--crm-border)] px-3 py-2 text-[12.5px] transition hover:border-emerald-500/40 hover:bg-[var(--crm-surface-muted)]/50"
                                                     >
                                                         <span className="flex items-center gap-1.5 text-[var(--crm-text-muted)]">
-                                                            <Icon className="h-3.5 w-3.5 text-emerald-600" />
+                                                            <Icon className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                                             {item.label}
                                                         </span>
                                                         <span className="font-bold text-[var(--crm-text)]">
@@ -2636,7 +2642,7 @@ export default function LeadShow({
                                                     className="flex items-center justify-between rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-4 py-3 text-[13px] transition hover:border-emerald-500/40 hover:bg-[var(--crm-surface-muted)]/40"
                                                 >
                                                     <span className="flex min-w-0 items-center gap-2.5 truncate font-medium text-[var(--crm-text)]">
-                                                        <Paperclip className="h-4 w-4 shrink-0 text-emerald-600" />
+                                                        <Paperclip className="h-4 w-4 shrink-0 text-[var(--list-link)]" />
                                                         <span className="truncate">{f.original_name}</span>
                                                     </span>
                                                     <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--crm-text-muted)]" />
@@ -3300,7 +3306,7 @@ export default function LeadShow({
                         <details className="shrink-0 rounded-lg border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/35 px-3 py-2 text-[12px]">
                             <summary className="flex cursor-pointer list-none items-center justify-between text-[11.5px] font-semibold text-[var(--crm-text-muted)]">
                                 <span className="inline-flex items-center gap-1.5">
-                                    <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
+                                    <TrendingUp className="h-3.5 w-3.5 text-[var(--list-link)]" />
                                     Suggested Talking Points ({intelligence.nextBestAction.talkingPoints.length})
                                 </span>
                                 <ChevronDown className="h-3.5 w-3.5" />
@@ -3308,7 +3314,7 @@ export default function LeadShow({
                             <ul className="mt-2 space-y-1 border-t border-[var(--crm-border)] pt-2 text-[var(--crm-text)]">
                                 {intelligence.nextBestAction.talkingPoints.map((pt, i) => (
                                     <li key={i} className="flex items-start gap-1.5">
-                                        <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />
+                                        <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-[var(--list-link)]" />
                                         <span>{pt}</span>
                                     </li>
                                 ))}

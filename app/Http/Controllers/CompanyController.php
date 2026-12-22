@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Company;
+use App\Models\ContactList;
 use App\Models\FileAttachment;
 use App\Models\RecentView;
 use App\Models\Task;
@@ -16,20 +17,32 @@ use Inertia\Response;
 
 class CompanyController extends Controller
 {
+    private const VIEWS = ['all', 'mine', 'recent', 'new_this_month'];
+
+    private const SORT_COLUMNS = [
+        'name' => 'LOWER(companies.name)',
+        'phone' => "COALESCE(companies.phone, '')",
+        'website' => "LOWER(COALESCE(companies.website, companies.domain, ''))",
+        'city' => "LOWER(COALESCE(companies.city, ''))",
+        'state' => "LOWER(COALESCE(companies.state, ''))",
+    ];
+
     public function index(Request $request): Response
     {
         $search = trim((string) $request->query('search', ''));
         $industry = trim((string) $request->query('industry', ''));
         $size = trim((string) $request->query('size', ''));
-        $sort = (string) $request->query('sort', 'name');
-        $dir = strtolower((string) $request->query('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
-
-        $allowedSorts = ['name', 'arr', 'industry', 'created_at', 'contacts_count', 'deals_count'];
-        if (! in_array($sort, $allowedSorts, true)) {
-            $sort = 'name';
-        }
+        $label = trim((string) $request->query('label', ''));
+        $view = (string) $request->query('view', 'all');
+        $view = in_array($view, self::VIEWS, true) ? $view : 'all';
+        $sort = (string) $request->query('sort', '');
+        $sort = array_key_exists($sort, self::SORT_COLUMNS) ? $sort : 'name';
+        $sorted = $request->query('sort') === $sort;
+        $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
+        $userId = $request->user()?->id;
 
         $companies = Company::query()
+            ->select('companies.*')
             ->withCount(['contacts', 'deals', 'projects'])
             ->when($search !== '', function ($q) use ($search) {
                 $like = '%'.mb_strtolower($search).'%';
@@ -49,9 +62,27 @@ class CompanyController extends Controller
             })
             ->when($industry !== '', fn ($q) => $q->where('industry', $industry))
             ->when($size !== '', fn ($q) => $q->where('size', $size))
-            ->orderBy($sort, $dir)
+            ->when($label !== '', fn ($q) => $q->whereJsonContains('labels', $label))
+            // Companies have no owner of their own: "mine" follows my contacts and deals.
+            ->when($view === 'mine', fn ($q) => $q->where(fn ($sub) => $sub
+                ->whereHas('contacts', fn ($cq) => $cq->where('owner_id', $userId))
+                ->orWhereHas('deals', fn ($dq) => $dq->where('owner_id', $userId))))
+            ->when($view === 'new_this_month', fn ($q) => $q->where('companies.created_at', '>=', now()->startOfMonth()))
+            ->when($view === 'recent', fn ($q) => $q
+                ->join('recent_views', fn ($join) => $join
+                    ->on('recent_views.record_id', '=', 'companies.id')
+                    ->where('recent_views.record_type', 'company')
+                    ->where('recent_views.org_id', TenantContext::id())
+                    ->where('recent_views.user_id', $userId)))
+            ->when($view === 'recent' && ! $sorted, fn ($q) => $q->latest('recent_views.viewed_at'))
+            ->orderByRaw(self::SORT_COLUMNS[$sort].' '.$dir)
+            ->orderBy('companies.id')
+            ->with('contacts:id,company_id')
             ->paginate(15)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Company $company) => $company
+                ->setAttribute('contact_ids', $company->contacts->modelKeys())
+                ->unsetRelation('contacts'));
 
         $industries = Company::query()
             ->whereNotNull('industry')
@@ -63,14 +94,56 @@ class CompanyController extends Controller
         return Inertia::render('Companies/Index', [
             'companies' => $companies,
             'industries' => $industries,
+            'labelOptions' => $this->labelOptions(),
+            'contactLists' => ContactList::query()->withCount('contacts')->orderBy('name')->get(),
             'filters' => [
                 'search' => $search,
                 'industry' => $industry,
                 'size' => $size,
-                'sort' => $sort,
+                'label' => $label,
+                'view' => $view,
+                // Recently viewed keeps its own order until a column is chosen.
+                'sort' => $view === 'recent' && ! $sorted ? '' : $sort,
                 'dir' => $dir,
             ],
         ]);
+    }
+
+    /** Add one label to the selected companies, or take it away. */
+    public function updateLabels(Request $request, AuditService $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+            'label' => ['required', 'string', 'max:50'],
+            'remove' => ['boolean'],
+        ]);
+        $label = trim($validated['label']);
+        $remove = (bool) ($validated['remove'] ?? false);
+
+        // The workspace scope keeps other workspaces' companies out.
+        $companies = Company::query()->whereKey($validated['ids'])->get();
+        foreach ($companies as $company) {
+            $labels = collect($company->labels ?? [])->reject(fn ($item) => $item === $label);
+            $company->update(['labels' => ($remove ? $labels : $labels->push($label))->values()->all()]);
+        }
+        $audit->record($remove ? 'companies.label_removed' : 'companies.label_assigned', 'company', null, [
+            'count' => $companies->count(),
+            'label' => $label,
+        ]);
+
+        return redirect()->back()->with('success', $remove
+            ? "Removed \"{$label}\" from {$companies->count()} compan".($companies->count() === 1 ? 'y.' : 'ies.')
+            : "Labelled {$companies->count()} compan".($companies->count() === 1 ? 'y' : 'ies')." \"{$label}\".");
+    }
+
+    /** @return list<string> the workspace's customer groups plus every label in use */
+    private function labelOptions(): array
+    {
+        $groups = TenantContext::organization()?->resolvedModuleSetup()['companies']['customer_groups'] ?? [];
+        $used = Company::query()->whereNotNull('labels')->pluck('labels')->flatten();
+
+        return collect($groups)->merge($used)->filter()->unique()->values()->all();
     }
 
     public function show(Company $company): Response

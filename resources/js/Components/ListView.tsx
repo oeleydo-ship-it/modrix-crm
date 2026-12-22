@@ -1,5 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Pin } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    ChevronDown,
+    Filter,
+    Pencil,
+    PieChart,
+    Pin,
+    RotateCw,
+    Search,
+    Settings,
+    Table2,
+} from 'lucide-react';
 
 export type SortDir = 'asc' | 'desc';
 
@@ -302,6 +316,118 @@ export function EmptyList({
                     {action.label}
                 </button>
             )}
+        </div>
+    );
+}
+
+/** Search box and round buttons on the right above a list. */
+export function ListToolbar<K extends string>({
+    search,
+    onSearch,
+    controls,
+    displays,
+    columns,
+    sort,
+    dir,
+    onSort,
+    onEdit,
+    showCharts,
+    onToggleCharts,
+    showFilters,
+    onToggleFilters,
+}: {
+    search: string;
+    onSearch: (value: string) => void;
+    controls: MenuItem[];
+    displays: MenuItem[];
+    columns: Array<{ key: K; label: string }>;
+    sort: K | '';
+    dir: SortDir;
+    onSort: (key: K, dir: SortDir) => void;
+    /** Edits the one selected record. Leave out when the user may not edit. */
+    onEdit?: () => void;
+    showCharts: boolean;
+    onToggleCharts: () => void;
+    showFilters: boolean;
+    onToggleFilters: () => void;
+}) {
+    return (
+        <div className="flex flex-wrap items-center gap-1">
+            <div className="relative w-full sm:w-[240px]">
+                <Search
+                    className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--list-muted)]"
+                    strokeWidth={2.5}
+                />
+                <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => onSearch(e.target.value)}
+                    aria-label="Search this list"
+                    placeholder="Search this list..."
+                    className="h-8 w-full rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] pl-8 pr-2 text-[13px] text-[var(--crm-text)] placeholder:text-[var(--list-muted)] focus:border-[var(--list-link)] focus:outline-none focus:ring-1 focus:ring-[var(--list-link)]"
+                />
+            </div>
+            <ListMenu label="List view controls" items={controls} className={`${roundButtonClass} w-11`}>
+                <Settings className="h-4 w-4" strokeWidth={2.5} />
+                <Caret size={8} />
+            </ListMenu>
+            <ListMenu label="Display as" items={displays} className={`${roundButtonClass} w-11`}>
+                <Table2 className="h-4 w-4" strokeWidth={2.5} />
+                <Caret size={8} />
+            </ListMenu>
+            <button
+                type="button"
+                onClick={() => router.reload()}
+                aria-label="Refresh"
+                title="Refresh"
+                className={`${roundButtonClass} w-8`}
+            >
+                <RotateCw className="h-4 w-4" strokeWidth={2.5} />
+            </button>
+            <ListMenu
+                label="Sort"
+                items={columns.map((column) => ({
+                    label: column.label,
+                    active: column.key === sort,
+                    onSelect: () => onSort(column.key, column.key === sort && dir === 'asc' ? 'desc' : 'asc'),
+                }))}
+                className={`${roundButtonClass} ml-1 w-8`}
+            >
+                <ArrowUpDown className="h-4 w-4" strokeWidth={2.5} />
+            </ListMenu>
+            {onEdit && (
+                <button
+                    type="button"
+                    onClick={onEdit}
+                    aria-label="Edit selected record"
+                    title="Edit selected record"
+                    className={`${roundButtonClass} ml-1 w-8`}
+                >
+                    <Pencil className="h-3.5 w-3.5" fill="currentColor" />
+                </button>
+            )}
+            <div className="ml-1 flex">
+                <button
+                    type="button"
+                    onClick={onToggleCharts}
+                    aria-pressed={showCharts}
+                    aria-label="Show key numbers"
+                    title="Show key numbers"
+                    className={`${roundButtonClass} w-8 rounded-r-none ${showCharts ? '!bg-[var(--list-hover)]' : ''}`}
+                >
+                    <PieChart className="h-4 w-4" strokeWidth={2.5} />
+                </button>
+                <button
+                    type="button"
+                    onClick={onToggleFilters}
+                    aria-pressed={showFilters}
+                    aria-label="Show filters"
+                    title="Show filters"
+                    className={`${roundButtonClass} -ml-px w-8 rounded-l-none ${showFilters ? '!bg-[var(--list-hover)]' : ''}`}
+                >
+                    <Filter className="h-4 w-4" fill="currentColor" />
+                </button>
+            </div>
         </div>
     );
 }

@@ -925,7 +925,7 @@ export default function DocumentA4Sheet({
 
     return (
         <div
-            className={`relative mx-auto w-full bg-white text-[#1A1A1A] shadow-sm ring-1 ring-black/10 print:shadow-none print:ring-0 ${
+            className={`crm-document relative mx-auto w-full bg-white text-[#1A1A1A] shadow-sm ring-1 ring-black/10 print:shadow-none print:ring-0 ${
                 compact
                     ? 'rounded-xl'
                     : studioConfig?.pdfSettings.paperSize === 'a4_landscape'
