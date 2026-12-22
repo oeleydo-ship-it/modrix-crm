@@ -418,6 +418,49 @@ table td,
     color: #FDA29B !important;
 }
 
+/* Round spinner in the centre of the screen while a page loads (lib/pageLoader.ts). */
+.page-loader {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 100;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    border-radius: 9999px;
+    background-color: var(--crm-surface, #fff);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+    font-size: 0;
+    pointer-events: none;
+    visibility: hidden;
+
+    &.is-visible {
+        visibility: visible;
+    }
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 14px;
+        border: 4px solid color-mix(in srgb, var(--crm-primary, #102D84) 20%, transparent);
+        border-top-color: var(--crm-primary, #102D84);
+        border-radius: 9999px;
+        animation: page-loader-spin 0.8s linear infinite;
+    }
+}
+
+@keyframes page-loader-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-loader::after {
+        animation-duration: 2.4s !important;
+    }
+}
+
 /* Polaris utility card & table helpers */
 .polaris-card {
     background-color: var(--crm-surface);

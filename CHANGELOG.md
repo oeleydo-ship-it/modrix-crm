@@ -17,6 +17,7 @@ All notable changes to ModrixCRM are documented here. Versions follow [Semantic 
 - Redesigned Companies list, with list views (All, My, Recently Viewed, New This Month), sortable columns and adding the contacts of chosen companies to a list.
 - Redesigned home page: suggestions, cards for leads, deals, contacts, tickets and recent records, and a choice of card for every place on the page.
 - All other windows with a form follow the same design: one wide column, matching fields and buttons, and the buttons always in view.
+- A round spinner in the centre of the screen shows that a page is loading, in place of the thin bar at the top.
 - Redesigned module guide: a wider window with the modules grouped by area, in the same style as the lead and contact windows.
 - Redesigned Contacts list, with list views, sortable columns and the same toolbar as Leads. Owner and portal filters now search all contacts, not only the page shown.
 - The lead page uses the full width of the screen.
