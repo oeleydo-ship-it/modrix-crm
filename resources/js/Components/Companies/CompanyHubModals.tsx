@@ -8,13 +8,13 @@ import type {
     PageProps,
     PriorityLevel,
     Project,
-    ProjectStatus,
     User,
 } from '@/types';
 import type { ExpenseCategory } from '@/types/expenses';
 import type { LineItem } from '@/types/invoicing';
 import type { TicketCategory } from '@/types/tickets';
 import PersonFormModal from '@/Components/Contacts/PersonFormModal';
+import ProjectFormModal from '@/Components/Projects/ProjectFormModal';
 
 export type ActiveCompanyModal =
     | null
@@ -149,42 +149,6 @@ export default function CompanyHubModals({
                 onFinish: () => setInvSubmitting(false),
             },
         );
-    };
-
-    // 4. Project Form
-    const projectForm = useForm({
-        name: '',
-        description: '',
-        deal_id: '',
-        owner_id: '',
-        status: 'planning' as ProjectStatus,
-        priority: 'medium' as PriorityLevel,
-        budget: '0',
-        start_date: new Date().toISOString().slice(0, 10),
-        due_date: '',
-    });
-
-    const handleProjectSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        projectForm.transform((d) => ({
-            company_id: companyId,
-            name: d.name,
-            description: d.description || null,
-            deal_id: d.deal_id ? Number(d.deal_id) : null,
-            owner_id: d.owner_id ? Number(d.owner_id) : null,
-            status: d.status,
-            priority: d.priority,
-            budget: Number(d.budget || 0),
-            start_date: d.start_date || null,
-            due_date: d.due_date || null,
-        }));
-        projectForm.post('/projects', {
-            preserveScroll: true,
-            onSuccess: () => {
-                projectForm.reset();
-                onClose();
-            },
-        });
     };
 
     // 5. Expense Form
@@ -547,166 +511,17 @@ export default function CompanyHubModals({
                 </form>
             </Modal>
 
-            {/* New Project */}
-            <Modal
-                open={activeModal === 'project'}
-                onClose={onClose}
-                title="New Project"
-                subtitle={`Launch a delivery project for ${companyName}`}
-                maxWidth="lg"
-                footer={
-                    <>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            form="company-project-form"
-                            disabled={projectForm.processing}
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
-                        >
-                            {projectForm.processing ? 'Creating...' : 'Create Project'}
-                        </button>
-                    </>
-                }
-            >
-                <form
-                    id="company-project-form"
-                    onSubmit={handleProjectSubmit}
-                    className="space-y-4"
-                >
-                    <div>
-                        <label className={labelClass}>Project Name *</label>
-                        <input
-                            type="text"
-                            required
-                            value={projectForm.data.name}
-                            onChange={(e) => projectForm.setData('name', e.target.value)}
-                            placeholder="e.g. Q3 Enterprise Onboarding"
-                            className={inputClass}
-                        />
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Linked Deal</label>
-                            <select
-                                value={projectForm.data.deal_id}
-                                onChange={(e) => projectForm.setData('deal_id', e.target.value)}
-                                className={inputClass}
-                            >
-                                <option value="">None</option>
-                                {deals.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                        {d.title}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Project Owner</label>
-                            <select
-                                value={projectForm.data.owner_id}
-                                onChange={(e) => projectForm.setData('owner_id', e.target.value)}
-                                className={inputClass}
-                            >
-                                <option value="">Assign me</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className={labelClass}>Status</label>
-                            <select
-                                value={projectForm.data.status}
-                                onChange={(e) =>
-                                    projectForm.setData(
-                                        'status',
-                                        e.target.value as ProjectStatus,
-                                    )
-                                }
-                                className={inputClass}
-                            >
-                                <option value="planning">Planning</option>
-                                <option value="active">Active</option>
-                                <option value="on_hold">On Hold</option>
-                                <option value="completed">Completed</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Priority</label>
-                            <select
-                                value={projectForm.data.priority}
-                                onChange={(e) =>
-                                    projectForm.setData(
-                                        'priority',
-                                        e.target.value as PriorityLevel,
-                                    )
-                                }
-                                className={inputClass}
-                            >
-                                <option value="low">Low</option>
-                                <option value="medium">Medium</option>
-                                <option value="high">High</option>
-                                <option value="urgent">Urgent</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className={labelClass}>Budget ($)</label>
-                            <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={projectForm.data.budget}
-                                onChange={(e) => projectForm.setData('budget', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Start Date</label>
-                            <input
-                                type="date"
-                                value={projectForm.data.start_date}
-                                onChange={(e) =>
-                                    projectForm.setData('start_date', e.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Due Date</label>
-                            <input
-                                type="date"
-                                value={projectForm.data.due_date}
-                                onChange={(e) => projectForm.setData('due_date', e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-                    <div>
-                        <label className={labelClass}>Description</label>
-                        <textarea
-                            rows={2}
-                            value={projectForm.data.description}
-                            onChange={(e) =>
-                                projectForm.setData('description', e.target.value)
-                            }
-                            placeholder="Scope, goals, and deliverables..."
-                            className={textareaClass}
-                        />
-                    </div>
-                </form>
-            </Modal>
+            {activeModal === 'project' && (
+                <ProjectFormModal
+                    project={null}
+                    companyId={String(companyId)}
+                    companies={[{ id: companyId, name: companyName }]}
+                    deals={deals}
+                    members={members}
+                    currentUserId={auth.user?.id}
+                    onClose={onClose}
+                />
+            )}
 
             {/* Log Expense */}
             <Modal

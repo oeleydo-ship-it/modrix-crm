@@ -17,7 +17,7 @@ All notable changes to ModrixCRM are documented here. Versions follow [Semantic 
 - Redesigned home page: suggestions, cards for leads, deals, contacts, tickets and recent records, and a choice of card for every place on the page.
 - Redesigned Contacts list, with list views, sortable columns and the same toolbar as Leads. Owner and portal filters now search all contacts, not only the page shown.
 - The lead page uses the full width of the screen.
-- New and Edit windows for leads, contacts and companies share one design, on the lists and on the single record pages: one column in clear sections, "Save & New", and messages next to the field that needs attention.
+- New and Edit windows for leads, contacts, companies, properties and projects share one design, on the lists and on the single record pages: one column in clear sections, "Save & New", and messages next to the field that needs attention.
 - Contact, lead and company pages share one title area, text size, tabs and link colour. More screens are readable in the dark theme.
 - Redesigned Leads list: list view menu, sortable columns, and one toolbar for import, lists, campaigns and email. Charts, AI insights, filters, Kanban and funnel open from the toolbar.
 - Leads opens on "All Open Leads", which leaves out disqualified leads. Pin another view to open it first.

@@ -71,7 +71,10 @@ import ProjectPmoModules, {
 import ProjectAiSidebar from '@/Components/Projects/ProjectAiSidebar';
 import AppLayout, { openAiCopilot } from '@/Layouts/AppLayout';
 import type { FileAttachmentRecord } from '@/types/records';
+import ProjectFormModal from '@/Components/Projects/ProjectFormModal';
 import type {
+    Company,
+    Deal,
     Activity,
     ActivityType,
     Milestone,
@@ -91,6 +94,8 @@ interface ProjectShowProps {
     teamChannels?: ProjectTeamChannel[];
     discussions?: ProjectDiscussionItem[];
     files?: FileAttachmentRecord[];
+    companies?: Array<Pick<Company, 'id' | 'name'>>;
+    deals?: Array<Pick<Deal, 'id' | 'title' | 'value'>>;
 }
 
 type WorkspaceTab =
@@ -272,6 +277,8 @@ export default function ProjectShow({
     teamChannels = [],
     discussions: initialDiscussions = [],
     files = [],
+    companies = [],
+    deals = [],
 }: ProjectShowProps) {
     const { auth, currentRole, aiQuota } = usePage<PageProps>().props;
     const canEdit = currentRole !== 'viewer';
@@ -767,49 +774,6 @@ export default function ProjectShow({
 
     const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null);
     const [editProjectOpen, setEditProjectOpen] = useState(false);
-    const editProjectForm = useForm({
-        name: project.name,
-        description: project.description ?? '',
-        status: project.status as ProjectStatus,
-        priority: project.priority as PriorityLevel,
-        budget: String(project.budget ?? 0),
-        start_date: project.start_date ? project.start_date.slice(0, 10) : '',
-        due_date: project.due_date ? project.due_date.slice(0, 10) : '',
-        owner_id: project.owner_id ? String(project.owner_id) : '',
-    });
-
-    const openEditProjectModal = () => {
-        editProjectForm.setData({
-            name: project.name,
-            description: project.description ?? '',
-            status: project.status as ProjectStatus,
-            priority: project.priority as PriorityLevel,
-            budget: String(project.budget ?? 0),
-            start_date: project.start_date ? project.start_date.slice(0, 10) : '',
-            due_date: project.due_date ? project.due_date.slice(0, 10) : '',
-            owner_id: project.owner_id ? String(project.owner_id) : '',
-        });
-        setEditProjectOpen(true);
-    };
-
-    const handleUpdateProject = (e: React.FormEvent) => {
-        e.preventDefault();
-        editProjectForm.transform((data) => ({
-            name: data.name.trim(),
-            description: data.description || null,
-            status: data.status,
-            priority: data.priority,
-            budget: Number(data.budget || 0),
-            start_date: data.start_date || null,
-            due_date: data.due_date || null,
-            owner_id: data.owner_id ? Number(data.owner_id) : null,
-        }));
-        editProjectForm.put(`/projects/${project.id}`, {
-            preserveScroll: true,
-            onSuccess: () => setEditProjectOpen(false),
-        });
-    };
-
     const handleQuickStatusChange = (nextStatus: ProjectStatus) => {
         if (!canEdit || nextStatus === project.status) return;
         setActionsMenuOpen(false);
@@ -1872,7 +1836,7 @@ export default function ProjectShow({
                                             type="button"
                                             onClick={() => {
                                                 setActionsMenuOpen(false);
-                                                openEditProjectModal();
+                                                setEditProjectOpen(true);
                                             }}
                                             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium text-[#181818] transition hover:bg-[#F3F3F3]"
                                         >
@@ -4057,168 +4021,15 @@ export default function ProjectShow({
                 </form>
             </Modal>
 
-            {/* Edit Project Modal */}
-            <Modal
-                open={editProjectOpen}
-                onClose={() => setEditProjectOpen(false)}
-                title="Edit Project"
-                maxWidth="lg"
-                footer={
-                    <>
-                        <button
-                            type="button"
-                            onClick={() => setEditProjectOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-4 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            form="edit-project-form"
-                            disabled={editProjectForm.processing}
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
-                        >
-                            {editProjectForm.processing ? 'Saving...' : 'Save Changes'}
-                        </button>
-                    </>
-                }
-            >
-                <form
-                    id="edit-project-form"
-                    onSubmit={handleUpdateProject}
-                    className="space-y-4"
-                >
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Project Name *
-                        </label>
-                        <input
-                            type="text"
-                            required
-                            value={editProjectForm.data.name}
-                            onChange={(e) => editProjectForm.setData('name', e.target.value)}
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                        />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Description
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={editProjectForm.data.description}
-                            onChange={(e) =>
-                                editProjectForm.setData('description', e.target.value)
-                            }
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                        />
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Status
-                            </label>
-                            <select
-                                value={editProjectForm.data.status}
-                                onChange={(e) =>
-                                    editProjectForm.setData(
-                                        'status',
-                                        e.target.value as ProjectStatus,
-                                    )
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                            >
-                                <option value="planning">Planning</option>
-                                <option value="active">Active</option>
-                                <option value="on_hold">On Hold</option>
-                                <option value="completed">Completed</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Priority
-                            </label>
-                            <select
-                                value={editProjectForm.data.priority}
-                                onChange={(e) =>
-                                    editProjectForm.setData(
-                                        'priority',
-                                        e.target.value as PriorityLevel,
-                                    )
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                            >
-                                <option value="low">Low</option>
-                                <option value="medium">Medium</option>
-                                <option value="high">High</option>
-                                <option value="urgent">Urgent</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Budget (USD)
-                            </label>
-                            <input
-                                type="number"
-                                min="0"
-                                step="100"
-                                value={editProjectForm.data.budget}
-                                onChange={(e) =>
-                                    editProjectForm.setData('budget', e.target.value)
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] tabular-nums text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                            />
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Start Date
-                            </label>
-                            <input
-                                type="date"
-                                value={editProjectForm.data.start_date}
-                                onChange={(e) =>
-                                    editProjectForm.setData('start_date', e.target.value)
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Due Date
-                            </label>
-                            <input
-                                type="date"
-                                value={editProjectForm.data.due_date}
-                                onChange={(e) =>
-                                    editProjectForm.setData('due_date', e.target.value)
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Owner
-                            </label>
-                            <select
-                                value={editProjectForm.data.owner_id}
-                                onChange={(e) =>
-                                    editProjectForm.setData('owner_id', e.target.value)
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
-                            >
-                                <option value="">Unassigned</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-                </form>
-            </Modal>
+            {editProjectOpen && (
+                <ProjectFormModal
+                    project={project}
+                    companies={companies}
+                    deals={deals}
+                    members={members}
+                    onClose={() => setEditProjectOpen(false)}
+                />
+            )}
         </AppLayout>
     );
 }

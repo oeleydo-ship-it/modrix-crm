@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
     AlertTriangle,
@@ -8,7 +8,6 @@ import {
     Building2,
     Calendar,
     CalendarRange,
-    CheckCircle2,
     ChevronDown,
     ChevronRight,
     Columns3,
@@ -41,6 +40,7 @@ import {
 } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import AppLayout, { openAiCopilot } from '@/Layouts/AppLayout';
+import ProjectFormModal from '@/Components/Projects/ProjectFormModal';
 import {
     EnterpriseProjectPanel,
     computeProjectIntelligence,
@@ -71,148 +71,6 @@ type PortfolioViewMode =
     | 'workload'
     | 'roadmap'
     | 'calendar';
-
-interface ProjectTemplate {
-    id: string;
-    name: string;
-    category: string;
-    description: string;
-    defaultStatus: ProjectStatus;
-    defaultPriority: PriorityLevel;
-    suggestedBudget: number;
-    durationDays: number;
-    deliverables: string[];
-}
-
-const PROJECT_TEMPLATES: ProjectTemplate[] = [
-    {
-        id: 'website-development',
-        name: 'Website Development',
-        category: 'Digital',
-        description:
-            'End-to-end corporate website redesign and launch including UX wireframes, responsive frontend, CMS integration, SEO baseline, and QA.',
-        defaultStatus: 'planning',
-        defaultPriority: 'medium',
-        suggestedBudget: 25000,
-        durationDays: 45,
-        deliverables: ['UX/UI Design', 'Responsive Build', 'CMS & SEO', 'QA Launch'],
-    },
-    {
-        id: 'crm-implementation',
-        name: 'CRM Implementation',
-        category: 'Enterprise',
-        description:
-            'Full CRM rollout covering data migration, pipeline stages, lead scoring rules, role permissions, email sync, and team onboarding.',
-        defaultStatus: 'planning',
-        defaultPriority: 'high',
-        suggestedBudget: 40000,
-        durationDays: 60,
-        deliverables: ['Data Migration', 'Pipeline Setup', 'Automation', 'Training'],
-    },
-    {
-        id: 'erp-deployment',
-        name: 'ERP Deployment',
-        category: 'Enterprise',
-        description:
-            'Multi-department ERP deployment spanning finance, inventory, procurement workflows, custom integrations, UAT sign-off, and cutover.',
-        defaultStatus: 'planning',
-        defaultPriority: 'urgent',
-        suggestedBudget: 95000,
-        durationDays: 120,
-        deliverables: ['Process Mapping', 'Module Config', 'UAT Sign-off', 'Go-Live'],
-    },
-    {
-        id: 'it-support-retainer',
-        name: 'IT Support Retainer',
-        category: 'Managed Services',
-        description:
-            'Ongoing managed IT support engagement with SLA monitoring, endpoint patching, L1/L2 helpdesk coverage, and monthly health reviews.',
-        defaultStatus: 'active',
-        defaultPriority: 'medium',
-        suggestedBudget: 18000,
-        durationDays: 90,
-        deliverables: ['SLA Setup', '24/7 Monitoring', 'Patch Cadence', 'Monthly QBR'],
-    },
-    {
-        id: 'digital-marketing-campaign',
-        name: 'Digital Marketing Campaign',
-        category: 'Marketing',
-        description:
-            'Multi-channel demand generation campaign across paid search, social media, landing page optimization, and attribution reporting.',
-        defaultStatus: 'planning',
-        defaultPriority: 'medium',
-        suggestedBudget: 15000,
-        durationDays: 30,
-        deliverables: ['Audience Strategy', 'Ad Creative', 'Landing Pages', 'ROI Report'],
-    },
-    {
-        id: 'software-development',
-        name: 'Software Development',
-        category: 'Engineering',
-        description:
-            'Custom web application build with architecture design, iterative sprint delivery, API integrations, automated testing, and CI/CD.',
-        defaultStatus: 'planning',
-        defaultPriority: 'high',
-        suggestedBudget: 65000,
-        durationDays: 90,
-        deliverables: ['Architecture', 'Sprint Delivery', 'API & Tests', 'Production'],
-    },
-    {
-        id: 'mobile-app',
-        name: 'Mobile App',
-        category: 'Engineering',
-        description:
-            'Cross-platform iOS and Android mobile application including interactive prototypes, push notifications, offline sync, and store submission.',
-        defaultStatus: 'planning',
-        defaultPriority: 'high',
-        suggestedBudget: 55000,
-        durationDays: 75,
-        deliverables: ['App Prototypes', 'iOS & Android', 'Beta Testing', 'Store Release'],
-    },
-    {
-        id: 'infrastructure-upgrade',
-        name: 'Infrastructure Upgrade',
-        category: 'Infrastructure',
-        description:
-            'Core network, server, and storage modernization with zero-downtime cutover plan, redundancy validation, and disaster recovery testing.',
-        defaultStatus: 'planning',
-        defaultPriority: 'high',
-        suggestedBudget: 48000,
-        durationDays: 50,
-        deliverables: ['Capacity Audit', 'Hardware/Net', 'Failover Test', 'Cutover'],
-    },
-    {
-        id: 'cloud-migration',
-        name: 'Cloud Migration',
-        category: 'Cloud',
-        description:
-            'Workload assessment, landing zone provisioning, database and application migration to cloud with cost governance and observability.',
-        defaultStatus: 'planning',
-        defaultPriority: 'high',
-        suggestedBudget: 70000,
-        durationDays: 80,
-        deliverables: ['Landing Zone', 'Data Sync', 'App Cutover', 'FinOps Review'],
-    },
-    {
-        id: 'cybersecurity-assessment',
-        name: 'Cybersecurity Assessment',
-        category: 'Security',
-        description:
-            'Comprehensive security posture audit including vulnerability scanning, penetration testing, IAM review, and prioritized remediation roadmap.',
-        defaultStatus: 'planning',
-        defaultPriority: 'urgent',
-        suggestedBudget: 28000,
-        durationDays: 25,
-        deliverables: ['Threat Audit', 'Pen Testing', 'IAM Review', 'Remediation Plan'],
-    },
-];
-
-function addDaysIso(baseDateStr: string, days: number): string {
-    const base = new Date(`${baseDateStr}T00:00:00`);
-    if (Number.isNaN(base.getTime())) return baseDateStr;
-    base.setDate(base.getDate() + days);
-    return base.toISOString().slice(0, 10);
-}
 
 interface ProjectsIndexProps {
     projects: ProjectListItem[] | { data: ProjectListItem[] };
@@ -415,7 +273,6 @@ export default function ProjectsIndex({
     } | null>(null);
 
     const [modalOpen, setModalOpen] = useState(false);
-    const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
     const [editingProject, setEditingProject] = useState<ProjectListItem | null>(null);
     const [deletingProject, setDeletingProject] = useState<ProjectListItem | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -458,19 +315,6 @@ export default function ProjectsIndex({
                 : project,
         );
     }, [projectsList, statusOverrides]);
-
-    const form = useForm({
-        name: '',
-        description: '',
-        status: 'planning' as ProjectStatus,
-        priority: 'medium' as PriorityLevel,
-        company_id: '',
-        deal_id: '',
-        owner_id: auth.user?.id ? String(auth.user.id) : '',
-        budget: '0',
-        start_date: '',
-        due_date: '',
-    });
 
     const filteredProjects = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -875,97 +719,14 @@ export default function ProjectsIndex({
         );
     };
 
-    const applyTemplate = (template: ProjectTemplate) => {
-        const todayIso = new Date().toISOString().slice(0, 10);
-        setSelectedTemplateId(template.id);
-        form.clearErrors();
-        form.setData((prev) => ({
-            ...prev,
-            name: template.name,
-            description: `${template.description}\n\nKey Deliverables: ${template.deliverables.join(', ')}`,
-            status: template.defaultStatus,
-            priority: template.defaultPriority,
-            budget: String(template.suggestedBudget),
-            start_date: todayIso,
-            due_date: addDaysIso(todayIso, template.durationDays),
-        }));
-    };
-
-    const clearTemplate = () => {
-        setSelectedTemplateId(null);
-        form.setData((prev) => ({
-            ...prev,
-            name: '',
-            description: '',
-            status: 'planning',
-            priority: 'medium',
-            budget: '0',
-            start_date: '',
-            due_date: '',
-        }));
-    };
-
     const openCreateModal = () => {
         setEditingProject(null);
-        setSelectedTemplateId(null);
-        form.clearErrors();
-        form.setData({
-            name: '',
-            description: '',
-            status: 'planning',
-            priority: 'medium',
-            company_id: '',
-            deal_id: '',
-            owner_id: auth.user?.id ? String(auth.user.id) : '',
-            budget: '0',
-            start_date: '',
-            due_date: '',
-        });
         setModalOpen(true);
     };
 
     const openEditModal = (project: ProjectListItem) => {
         setEditingProject(project);
-        setSelectedTemplateId(null);
-        form.clearErrors();
-        form.setData({
-            name: project.name,
-            description: project.description ?? '',
-            status: project.status,
-            priority: project.priority,
-            company_id: project.company_id ? String(project.company_id) : '',
-            deal_id: project.deal_id ? String(project.deal_id) : '',
-            owner_id: project.owner_id ? String(project.owner_id) : '',
-            budget: String(project.budget ?? 0),
-            start_date: project.start_date ? project.start_date.slice(0, 10) : '',
-            due_date: project.due_date ? project.due_date.slice(0, 10) : '',
-        });
         setModalOpen(true);
-    };
-
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        form.transform((data) => ({
-            ...data,
-            company_id: data.company_id ? Number(data.company_id) : null,
-            deal_id: data.deal_id ? Number(data.deal_id) : null,
-            owner_id: data.owner_id ? Number(data.owner_id) : null,
-            budget: Number(data.budget || 0),
-            start_date: data.start_date || null,
-            due_date: data.due_date || null,
-        }));
-
-        if (editingProject) {
-            form.put(`/projects/${editingProject.id}`, {
-                preserveScroll: true,
-                onSuccess: () => setModalOpen(false),
-            });
-        } else {
-            form.post('/projects', {
-                preserveScroll: true,
-                onSuccess: () => setModalOpen(false),
-            });
-        }
     };
 
     const confirmDelete = () => {
@@ -2379,258 +2140,16 @@ export default function ProjectsIndex({
             </div>
             </div>
 
-            {/* Create / Edit Project Modal */}
-            <Modal
-                open={modalOpen}
-                onClose={() => setModalOpen(false)}
-                title={editingProject ? 'Edit Project' : 'Create New Project'}
-                subtitle="Set delivery scope, linked CRM records, budget, and timeline."
-                maxWidth="xl"
-            >
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    {!editingProject && (
-                        <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface-muted)]/60 p-3">
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-1.5">
-                                    <Layers className="h-3.5 w-3.5 text-[var(--crm-accent)]" />
-                                    <span className="text-[12px] font-semibold text-[var(--crm-text)]">
-                                        Quick Start from Project Template
-                                    </span>
-                                    <span className="rounded-full bg-[var(--crm-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--crm-text-muted)] border border-[var(--crm-border)]">
-                                        {PROJECT_TEMPLATES.length} templates
-                                    </span>
-                                </div>
-                                {selectedTemplateId && (
-                                    <button
-                                        type="button"
-                                        onClick={clearTemplate}
-                                        className="text-[11px] font-medium text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]"
-                                    >
-                                        Clear template
-                                    </button>
-                                )}
-                            </div>
-                            <div className="grid max-h-44 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
-                                {PROJECT_TEMPLATES.map((tpl) => {
-                                    const isSelected = selectedTemplateId === tpl.id;
-                                    return (
-                                        <button
-                                            key={tpl.id}
-                                            type="button"
-                                            onClick={() => applyTemplate(tpl)}
-                                            className={`flex flex-col items-start rounded-lg border px-2.5 py-2 text-left transition ${
-                                                isSelected
-                                                    ? 'border-[var(--crm-accent)] bg-[var(--crm-surface)] ring-1 ring-[var(--crm-accent)]'
-                                                    : 'border-[var(--crm-border)] bg-[var(--crm-surface)] hover:border-[var(--crm-border-strong)]'
-                                            }`}
-                                        >
-                                            <div className="flex w-full items-center justify-between gap-1.5">
-                                                <span className="truncate text-[12px] font-semibold text-[var(--crm-text)]">
-                                                    {tpl.name}
-                                                </span>
-                                                {isSelected ? (
-                                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--crm-accent)]" />
-                                                ) : (
-                                                    <span className="shrink-0 rounded bg-[var(--crm-surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--crm-text-muted)]">
-                                                        {tpl.category}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="mt-1 flex w-full items-center justify-between text-[11px] tabular-nums text-[var(--crm-text-muted)]">
-                                                <span>{formatCurrency(tpl.suggestedBudget)}</span>
-                                                <span>{tpl.durationDays}d timeline</span>
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Project Name *
-                        </label>
-                        <input
-                            type="text"
-                            required
-                            value={form.data.name}
-                            onChange={(e) => form.setData('name', e.target.value)}
-                            placeholder="e.g. Acme Corp Enterprise Rollout"
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                        />
-                        {form.errors.name && (
-                            <p className="mt-1 text-[13px] text-[#8E1F0B] dark:text-rose-400">
-                                {form.errors.name}
-                            </p>
-                        )}
-                    </div>
-
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                            Description
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={form.data.description}
-                            onChange={(e) => form.setData('description', e.target.value)}
-                            placeholder="Key deliverables, implementation scope, or success criteria..."
-                            className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] placeholder:text-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Status
-                            </label>
-                            <select
-                                value={form.data.status}
-                                onChange={(e) =>
-                                    form.setData('status', e.target.value as ProjectStatus)
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="planning">Planning</option>
-                                <option value="active">Active</option>
-                                <option value="on_hold">On Hold</option>
-                                <option value="completed">Completed</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Priority
-                            </label>
-                            <select
-                                value={form.data.priority}
-                                onChange={(e) =>
-                                    form.setData('priority', e.target.value as PriorityLevel)
-                                }
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="low">Low</option>
-                                <option value="medium">Medium</option>
-                                <option value="high">High</option>
-                                <option value="urgent">Urgent</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Company
-                            </label>
-                            <select
-                                value={form.data.company_id}
-                                onChange={(e) => form.setData('company_id', e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="">No company linked</option>
-                                {companies.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Linked Deal
-                            </label>
-                            <select
-                                value={form.data.deal_id}
-                                onChange={(e) => form.setData('deal_id', e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="">No deal linked</option>
-                                {deals.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                        {d.title} ({formatCurrency(d.value)})
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Project Owner
-                            </label>
-                            <select
-                                value={form.data.owner_id}
-                                onChange={(e) => form.setData('owner_id', e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            >
-                                <option value="">Unassigned</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Budget (USD)
-                            </label>
-                            <input
-                                type="number"
-                                min="0"
-                                step="100"
-                                value={form.data.budget}
-                                onChange={(e) => form.setData('budget', e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] tabular-nums text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Start Date
-                            </label>
-                            <input
-                                type="date"
-                                value={form.data.start_date}
-                                onChange={(e) => form.setData('start_date', e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]">
-                                Due Date
-                            </label>
-                            <input
-                                type="date"
-                                value={form.data.due_date}
-                                onChange={(e) => form.setData('due_date', e.target.value)}
-                                className="w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-2 text-[14px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(false)}
-                            className="rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="rounded-lg bg-[var(--crm-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--crm-primary-fg)] hover:opacity-90 disabled:opacity-50"
-                        >
-                            {form.processing
-                                ? 'Saving...'
-                                : editingProject
-                                  ? 'Save Changes'
-                                  : 'Create Project'}
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+            {modalOpen && (
+                <ProjectFormModal
+                    project={editingProject}
+                    companies={companies}
+                    deals={deals}
+                    members={members}
+                    currentUserId={auth.user?.id}
+                    onClose={() => setModalOpen(false)}
+                />
+            )}
 
             {/* Delete Confirmation Modal */}
             <Modal
