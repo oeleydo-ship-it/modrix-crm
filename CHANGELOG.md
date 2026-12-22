@@ -4,8 +4,15 @@ All notable changes to ModrixCRM are documented here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+### Added
+
+- Recently viewed records: the home page lists the records you opened last, and Contacts has a "Recently Viewed" list view. Run `php artisan migrate` after updating.
+
 ### Changed
 
+- Redesigned home page: suggestions, cards for leads, deals, contacts, tickets and recent records, and a choice of card for every place on the page.
+- Redesigned Contacts list, with list views, sortable columns and the same toolbar as Leads. Owner and portal filters now search all contacts, not only the page shown.
+- The lead page uses the full width of the screen.
 - Redesigned Leads list: list view menu, sortable columns, and one toolbar for import, lists, campaigns and email. Charts, AI insights, filters, Kanban and funnel open from the toolbar.
 - Leads opens on "All Open Leads", which leaves out disqualified leads. Pin another view to open it first.
 - Refreshed navigation rail, header and tabs, with a deeper navy in the default theme.

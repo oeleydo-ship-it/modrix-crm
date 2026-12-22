@@ -13,6 +13,7 @@ import {
     Search,
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
+import { useCreateFromLink } from '@/lib/createFromLink';
 import { Badge, PriorityBadge, type BadgeVariant } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import type { Company, Contact, PageProps, PriorityLevel, Project, User } from '@/types';
@@ -140,6 +141,7 @@ export default function TicketsIndex({
 
     // Create Modal
     const [createOpen, setCreateOpen] = useState(false);
+    useCreateFromLink(() => setCreateOpen(true), canMutate);
     const [submitting, setSubmitting] = useState(false);
     const [subject, setSubject] = useState('');
     const [description, setDescription] = useState('');

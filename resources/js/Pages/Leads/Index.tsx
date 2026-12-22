@@ -43,15 +43,17 @@ import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import {
     Caret,
     ColumnHeader,
-    LEAD_COLUMNS,
-    LeadsEmptyState,
+    EmptyList,
     ListMenu,
     ListTitle,
+    groupButtonClass as groupButton,
     roundButtonClass,
     useTimeAgo,
     type SortDir,
-    type SortKey,
-} from '@/Components/Leads/LeadListView';
+} from '@/Components/ListView';
+import { RecordIcon } from '@/Components/RecordIcon';
+import { LEAD_COLUMNS, type SortKey } from '@/Components/Leads/leadColumns';
+import { useCreateFromLink } from '@/lib/createFromLink';
 import {
     AssignContactGroupModal,
     SendMarketingEmailModal,
@@ -679,6 +681,8 @@ export default function LeadsIndex({
         setModalOpen(true);
     };
 
+    useCreateFromLink(openCreateModal, canMutate);
+
     const openEditModal = (lead: EnrichedLead) => {
         setEditingLead(lead);
         leadForm.setData({
@@ -925,9 +929,6 @@ export default function LeadsIndex({
         { label: 'Kanban', active: viewMode === 'board', onSelect: () => changeViewMode('board') },
         { label: 'Funnel', active: viewMode === 'funnel', onSelect: () => changeViewMode('funnel') },
     ];
-    const groupButton =
-        'relative -ml-px inline-flex h-8 items-center border border-[var(--list-control)] bg-[var(--crm-surface)] px-4 text-[13px] font-semibold text-[var(--list-link)] transition first:ml-0 first:rounded-l-full hover:bg-[var(--list-hover)]';
-
     const aiSummaryBullets =
         aiInsights.length > 0
             ? aiInsights.slice(0, 3).map((item) => `${item.title}: ${item.metric}`)
@@ -942,6 +943,8 @@ export default function LeadsIndex({
             <div className="crm-list-view flex flex-1 flex-col">
                 <div className="flex flex-col gap-3 px-2 pb-3 pt-[31px] sm:px-4 lg:flex-row lg:items-start lg:justify-between">
                     <ListTitle
+                        label="Leads"
+                        icon={<RecordIcon type="lead" />}
                         views={LIST_VIEWS.map((view) => ({
                             label: view.label,
                             active: view.key === activeView,
@@ -978,7 +981,7 @@ export default function LeadsIndex({
                                                 setGroupModalOpen(true);
                                             })
                                         }
-                                        className={`${groupButton} whitespace-nowrap`}
+                                        className={groupButton}
                                     >
                                         Add to an Actionable List
                                     </button>
@@ -990,14 +993,14 @@ export default function LeadsIndex({
                                                 setGroupModalOpen(true);
                                             })
                                         }
-                                        className={`${groupButton} whitespace-nowrap`}
+                                        className={groupButton}
                                     >
                                         Add to Campaign
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => withSelection(() => setEmailModalOpen(true))}
-                                        className={`${groupButton} whitespace-nowrap`}
+                                        className={groupButton}
                                     >
                                         Send Email
                                     </button>
@@ -2034,11 +2037,20 @@ export default function LeadsIndex({
                                 </table>
                             </div>
                             {displayedLeads.length === 0 && (
-                                <LeadsEmptyState
-                                    filtered={hasActiveFilters}
-                                    canCreate={canMutate}
-                                    onCreate={openCreateModal}
-                                    onReset={handleClearFilters}
+                                <EmptyList
+                                    title={hasActiveFilters ? 'No leads match this list' : 'Focus on the right leads'}
+                                    text={
+                                        hasActiveFilters
+                                            ? 'Clear the search and filters to see all open leads.'
+                                            : 'Leads are potential customers and deals. Track progress and see which ones are most likely to close.'
+                                    }
+                                    action={
+                                        hasActiveFilters
+                                            ? { label: 'Clear filters', onClick: handleClearFilters }
+                                            : canMutate
+                                              ? { label: 'Add a Lead', onClick: openCreateModal }
+                                              : undefined
+                                    }
                                 />
                             )}
 

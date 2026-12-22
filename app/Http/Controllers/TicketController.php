@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Organization;
 use App\Models\Project;
+use App\Models\RecentView;
 use App\Models\Task;
 use App\Models\Ticket;
 use App\Models\TicketReply;
@@ -124,6 +125,7 @@ class TicketController extends Controller
     {
         $org = TenantContext::organization();
         abort_if(! $org, 403, 'No active organization.');
+        RecentView::record($ticket);
 
         $ticket->load([
             'company',

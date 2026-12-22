@@ -16,6 +16,7 @@ use App\Models\PropertyAgreement;
 use App\Models\PropertyMaintenance;
 use App\Models\PropertyPayment;
 use App\Models\Quote;
+use App\Models\RecentView;
 use App\Models\Ticket;
 use App\Services\AuditService;
 use App\Services\WebhookService;
@@ -30,6 +31,16 @@ use Inertia\Response;
 
 class ContactController extends Controller
 {
+    private const VIEWS = ['all', 'recent', 'mine', 'customers', 'new_this_month'];
+
+    private const SORT_COLUMNS = [
+        'name' => 'LOWER(contacts.name)',
+        'company' => "LOWER(COALESCE((SELECT companies.name FROM companies WHERE companies.id = contacts.company_id), ''))",
+        'phone' => "COALESCE(contacts.phone, '')",
+        'email' => "LOWER(COALESCE(contacts.email, ''))",
+        'owner' => "LOWER(COALESCE((SELECT users.name FROM users WHERE users.id = contacts.owner_id), ''))",
+    ];
+
     public function index(Request $request): Response
     {
         $search = trim((string) $request->query('search', ''));
@@ -37,6 +48,14 @@ class ContactController extends Controller
         $companyId = $request->query('company_id');
         $ownerId = $request->query('owner_id');
         $listId = $request->query('list_id');
+        $portal = (string) $request->query('portal', '');
+        $portal = in_array($portal, ['active', 'inactive'], true) ? $portal : '';
+        $view = (string) $request->query('view', 'all');
+        $view = in_array($view, self::VIEWS, true) ? $view : 'all';
+        $sort = (string) $request->query('sort', '');
+        $sort = array_key_exists($sort, self::SORT_COLUMNS) ? $sort : '';
+        $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
+        $user = $request->user();
 
         $contacts = Contact::query()
             ->where('is_lead', false)
@@ -51,14 +70,31 @@ class ContactController extends Controller
                     $sub->whereRaw('LOWER(name) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(COALESCE(email, \'\')) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(role_title, \'\')) LIKE ?', [$like]);
+                        ->orWhereRaw('LOWER(COALESCE(role_title, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('company', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', [$like]));
                 });
             })
             ->when($leadStatus !== '', fn ($q) => $q->where('lead_status', $leadStatus))
             ->when($companyId, fn ($q) => $q->where('company_id', (int) $companyId))
             ->when($ownerId, fn ($q) => $q->where('owner_id', (int) $ownerId))
             ->when($listId, fn ($q) => $q->whereHas('contactLists', fn ($lq) => $lq->where('contact_lists.id', (int) $listId)))
-            ->latest('id')
+            ->when($portal === 'active', fn ($q) => $q->where('portal_enabled', true)->whereNotNull('portal_password'))
+            ->when($portal === 'inactive', fn ($q) => $q->where(
+                fn ($sub) => $sub->where('portal_enabled', false)->orWhereNull('portal_enabled')->orWhereNull('portal_password')
+            ))
+            ->when($view === 'mine', fn ($q) => $q->where('owner_id', $user?->id))
+            ->when($view === 'customers', fn ($q) => $q->where('lead_status', 'customer'))
+            ->when($view === 'new_this_month', fn ($q) => $q->where('contacts.created_at', '>=', now()->startOfMonth()))
+            ->when($view === 'recent', fn ($q) => $q
+                ->join('recent_views', fn ($join) => $join
+                    ->on('recent_views.record_id', '=', 'contacts.id')
+                    ->where('recent_views.record_type', 'contact')
+                    ->where('recent_views.org_id', TenantContext::id())
+                    ->where('recent_views.user_id', $user?->id))
+                ->select('contacts.*'))
+            ->when($sort !== '', fn ($q) => $q->orderByRaw(self::SORT_COLUMNS[$sort].' '.$dir))
+            ->when($sort === '' && $view === 'recent', fn ($q) => $q->latest('recent_views.viewed_at'))
+            ->latest('contacts.id')
             ->paginate(15)
             ->withQueryString();
 
@@ -87,6 +123,10 @@ class ContactController extends Controller
                 'company_id' => $companyId ? (string) $companyId : '',
                 'owner_id' => $ownerId ? (string) $ownerId : '',
                 'list_id' => $listId ? (string) $listId : '',
+                'portal' => $portal,
+                'view' => $view,
+                'sort' => $sort,
+                'dir' => $dir,
             ],
         ]);
     }
@@ -94,6 +134,8 @@ class ContactController extends Controller
     public function show(Contact $contact): Response
     {
         $org = TenantContext::organization();
+        RecentView::record($contact);
+
         $propertiesModuleEnabled = (bool) ($org?->resolvedModuleSetup()['modules']['properties'] ?? true);
 
         $relations = [

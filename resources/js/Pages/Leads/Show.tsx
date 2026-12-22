@@ -937,7 +937,7 @@ export default function LeadShow({
         <AppLayout>
             <Head title={`${lead.name} — Lead`} />
 
-            <div className="mx-auto max-w-[1440px] space-y-4 pb-10">
+            <div className="space-y-4 pb-10">
                 {/* 1. TOP RECORD HEADER STRIP */}
                 <div className="rounded-xl border border-[var(--crm-border)] bg-[var(--crm-surface)] px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-4">

@@ -36,6 +36,7 @@ import {
     X,
 } from 'lucide-react';
 import AppLayout, { openAiCopilot } from '@/Layouts/AppLayout';
+import { useCreateFromLink } from '@/lib/createFromLink';
 import { ScoreBadge, StageBadge } from '@/Components/Badge';
 import DealWorkspaceModal from '@/Components/Deals/DealWorkspaceModal';
 import Modal from '@/Components/Modal';
@@ -682,6 +683,8 @@ export default function DealsIndex({
         form.clearErrors();
         setModalOpen(true);
     };
+
+    useCreateFromLink(() => openCreateModal('lead'), canMutate);
 
     const openEditModal = (deal: Deal) => {
         setEditingDeal(deal);

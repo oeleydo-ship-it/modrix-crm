@@ -12,6 +12,7 @@ use App\Models\PortalComment;
 use App\Models\Product;
 use App\Models\Project;
 use App\Models\Quote;
+use App\Models\RecentView;
 use App\Models\TimeEntry;
 use App\Models\WorkspacePaymentGateway;
 use App\Services\AuditService;
@@ -115,6 +116,8 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice): Response
     {
+        RecentView::record($invoice);
+
         $invoice->ensurePaymentToken();
 
         $invoice->load([

@@ -158,7 +158,8 @@ const APP_SUITES: AppSuite[] = [
         defaultHref: '/',
         icon: Home,
         items: [
-            { label: 'Overview', href: '/', icon: Home, exact: true },
+            { label: 'Home', href: '/', icon: Home, exact: true },
+            { label: 'Getting Started', href: '/onboarding', icon: BookOpen },
             {
                 label: 'Calendar',
                 href: '/calendar',
@@ -979,7 +980,7 @@ export default function AppLayout({
     const resolveDefaultSuiteForUrl = useCallback(
         (url: string): string => {
             const path = url.split('?')[0] || '/';
-            if (path === '/') return 'home';
+            if (path === '/' || path.startsWith('/onboarding')) return 'home';
             if (path.startsWith('/chat') || path.startsWith('/livechat')) return 'chat';
             if (path.startsWith('/contacts')) return 'contacts';
             if (path.startsWith('/companies')) return 'companies';

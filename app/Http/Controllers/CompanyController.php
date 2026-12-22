@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\Company;
 use App\Models\FileAttachment;
+use App\Models\RecentView;
 use App\Models\Task;
 use App\Services\AuditService;
 use App\Support\TenantContext;
@@ -76,6 +77,7 @@ class CompanyController extends Controller
     {
         $org = TenantContext::organization();
         abort_if(! $org, 403, 'No active organization.');
+        RecentView::record($company);
 
         $company->load([
             'contacts' => fn ($q) => $q->with('owner:id,name,avatar_color')->orderBy('name'),

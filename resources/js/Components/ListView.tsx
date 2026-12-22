@@ -1,27 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Pin, UserRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Pin } from 'lucide-react';
 
-export type SortKey =
-    | 'name'
-    | 'company'
-    | 'state'
-    | 'phone'
-    | 'email'
-    | 'lead_status'
-    | 'created_at'
-    | 'owner';
 export type SortDir = 'asc' | 'desc';
-
-export const LEAD_COLUMNS: Array<{ key: SortKey; label: string }> = [
-    { key: 'name', label: 'Name' },
-    { key: 'company', label: 'Company' },
-    { key: 'state', label: 'State/Province (text only)' },
-    { key: 'phone', label: 'Phone' },
-    { key: 'email', label: 'Email' },
-    { key: 'lead_status', label: 'Lead Status' },
-    { key: 'created_at', label: 'Created Date' },
-    { key: 'owner', label: 'Owner Alias' },
-];
 
 export interface MenuItem {
     label: string;
@@ -171,12 +151,17 @@ export function useTimeAgo(marker: unknown): string {
 }
 
 export function ListTitle({
+    label,
+    icon,
     views,
     activeLabel,
     pinned,
     onPin,
     meta,
 }: {
+    label: string;
+    /** Round, coloured record icon. */
+    icon: React.ReactNode;
     views: MenuItem[];
     activeLabel: string;
     pinned: boolean;
@@ -186,11 +171,9 @@ export function ListTitle({
     return (
         <div className="min-w-0">
             <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#06A59A] text-white">
-                    <UserRound className="h-[18px] w-[18px]" fill="currentColor" />
-                </span>
+                {icon}
                 <div className="min-w-0">
-                    <p className="text-[13px] leading-[18px] text-[var(--list-muted)]">Leads</p>
+                    <p className="text-[13px] leading-[18px] text-[var(--list-muted)]">{label}</p>
                     <div className="mt-1 flex items-center gap-5">
                         <h1 className="!m-0 min-w-0 !font-normal !tracking-normal">
                             <ListMenu
@@ -208,7 +191,7 @@ export function ListTitle({
                             onClick={onPin}
                             aria-pressed={pinned}
                             aria-label={pinned ? 'This list view is pinned' : 'Pin this list view'}
-                            title={pinned ? 'Opens first when you visit Leads' : 'Pin this list view'}
+                            title={pinned ? `Opens first when you visit ${label}` : 'Pin this list view'}
                             className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)]"
                         >
                             <Pin className="h-3.5 w-3.5" fill={pinned ? 'currentColor' : 'none'} />
@@ -221,16 +204,16 @@ export function ListTitle({
     );
 }
 
-export function ColumnHeader({
+export function ColumnHeader<K extends string>({
     column,
     sort,
     dir,
     onSort,
 }: {
-    column: { key: SortKey; label: string };
-    sort: SortKey;
+    column: { key: K; label: string };
+    sort: K | '';
     dir: SortDir;
-    onSort: (key: SortKey, dir: SortDir) => void;
+    onSort: (key: K, dir: SortDir) => void;
 }) {
     const sorted = sort === column.key;
     const SortIcon = dir === 'asc' ? ArrowUp : ArrowDown;
@@ -273,44 +256,50 @@ export function ColumnHeader({
     );
 }
 
-export function LeadsEmptyState({
-    filtered,
-    canCreate,
-    onCreate,
-    onReset,
+/** One segment of the joined action buttons above a list. */
+export const groupButtonClass =
+    'relative -ml-px inline-flex h-8 items-center whitespace-nowrap border border-[var(--list-control)] bg-[var(--crm-surface)] px-4 text-[13px] font-semibold text-[var(--list-link)] transition first:ml-0 first:rounded-l-full hover:bg-[var(--list-hover)]';
+
+export function TableIllustration({ color = '#87C4F9' }: { color?: string }) {
+    return (
+        <svg width="166" height="142" viewBox="0 0 166 142" aria-hidden="true">
+            <circle cx="71" cy="71" r="71" fill={color} />
+            <rect x="29" y="36" width="136" height="84" rx="4" fill="#fff" />
+            {[41, 64, 87.5, 111, 134].map((x, i) => (
+                <g key={x}>
+                    <rect x={x} y="48" width="19.5" height="10" fill={i === 3 ? '#1B96FF' : '#DDD'} />
+                    <rect x={x} y="61" width="19.5" height="48" fill="#DDD" />
+                </g>
+            ))}
+        </svg>
+    );
+}
+
+export function EmptyList({
+    title,
+    text,
+    color,
+    action,
 }: {
-    filtered: boolean;
-    canCreate: boolean;
-    onCreate: () => void;
-    onReset: () => void;
+    title: string;
+    text: string;
+    color?: string;
+    action?: { label: string; onClick: () => void };
 }) {
     return (
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-            <svg width="166" height="142" viewBox="0 0 166 142" aria-hidden="true">
-                <circle cx="71" cy="71" r="71" fill="#87C4F9" />
-                <rect x="29" y="36" width="136" height="84" rx="4" fill="#fff" />
-                {[41, 64, 87.5, 111, 134].map((x, i) => (
-                    <g key={x}>
-                        <rect x={x} y="48" width="19.5" height="10" fill={i === 3 ? '#1B96FF' : '#DDD'} />
-                        <rect x={x} y="61" width="19.5" height="48" fill="#DDD" />
-                    </g>
-                ))}
-            </svg>
+            <TableIllustration color={color} />
             <h2 className="!mt-0 text-[24px] !font-normal leading-[34px] !tracking-normal text-[var(--list-muted)]">
-                {filtered ? 'No leads match this list' : 'Focus on the right leads'}
+                {title}
             </h2>
-            <p className="mt-3 text-[13px] leading-[20px] text-[var(--list-muted)]">
-                {filtered
-                    ? 'Clear the search and filters to see all open leads.'
-                    : 'Leads are potential customers and deals. Track progress and see which ones are most likely to close.'}
-            </p>
-            {(filtered || canCreate) && (
+            <p className="mt-3 text-[13px] leading-[20px] text-[var(--list-muted)]">{text}</p>
+            {action && (
                 <button
                     type="button"
-                    onClick={filtered ? onReset : onCreate}
+                    onClick={action.onClick}
                     className="mt-[15px] inline-flex h-[30px] items-center rounded-full bg-[#066AFE] px-4 text-[13px] font-semibold text-white transition hover:bg-[#0250D9]"
                 >
-                    {filtered ? 'Clear filters' : 'Add a Lead'}
+                    {action.label}
                 </button>
             )}
         </div>

@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Support\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -22,5 +23,13 @@ abstract class TestCase extends BaseTestCase
         }
 
         return parent::be($user, $guard);
+    }
+
+    protected function tearDown(): void
+    {
+        // Static state would otherwise carry the workspace into the next test.
+        TenantContext::clear();
+
+        parent::tearDown();
     }
 }

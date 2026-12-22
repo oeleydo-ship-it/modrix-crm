@@ -1,24 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
-    Building2,
-    Download,
-    Edit2,
+    ArrowUpDown,
+    Filter,
     FolderPlus,
     KeyRound,
-    Mail,
-    Megaphone,
-    Phone,
+    Pencil,
+    PieChart,
     Plus,
+    RotateCw,
     Search,
     Send,
+    Settings,
+    Table2,
     Trash2,
-    UserPlus,
-    Users,
 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
+import {
+    Caret,
+    ColumnHeader,
+    EmptyList,
+    ListMenu,
+    ListTitle,
+    groupButtonClass,
+    roundButtonClass,
+    useTimeAgo,
+    type SortDir,
+} from '@/Components/ListView';
+import { RecordIcon } from '@/Components/RecordIcon';
+import { useCreateFromLink } from '@/lib/createFromLink';
 import CallDialerModal from '@/Components/CallDialerModal';
-import Badge, { LeadStatusBadge } from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import SplitActionImportButton from '@/Components/SplitActionImportButton';
 import {
@@ -38,6 +49,7 @@ import type {
 interface PaginatedContacts {
     data: Contact[];
     current_page?: number;
+    per_page?: number;
     last_page?: number;
     total?: number;
     links?: Array<{ url: string | null; label: string; active: boolean }>;
@@ -51,9 +63,14 @@ interface ContactsIndexProps {
     emailTemplates?: EmailTemplateOption[];
     filters?: {
         search?: string;
-        q?: string;
         lead_status?: string;
         list_id?: string | number;
+        company_id?: string;
+        owner_id?: string;
+        portal?: '' | 'active' | 'inactive';
+        view?: ViewKey;
+        sort?: ContactSortKey | '';
+        dir?: string;
     };
 }
 
@@ -64,6 +81,37 @@ const LEAD_STATUSES: Array<{ value: LeadStatus; label: string }> = [
     { value: 'customer', label: 'Customer' },
     { value: 'churned', label: 'Churned' },
 ];
+
+type ContactSortKey = 'name' | 'company' | 'phone' | 'email' | 'owner';
+
+const CONTACT_COLUMNS: Array<{ key: ContactSortKey; label: string }> = [
+    { key: 'name', label: 'Name' },
+    { key: 'company', label: 'Company Name' },
+    { key: 'phone', label: 'Phone' },
+    { key: 'email', label: 'Email' },
+    { key: 'owner', label: 'Contact Owner Alias' },
+];
+
+const LIST_VIEWS = [
+    { key: 'all', label: 'All Contacts' },
+    { key: 'recent', label: 'Recently Viewed' },
+    { key: 'mine', label: 'My Contacts' },
+    { key: 'customers', label: 'Customers' },
+    { key: 'new_this_month', label: 'New This Month' },
+] as const;
+
+type ViewKey = (typeof LIST_VIEWS)[number]['key'];
+
+const PINNED_VIEW_KEY = 'modrix_contacts_pinned_view';
+
+function readPinnedView(): ViewKey {
+    if (typeof window === 'undefined') return 'all';
+    const saved = window.localStorage.getItem(PINNED_VIEW_KEY);
+    return LIST_VIEWS.find((item) => item.key === saved)?.key ?? 'all';
+}
+
+const filterClass =
+    'h-8 rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)]';
 
 const inputClass =
     'h-10 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]';
@@ -88,13 +136,24 @@ export default function ContactsIndex({
         : (contacts?.data ?? []);
     const pagination = Array.isArray(contacts) ? null : contacts;
 
-    const [search, setSearch] = useState(filters.search ?? filters.q ?? '');
-    const [statusFilter, setStatusFilter] = useState(filters.lead_status ?? '');
-    const [listFilter, setListFilter] = useState(
-        filters.list_id ? String(filters.list_id) : '',
+    const [search, setSearch] = useState(filters.search ?? '');
+    const statusFilter = filters.lead_status ?? '';
+    const listFilter = filters.list_id ? String(filters.list_id) : '';
+    const ownerFilter = filters.owner_id ?? '';
+    const portalFilter = filters.portal ?? '';
+    const view = filters.view ?? 'all';
+    const sort = filters.sort ?? '';
+    const dir: SortDir = filters.dir === 'desc' ? 'desc' : 'asc';
+    const isFiltered = Boolean(
+        search || statusFilter || listFilter || ownerFilter || portalFilter || filters.company_id,
     );
-    const [ownerFilter, setOwnerFilter] = useState('');
-    const [portalFilter, setPortalFilter] = useState<'' | 'active' | 'inactive'>('');
+    const [pinnedView, setPinnedView] = useState<ViewKey>(readPinnedView);
+    const [showFilters, setShowFilters] = useState(false);
+    const [showCharts, setShowCharts] = useState(false);
+    const [showAllColumns, setShowAllColumns] = useState(false);
+    const [startCampaign, setStartCampaign] = useState(false);
+    const [notice, setNotice] = useState('');
+    const updatedAgo = useTimeAgo(contacts);
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [emailModalOpen, setEmailModalOpen] = useState(false);
     const [groupModalOpen, setGroupModalOpen] = useState(false);
@@ -130,31 +189,72 @@ export default function ContactsIndex({
         portal_password: '',
     });
 
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            const curSearch = filters.search ?? filters.q ?? '';
-            const curStatus = filters.lead_status ?? '';
-            const curList = filters.list_id ? String(filters.list_id) : '';
-            if (
-                search === curSearch &&
-                statusFilter === curStatus &&
-                listFilter === curList
-            ) {
-                return;
-            }
+    const applyFilters = (changes: Record<string, string>) => {
+        const query: Record<string, string | undefined> = {
+            search,
+            lead_status: statusFilter,
+            list_id: listFilter,
+            owner_id: ownerFilter,
+            portal: portalFilter,
+            company_id: filters.company_id,
+            view: view === 'all' ? '' : view,
+            sort,
+            dir: sort ? dir : '',
+            ...changes,
+        };
+        if (query.view === 'all') query.view = '';
+        setSelectedIds([]);
+        router.get(
+            '/contacts',
+            Object.fromEntries(Object.entries(query).filter(([, value]) => value)),
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
 
-            router.get(
-                '/contacts',
-                {
-                    search: search || undefined,
-                    lead_status: statusFilter || undefined,
-                    list_id: listFilter || undefined,
-                },
-                { preserveState: true, replace: true },
-            );
-        }, 250);
+    useEffect(() => {
+        if (search === (filters.search ?? '')) return;
+        const timer = setTimeout(() => applyFilters({}), 250);
         return () => clearTimeout(timer);
-    }, [search, statusFilter, listFilter]);
+        // Only typing starts a search.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+
+    useEffect(() => {
+        if (window.location.search === '' && pinnedView !== 'all') applyFilters({ view: pinnedView });
+        // Only when the page is first opened.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handlePinView = () => {
+        window.localStorage.setItem(PINNED_VIEW_KEY, view);
+        setPinnedView(view);
+    };
+
+    const handleSort = (key: ContactSortKey, nextDir: SortDir) => applyFilters({ sort: key, dir: nextDir });
+
+    const handleClearFilters = () => {
+        setSearch('');
+        applyFilters({ search: '', lead_status: '', list_id: '', owner_id: '', portal: '', company_id: '' });
+    };
+
+    const withSelection = (action: () => void) => {
+        if (selectedIds.length === 0) {
+            setNotice('Select at least one contact first.');
+            return;
+        }
+        setNotice('');
+        action();
+    };
+
+    const handleEditSelected = () => {
+        const selected = contactList.filter((contact) => selectedIds.includes(contact.id));
+        if (selected.length !== 1) {
+            setNotice('Select one contact to edit.');
+            return;
+        }
+        setNotice('');
+        openEditModal(selected[0]);
+    };
 
     const openCreateModal = () => {
         setEditingContact(null);
@@ -177,6 +277,8 @@ export default function ContactsIndex({
         form.clearErrors();
         setModalOpen(true);
     };
+
+    useCreateFromLink(openCreateModal, canMutate);
 
     const openEditModal = (contact: Contact) => {
         setEditingContact(contact);
@@ -282,37 +384,6 @@ export default function ContactsIndex({
         });
     };
 
-    const displayedContacts = useMemo(() => {
-        return contactList.filter((c) => {
-            if (search) {
-                const q = search.toLowerCase();
-                const hit =
-                    c.name.toLowerCase().includes(q) ||
-                    (c.email ?? '').toLowerCase().includes(q) ||
-                    (c.role_title ?? '').toLowerCase().includes(q) ||
-                    (c.company?.name ?? '').toLowerCase().includes(q);
-                if (!hit) return false;
-            }
-            if (statusFilter && c.lead_status !== statusFilter) return false;
-            if (listFilter) {
-                const lid = Number(listFilter);
-                if (!(c.contact_lists ?? []).some((l) => l.id === lid)) {
-                    return false;
-                }
-            }
-            if (ownerFilter && String(c.owner_id ?? '') !== ownerFilter) {
-                return false;
-            }
-            if (portalFilter === 'active' && !(c.portal_enabled && c.has_portal_password)) {
-                return false;
-            }
-            if (portalFilter === 'inactive' && (c.portal_enabled && c.has_portal_password)) {
-                return false;
-            }
-            return true;
-        });
-    }, [contactList, search, statusFilter, listFilter, ownerFilter, portalFilter]);
-
     const handleBulkContactAction = (
         action: 'assign_owner' | 'assign_company' | 'delete',
         extra: { owner_id?: number | null; company_id?: number | null } = {},
@@ -335,7 +406,7 @@ export default function ContactsIndex({
     };
 
     const toggleSelectAllDisplayed = () => {
-        const visibleIds = displayedContacts.map((c) => c.id);
+        const visibleIds = contactList.map((c) => c.id);
         const allSelected =
             visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
         if (allSelected) {
@@ -355,154 +426,267 @@ export default function ContactsIndex({
 
     const metrics = useMemo(() => {
         const total = pagination?.total ?? contactList.length;
-        const customers = displayedContacts.filter(
+        const customers = contactList.filter(
             (c) => c.lead_status === 'customer',
         ).length;
-        const qualified = displayedContacts.filter(
+        const qualified = contactList.filter(
             (c) => c.lead_status === 'qualified',
         ).length;
         const avgScore =
-            displayedContacts.length > 0
+            contactList.length > 0
                 ? Math.round(
-                      displayedContacts.reduce(
+                      contactList.reduce(
                           (acc, c) => acc + (c.lead_score ?? 0),
                           0,
-                      ) / displayedContacts.length,
+                      ) / contactList.length,
                   )
                 : 0;
         return { total, customers, qualified, avgScore };
-    }, [pagination?.total, contactList.length, displayedContacts]);
+    }, [pagination?.total, contactList]);
+
+    const itemCount = pagination?.total ?? contactList.length;
+    const firstRow = ((pagination?.current_page ?? 1) - 1) * (pagination?.per_page ?? 0) + 1;
+    const sortLabel = CONTACT_COLUMNS.find((column) => column.key === sort)?.label;
+    const listMeta = [
+        `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
+        sortLabel && `Sorted by ${sortLabel}`,
+        `Updated ${updatedAgo}`,
+    ]
+        .filter(Boolean)
+        .join(' • ');
 
     return (
-        <AppLayout
-            title="All Contacts"
-            subtitle="People, lead scores, lifecycle stages & customer intelligence"
-            headerIcon={
-                <Users className="h-4 w-4 text-white" />
-            }
-            headerActions={
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex items-center divide-x divide-[#747474] overflow-hidden rounded-full border border-[#747474] bg-white shadow-2xs">
-                        {canMutate && (
-                            <button
-                                type="button"
-                                onClick={openCreateModal}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
-                            >
-                                New
-                            </button>
-                        )}
-                        <Link
-                            href="/import?entity=contacts"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
-                        >
-                            Import
-                        </Link>
-                        <Link
-                            href="/email-marketing"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
-                        >
-                            Add to Campaign
-                        </Link>
-                        <Link
-                            href="/leads"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
-                        >
-                            Leads Pipeline
-                        </Link>
-                        <a
-                            href="/contacts/export.csv"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#102D84] transition hover:bg-[#EEF4FF]"
-                        >
-                            Export CSV
-                        </a>
-                    </div>
-                    {canMutate && (
-                        <SplitActionImportButton
-                            entity="contacts"
-                            primaryLabel="Add Contact"
-                            onPrimaryClick={openCreateModal}
-                            heightClass="h-8"
-                        />
-                    )}
-                </div>
-            }
-        >
-            <div className="space-y-4">
-                {/* Metric Summary Strip */}
-                <div className="polaris-card grid grid-cols-2 divide-y divide-[var(--crm-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Total contacts
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {metrics.total}
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Customers (page)
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[#0C5132] tabular-nums dark:text-emerald-400">
-                            {metrics.customers}
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Qualified leads
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {metrics.qualified}
-                        </div>
-                    </div>
-                    <div className="px-4 py-3">
-                        <div className="text-[13px] font-medium text-[var(--crm-text-muted)]">
-                            Average lead score
-                        </div>
-                        <div className="mt-0.5 text-[17px] font-semibold text-[var(--crm-text)] tabular-nums">
-                            {metrics.avgScore} / 100
-                        </div>
-                    </div>
-                </div>
+        <AppLayout title="Contacts" fullBleed>
+            <div className="crm-list-view flex flex-1 flex-col">
+                <div className="flex flex-col gap-3 px-2 pb-3 pt-[31px] sm:px-4 lg:flex-row lg:items-start lg:justify-between">
+                    <ListTitle
+                        label="Contacts"
+                        icon={<RecordIcon type="contact" />}
+                        views={LIST_VIEWS.map((item) => ({
+                            label: item.label,
+                            active: item.key === view,
+                            onSelect: () => applyFilters({ view: item.key }),
+                        }))}
+                        activeLabel={LIST_VIEWS.find((item) => item.key === view)?.label ?? 'All Contacts'}
+                        pinned={pinnedView === view}
+                        onPin={handlePinView}
+                        meta={listMeta}
+                    />
 
-                {/* Single Polaris Table Card */}
-                <div className="polaris-card overflow-hidden">
-                    {/* Compact Filter Bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--crm-border)] px-3 py-2.5">
-                        <div className="flex flex-wrap items-center gap-1">
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter('')}
-                                className={`rounded-lg px-2.5 py-1 text-[13px] font-medium transition ${
-                                    statusFilter === ''
-                                        ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]'
-                                        : 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
+                    <div className="flex min-w-0 flex-col gap-[31px] lg:items-end">
+                        <div className="flex max-w-full overflow-x-auto lg:overflow-visible">
+                            {canMutate && (
+                                <>
+                                    <SplitActionImportButton
+                                        entity="contacts"
+                                        primaryLabel="New"
+                                        onPrimaryClick={openCreateModal}
+                                        renderTrigger={(openImport) => (
+                                            <button type="button" onClick={openImport} className={groupButtonClass}>
+                                                Import
+                                            </button>
+                                        )}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            withSelection(() => {
+                                                setStartCampaign(false);
+                                                setGroupModalOpen(true);
+                                            })
+                                        }
+                                        className={groupButtonClass}
+                                    >
+                                        Add to an Actionable List
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            withSelection(() => {
+                                                setStartCampaign(true);
+                                                setGroupModalOpen(true);
+                                            })
+                                        }
+                                        className={groupButtonClass}
+                                    >
+                                        Add to Campaign
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => withSelection(() => setEmailModalOpen(true))}
+                                        className={groupButtonClass}
+                                    >
+                                        Send Email
+                                    </button>
+                                    <button type="button" onClick={openCreateModal} className={groupButtonClass}>
+                                        New
+                                    </button>
+                                </>
+                            )}
+                            <ListMenu
+                                label="More actions"
+                                wrapperClassName={canMutate ? '-ml-px' : ''}
+                                items={[
+                                    { label: 'Export', href: '/contacts/export.csv' },
+                                    { label: 'View Leads', onSelect: () => router.visit('/leads') },
+                                ]}
+                                className={`inline-flex h-8 w-8 items-center justify-center border border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)] ${
+                                    canMutate ? 'rounded-r-full' : 'rounded-full'
                                 }`}
                             >
-                                All
-                            </button>
-                            {LEAD_STATUSES.map((st) => (
-                                <button
-                                    key={st.value}
-                                    type="button"
-                                    onClick={() => setStatusFilter(st.value)}
-                                    className={`rounded-lg px-2.5 py-1 text-[13px] font-medium transition ${
-                                        statusFilter === st.value
-                                            ? 'bg-[var(--crm-primary)] text-[var(--crm-primary-fg)]'
-                                            : 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
-                                    }`}
-                                >
-                                    {st.label}
-                                </button>
-                            ))}
+                                <Caret size={12} />
+                            </ListMenu>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1">
+                            <div className="relative w-full sm:w-[240px]">
+                                <Search
+                                    className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--list-muted)]"
+                                    strokeWidth={2.5}
+                                />
+                                <input
+                                    type="search"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    aria-label="Search this list"
+                                    placeholder="Search this list..."
+                                    className="h-8 w-full rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] pl-8 pr-2 text-[13px] text-[var(--crm-text)] placeholder:text-[var(--list-muted)] focus:border-[var(--list-link)] focus:outline-none focus:ring-1 focus:ring-[var(--list-link)]"
+                                />
+                            </div>
+                            <ListMenu
+                                label="List view controls"
+                                items={[
+                                    { label: 'Clear filters', onSelect: handleClearFilters },
+                                    { label: 'Export', href: '/contacts/export.csv' },
+                                ]}
+                                className={`${roundButtonClass} w-11`}
+                            >
+                                <Settings className="h-4 w-4" strokeWidth={2.5} />
+                                <Caret size={8} />
+                            </ListMenu>
+                            <ListMenu
+                                label="Display as"
+                                items={[
+                                    {
+                                        label: 'Main columns',
+                                        active: !showAllColumns,
+                                        onSelect: () => setShowAllColumns(false),
+                                    },
+                                    {
+                                        label: 'All columns',
+                                        active: showAllColumns,
+                                        onSelect: () => setShowAllColumns(true),
+                                    },
+                                ]}
+                                className={`${roundButtonClass} w-11`}
+                            >
+                                <Table2 className="h-4 w-4" strokeWidth={2.5} />
+                                <Caret size={8} />
+                            </ListMenu>
+                            <button
+                                type="button"
+                                onClick={() => router.reload()}
+                                aria-label="Refresh"
+                                title="Refresh"
+                                className={`${roundButtonClass} w-8`}
+                            >
+                                <RotateCw className="h-4 w-4" strokeWidth={2.5} />
+                            </button>
+                            <ListMenu
+                                label="Sort"
+                                items={CONTACT_COLUMNS.map((column) => ({
+                                    label: column.label,
+                                    active: column.key === sort,
+                                    onSelect: () =>
+                                        handleSort(column.key, column.key === sort && dir === 'asc' ? 'desc' : 'asc'),
+                                }))}
+                                className={`${roundButtonClass} ml-1 w-8`}
+                            >
+                                <ArrowUpDown className="h-4 w-4" strokeWidth={2.5} />
+                            </ListMenu>
+                            {canMutate && (
+                                <button
+                                    type="button"
+                                    onClick={handleEditSelected}
+                                    aria-label="Edit selected contact"
+                                    title="Edit selected contact"
+                                    className={`${roundButtonClass} ml-1 w-8`}
+                                >
+                                    <Pencil className="h-3.5 w-3.5" fill="currentColor" />
+                                </button>
+                            )}
+                            <div className="ml-1 flex">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCharts((prev) => !prev)}
+                                    aria-pressed={showCharts}
+                                    aria-label="Show key numbers"
+                                    title="Show key numbers"
+                                    className={`${roundButtonClass} w-8 rounded-r-none ${showCharts ? '!bg-[var(--list-hover)]' : ''}`}
+                                >
+                                    <PieChart className="h-4 w-4" strokeWidth={2.5} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowFilters((prev) => !prev)}
+                                    aria-pressed={showFilters}
+                                    aria-label="Show filters"
+                                    title="Show filters"
+                                    className={`${roundButtonClass} -ml-px w-8 rounded-l-none ${showFilters ? '!bg-[var(--list-hover)]' : ''}`}
+                                >
+                                    <Filter className="h-4 w-4" fill="currentColor" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {notice && (
+                    <p
+                        role="status"
+                        className="mx-2 mb-3 rounded-lg border border-[var(--list-line)] bg-[var(--crm-surface)] px-3 py-2 text-[13px] text-[var(--crm-text)] sm:mx-4"
+                    >
+                        {notice}
+                    </p>
+                )}
+
+                {showCharts && (
+                    <dl className="mb-3 grid grid-cols-2 gap-4 rounded-lg border border-[var(--list-line)] bg-[var(--crm-surface)] px-4 py-3 sm:grid-cols-4">
+                        {[
+                            ['Contacts in this list', metrics.total],
+                            ['Customers on this page', metrics.customers],
+                            ['Qualified on this page', metrics.qualified],
+                            ['Average score on this page', `${metrics.avgScore} / 100`],
+                        ].map(([label, value]) => (
+                            <div key={label}>
+                                <dt className="text-[13px] text-[var(--list-muted)]">{label}</dt>
+                                <dd className="text-[20px] leading-7 text-[var(--list-ink)] tabular-nums">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+
+                <div className="flex flex-1 flex-col overflow-hidden rounded-t-[4px] rounded-b-lg border border-[var(--list-line)]">
+                    {showFilters && (
+                        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--list-line)] bg-[var(--crm-surface)] p-3">
+                            <select
+                                value={statusFilter}
+                                onChange={(e) => applyFilters({ lead_status: e.target.value })}
+                                aria-label="Filter by status"
+                                className={filterClass}
+                            >
+                                <option value="">All Statuses</option>
+                                {LEAD_STATUSES.map((status) => (
+                                    <option key={status.value} value={status.value}>
+                                        {status.label}
+                                    </option>
+                                ))}
+                            </select>
                             <select
                                 value={ownerFilter}
-                                onChange={(e) => setOwnerFilter(e.target.value)}
+                                onChange={(e) => applyFilters({ owner_id: e.target.value })}
                                 aria-label="Filter by owner"
-                                className="h-8 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                className={filterClass}
                             >
                                 <option value="">All Owners</option>
                                 {members.map((m) => (
@@ -511,25 +695,21 @@ export default function ContactsIndex({
                                     </option>
                                 ))}
                             </select>
-
                             <select
                                 value={portalFilter}
-                                onChange={(e) =>
-                                    setPortalFilter(e.target.value as '' | 'active' | 'inactive')
-                                }
+                                onChange={(e) => applyFilters({ portal: e.target.value })}
                                 aria-label="Filter by portal status"
-                                className="h-8 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                className={filterClass}
                             >
                                 <option value="">All Portal Status</option>
                                 <option value="active">Portal Active</option>
                                 <option value="inactive">No Portal Login</option>
                             </select>
-
                             <select
                                 value={listFilter}
-                                onChange={(e) => setListFilter(e.target.value)}
+                                onChange={(e) => applyFilters({ list_id: e.target.value })}
                                 aria-label="Filter by contact group or list"
-                                className="h-8 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-2.5 text-[13px] text-[var(--crm-text)] focus:border-[var(--crm-accent)] focus:outline-none"
+                                className={filterClass}
                             >
                                 <option value="">All Groups / Lists</option>
                                 {contactLists.map((list) => (
@@ -538,19 +718,17 @@ export default function ContactsIndex({
                                     </option>
                                 ))}
                             </select>
-
-                            <div className="relative w-full min-w-[220px] sm:w-64">
-                                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--crm-text-muted)]" />
-                                <input
-                                    type="text"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Search name, email, role, company..."
-                                    className="h-8 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-8 pr-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none"
-                                />
-                            </div>
+                            {isFiltered && (
+                                <button
+                                    type="button"
+                                    onClick={handleClearFilters}
+                                    className="px-1 text-[13px] text-[var(--list-link)] hover:underline"
+                                >
+                                    Clear filters
+                                </button>
+                            )}
                         </div>
-                    </div>
+                    )}
 
                     {canMutate && selectedIds.length > 0 && (
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] px-4 py-2">
@@ -598,7 +776,10 @@ export default function ContactsIndex({
                                 </select>
                                 <button
                                     type="button"
-                                    onClick={() => setGroupModalOpen(true)}
+                                    onClick={() => {
+                                        setStartCampaign(false);
+                                        setGroupModalOpen(true);
+                                    }}
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--crm-text)] hover:bg-[var(--crm-surface-muted)]"
                                 >
                                     <FolderPlus className="h-3.5 w-3.5" />
@@ -631,285 +812,211 @@ export default function ContactsIndex({
                         </div>
                     )}
 
-                    {/* Table */}
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-[14px]">
+                    <div className="relative overflow-x-auto">
+                        <table
+                            className={`w-full table-fixed text-left text-[13px] text-[var(--crm-text)] ${
+                                showAllColumns ? 'min-w-[1500px]' : 'min-w-[900px]'
+                            }`}
+                        >
                             <thead>
-                                <tr className="border-b border-[var(--crm-border)] bg-[var(--crm-surface-muted)] text-[13px] font-medium text-[var(--crm-text-muted)]">
-                                    {canMutate && (
-                                        <th className="w-10 px-3 py-2.5 pl-4">
+                                <tr className="border-b border-[var(--list-line)] text-[var(--list-muted)]">
+                                    <th scope="col" className="h-8 w-[92px] p-0 pl-[68px]">
+                                        {canMutate && (
                                             <input
                                                 type="checkbox"
                                                 checked={
-                                                    displayedContacts.length > 0 &&
-                                                    displayedContacts.every((c) =>
-                                                        selectedIds.includes(c.id),
-                                                    )
+                                                    contactList.length > 0 &&
+                                                    contactList.every((c) => selectedIds.includes(c.id))
                                                 }
                                                 onChange={toggleSelectAllDisplayed}
+                                                disabled={contactList.length === 0}
                                                 aria-label="Select all contacts"
+                                                className="block h-4 w-4"
                                             />
-                                        </th>
-                                    )}
-                                    <th className="px-3 py-2.5 font-medium">Contact</th>
-                                    <th className="px-3 py-2.5 font-medium">Company</th>
-                                    <th className="px-3 py-2.5 font-medium">Status</th>
-                                    <th className="px-3 py-2.5 font-medium">Lead score</th>
-                                    <th className="px-3 py-2.5 font-medium">Tags & Groups</th>
-                                    <th className="px-3 py-2.5 font-medium">Owner</th>
-                                    {canMutate && (
-                                        <th className="px-3 py-2.5 pr-4 text-right font-medium">
-                                            Actions
-                                        </th>
-                                    )}
+                                        )}
+                                    </th>
+                                    {CONTACT_COLUMNS.map((column) => (
+                                        <ColumnHeader
+                                            key={column.key}
+                                            column={column}
+                                            sort={sort}
+                                            dir={dir}
+                                            onSort={handleSort}
+                                        />
+                                    ))}
+                                    {showAllColumns &&
+                                        ['Title', 'Status', 'Score', 'Groups', 'Tags'].map((label) => (
+                                            <th
+                                                key={label}
+                                                scope="col"
+                                                className="h-8 truncate border-r border-[var(--list-line)] px-2 py-0 font-semibold"
+                                            >
+                                                {label}
+                                            </th>
+                                        ))}
+                                    <th scope="col" className="w-[52px] p-0">
+                                        <span className="sr-only">Actions</span>
+                                    </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[var(--crm-border)]">
-                                {displayedContacts.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={canMutate ? 8 : 6}
-                                            className="px-4 py-10 text-center text-[14px] text-[var(--crm-text-muted)]"
-                                        >
-                                            No contacts match your filters.
+                            <tbody className="divide-y divide-[var(--list-line)] border-b border-[var(--list-line)]">
+                                {contactList.map((contact, index) => (
+                                    <tr
+                                        key={contact.id}
+                                        className="h-[38px] bg-[var(--crm-surface)] hover:bg-[var(--crm-surface-muted)] [&>td]:truncate [&>td]:px-2 [&>td]:py-0"
+                                    >
+                                        <td className="!px-0">
+                                            <div className="flex items-center">
+                                                <span className="w-[68px] pr-9 text-right text-[12px] text-[var(--list-muted)]">
+                                                    {firstRow + index}
+                                                </span>
+                                                {canMutate && (
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedIds.includes(contact.id)}
+                                                        onChange={() => toggleSelectContact(contact.id)}
+                                                        aria-label={`Select ${contact.name}`}
+                                                        className="block h-4 w-4"
+                                                    />
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <Link
+                                                href={`/contacts/${contact.id}`}
+                                                className="font-semibold text-[var(--list-link)] hover:underline"
+                                            >
+                                                {contact.name}
+                                            </Link>
+                                        </td>
+                                        <td>
+                                            {contact.company && (
+                                                <Link
+                                                    href={`/companies/${contact.company.id}`}
+                                                    className="text-[var(--list-link)] hover:underline"
+                                                >
+                                                    {contact.company.name}
+                                                </Link>
+                                            )}
+                                        </td>
+                                        <td>{contact.phone}</td>
+                                        <td>
+                                            {contact.email && (
+                                                <a
+                                                    href={`mailto:${contact.email}`}
+                                                    className="text-[var(--list-link)] hover:underline"
+                                                >
+                                                    {contact.email}
+                                                </a>
+                                            )}
+                                        </td>
+                                        <td>{contact.owner?.name}</td>
+                                        {showAllColumns && (
+                                            <>
+                                                <td>{contact.role_title}</td>
+                                                <td>
+                                                    {LEAD_STATUSES.find((s) => s.value === contact.lead_status)?.label ??
+                                                        contact.lead_status}
+                                                </td>
+                                                <td>{contact.lead_score ?? 0}</td>
+                                                <td>{(contact.contact_lists ?? []).map((l) => l.name).join(', ')}</td>
+                                                <td>{(contact.tags ?? []).join(', ')}</td>
+                                            </>
+                                        )}
+                                        <td className="!px-0 text-center">
+                                            <ListMenu
+                                                label={`Actions for ${contact.name}`}
+                                                items={[
+                                                    {
+                                                        label: 'View',
+                                                        onSelect: () => router.visit(`/contacts/${contact.id}`),
+                                                    },
+                                                    ...(canMutate
+                                                        ? [
+                                                              { label: 'Edit', onSelect: () => openEditModal(contact) },
+                                                              { label: 'Call', onSelect: () => setCallingContact(contact) },
+                                                              ...(contact.lead_status === 'customer'
+                                                                  ? [
+                                                                        {
+                                                                            label: 'Client Portal Login',
+                                                                            onSelect: () => openPortalAccessModal(contact),
+                                                                        },
+                                                                    ]
+                                                                  : []),
+                                                              {
+                                                                  label: 'Delete',
+                                                                  danger: true,
+                                                                  onSelect: () => setDeletingContact(contact),
+                                                              },
+                                                          ]
+                                                        : []),
+                                                ]}
+                                                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--list-control)] text-[var(--list-link)] hover:bg-[var(--list-hover)]"
+                                            >
+                                                <Caret size={8} />
+                                            </ListMenu>
                                         </td>
                                     </tr>
-                                ) : (
-                                    displayedContacts.map((contact) => {
-                                        const score = Math.max(
-                                            0,
-                                            Math.min(100, contact.lead_score ?? 0),
-                                        );
-                                        const scoreColor =
-                                            score >= 75
-                                                ? 'bg-[#008060] dark:bg-emerald-500'
-                                                : score >= 45
-                                                  ? 'bg-[#D97706] dark:bg-amber-500'
-                                                  : 'bg-[#D72C0D] dark:bg-rose-500';
-                                        return (
-                                            <tr
-                                                key={contact.id}
-                                                className="transition hover:bg-[var(--crm-surface-muted)]/60"
-                                            >
-                                                {canMutate && (
-                                                    <td className="px-3 py-2.5 pl-4">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={selectedIds.includes(contact.id)}
-                                                            onChange={() => toggleSelectContact(contact.id)}
-                                                            aria-label={`Select ${contact.name}`}
-                                                        />
-                                                    </td>
-                                                )}
-                                                <td className="px-3 py-2.5">
-                                                    <Link
-                                                        href={`/contacts/${contact.id}`}
-                                                        className="font-semibold text-[var(--crm-text)] hover:text-[var(--crm-accent)]"
-                                                    >
-                                                        {contact.name}
-                                                    </Link>
-                                                    <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-[12px] text-[var(--crm-text-muted)]">
-                                                        {contact.role_title && (
-                                                            <span>{contact.role_title}</span>
-                                                        )}
-                                                        {contact.email && (
-                                                            <span className="inline-flex items-center gap-1">
-                                                                <Mail className="h-3 w-3" />
-                                                                {contact.email}
-                                                            </span>
-                                                        )}
-                                                        {contact.phone && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setCallingContact(contact)}
-                                                                className="inline-flex items-center gap-1 hover:text-emerald-600 hover:underline"
-                                                                title={`Call ${contact.phone}`}
-                                                            >
-                                                                <Phone className="h-3 w-3 text-emerald-600" />
-                                                                {contact.phone}
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td className="px-3 py-2.5 text-[13px]">
-                                                    {contact.company ? (
-                                                        <Link
-                                                            href={`/companies/${contact.company.id}`}
-                                                            className="inline-flex items-center gap-1.5 text-[var(--crm-text)] hover:text-[var(--crm-accent)]"
-                                                        >
-                                                            <Building2 className="h-3.5 w-3.5 text-[var(--crm-text-muted)]" />
-                                                            {contact.company.name}
-                                                        </Link>
-                                                    ) : (
-                                                        <span className="text-[var(--crm-text-muted)]">
-                                                            —
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    <LeadStatusBadge
-                                                        status={contact.lead_status}
-                                                    />
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    <div className="flex w-24 items-center gap-2">
-                                                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--crm-surface-muted)]">
-                                                            <div
-                                                                className={`h-full rounded-full ${scoreColor}`}
-                                                                style={{
-                                                                    width: `${score}%`,
-                                                                }}
-                                                            />
-                                                        </div>
-                                                        <span className="w-6 text-right text-[13px] font-semibold text-[var(--crm-text)] tabular-nums">
-                                                            {score}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    <div className="flex flex-wrap gap-1">
-                                                        {(contact.contact_lists ?? []).map((list) => (
-                                                            <span
-                                                                key={`list-${list.id}`}
-                                                                className="inline-flex items-center gap-1 rounded-full border border-[var(--crm-border)] bg-[var(--crm-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--crm-text)]"
-                                                            >
-                                                                <span
-                                                                    className="h-1.5 w-1.5 rounded-full"
-                                                                    style={{
-                                                                        backgroundColor:
-                                                                            list.color || '#008060',
-                                                                    }}
-                                                                />
-                                                                {list.name}
-                                                            </span>
-                                                        ))}
-                                                        {(contact.tags ?? []).slice(0, 3).map((tag) => (
-                                                            <Badge key={tag} variant="neutral">
-                                                                {tag}
-                                                            </Badge>
-                                                        ))}
-                                                        {(contact.tags ?? []).length === 0 &&
-                                                            (contact.contact_lists ?? []).length === 0 && (
-                                                                <span className="text-[13px] text-[var(--crm-text-muted)]">
-                                                                    —
-                                                                </span>
-                                                            )}
-                                                    </div>
-                                                </td>
-                                                <td className="px-3 py-2.5 text-[13px] text-[var(--crm-text-muted)]">
-                                                    {contact.owner?.name ?? '—'}
-                                                </td>
-                                                {canMutate && (
-                                                    <td className="px-3 py-2.5 pr-4 text-right">
-                                                        <div className="inline-flex items-center gap-1">
-                                                            {!contact.is_lead &&
-                                                                contact.lead_status ===
-                                                                    'customer' && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            openPortalAccessModal(
-                                                                                contact,
-                                                                            )
-                                                                        }
-                                                                        className={`rounded-lg p-1.5 transition hover:bg-[var(--crm-surface-muted)] ${
-                                                                            contact.portal_enabled &&
-                                                                            contact.has_portal_password
-                                                                                ? 'text-[#008060] dark:text-emerald-400'
-                                                                                : 'text-[var(--crm-text-muted)] hover:text-[var(--crm-text)]'
-                                                                        }`}
-                                                                        title={
-                                                                            contact.portal_enabled &&
-                                                                            contact.has_portal_password
-                                                                                ? 'Client Portal Login Active — Manage Password'
-                                                                                : 'Set Client Portal Password'
-                                                                        }
-                                                                    >
-                                                                        <KeyRound className="h-3.5 w-3.5" />
-                                                                    </button>
-                                                                )}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    setCallingContact(
-                                                                        contact,
-                                                                    )
-                                                                }
-                                                                className="rounded-lg p-1.5 text-emerald-600 transition hover:bg-emerald-500/10"
-                                                                title={
-                                                                    contact.phone
-                                                                        ? `Call ${contact.phone}`
-                                                                        : 'Call / Log Call'
-                                                                }
-                                                            >
-                                                                <Phone className="h-3.5 w-3.5" />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    openEditModal(contact)
-                                                                }
-                                                                className="rounded-lg p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]"
-                                                                title="Edit contact"
-                                                            >
-                                                                <Edit2 className="h-3.5 w-3.5" />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    setDeletingContact(contact)
-                                                                }
-                                                                className="rounded-lg p-1.5 text-[var(--crm-text-muted)] transition hover:bg-[#FEE8EB] hover:text-[#8E1F0B] dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
-                                                                title="Delete contact"
-                                                            >
-                                                                <Trash2 className="h-3.5 w-3.5" />
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                )}
-                                            </tr>
-                                        );
-                                    })
-                                )}
+                                ))}
                             </tbody>
                         </table>
                     </div>
 
-                    {pagination?.links &&
-                        pagination.last_page &&
-                        pagination.last_page > 1 && (
-                            <div className="flex items-center justify-between border-t border-[var(--crm-border)] px-4 py-2.5">
-                                <span className="text-[12px] text-[var(--crm-text-muted)]">
-                                    Page {pagination.current_page} of{' '}
-                                    {pagination.last_page}
-                                </span>
-                                <div className="flex items-center gap-1">
-                                    {pagination.links.map((link, idx) => (
-                                        <button
-                                            key={idx}
-                                            type="button"
-                                            disabled={!link.url}
-                                            onClick={() =>
-                                                link.url &&
-                                                router.visit(link.url, {
-                                                    preserveState: true,
-                                                })
-                                            }
-                                            className={`rounded-lg px-2.5 py-1 text-[12px] transition ${
-                                                link.active
-                                                    ? 'bg-[var(--crm-primary)] font-semibold text-[var(--crm-primary-fg)]'
-                                                    : link.url
-                                                      ? 'text-[var(--crm-text-muted)] hover:bg-[var(--crm-surface-muted)] hover:text-[var(--crm-text)]'
-                                                      : 'cursor-not-allowed text-[var(--crm-text-muted)] opacity-45'
-                                            }`}
-                                            dangerouslySetInnerHTML={{
-                                                __html: link.label,
-                                            }}
-                                        />
-                                    ))}
-                                </div>
+                    {contactList.length === 0 && (
+                        <EmptyList
+                            color="#D6A3EA"
+                            title={
+                                isFiltered
+                                    ? 'No contacts match this list'
+                                    : view === 'recent'
+                                      ? 'No recently viewed contacts'
+                                      : 'Keep your people in one place'
+                            }
+                            text={
+                                isFiltered
+                                    ? 'Clear the search and filters to see more contacts.'
+                                    : view === 'recent'
+                                      ? 'Contacts you open appear here, newest first.'
+                                      : 'Contacts are the people you do business with. Add one, or import them from a file.'
+                            }
+                            action={
+                                isFiltered
+                                    ? { label: 'Clear filters', onClick: handleClearFilters }
+                                    : view !== 'all'
+                                      ? { label: 'Show All Contacts', onClick: () => applyFilters({ view: 'all' }) }
+                                      : canMutate
+                                        ? { label: 'Add a Contact', onClick: openCreateModal }
+                                        : undefined
+                            }
+                        />
+                    )}
+
+                    {pagination && (pagination.last_page ?? 1) > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--list-line)] bg-[var(--crm-surface)] px-4 py-2 text-[12px] text-[var(--list-muted)]">
+                            <span>
+                                Page {pagination.current_page} of {pagination.last_page} ({pagination.total} contacts)
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                                {(pagination.links ?? []).map((link, idx) => (
+                                    <button
+                                        key={idx}
+                                        type="button"
+                                        disabled={!link.url}
+                                        onClick={() =>
+                                            link.url &&
+                                            router.visit(link.url, { preserveState: true, preserveScroll: true })
+                                        }
+                                        className={`rounded-md border px-2.5 py-1 text-[12px] font-medium transition ${
+                                            link.active
+                                                ? 'border-[#0250D9] bg-[#0250D9] text-white'
+                                                : 'border-[var(--list-line)] text-[var(--crm-text)] hover:bg-[var(--list-hover)] disabled:opacity-40'
+                                        }`}
+                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                    />
+                                ))}
                             </div>
-                        )}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -1360,7 +1467,10 @@ export default function ContactsIndex({
                 selectedIds={selectedIds}
                 contactLists={contactLists}
                 defaultAudienceType="contacts"
-                onSuccess={() => setSelectedIds([])}
+                onSuccess={() => {
+                    setSelectedIds([]);
+                    if (startCampaign) router.visit('/email-marketing/campaigns/create');
+                }}
             />
 
             <CallDialerModal

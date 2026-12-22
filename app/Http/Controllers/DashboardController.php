@@ -16,6 +16,7 @@ use App\Models\Project;
 use App\Models\Quote;
 use App\Models\Task;
 use App\Models\Ticket;
+use App\Services\HomeCardService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class DashboardController extends Controller
 {
     private const STAGES = ['lead', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
 
-    public function index(Request $request): Response
+    public function index(Request $request, HomeCardService $homeCards): Response
     {
         $deals = Deal::query()->get(['id', 'value', 'stage', 'probability']);
 
@@ -89,17 +90,6 @@ class DashboardController extends Controller
             ->limit(4)
             ->get();
 
-        $recentDeals = Deal::query()
-            ->with([
-                'company:id,name',
-                'contact:id,name,email',
-                'owner:id,name,avatar_color',
-            ])
-            ->latest('updated_at')
-            ->latest('id')
-            ->limit(5)
-            ->get();
-
         $plansMap = PlatformSetting::plansConfig();
         $billingCurrency = strtoupper((string) (PlatformSetting::getValue('payment.currency', 'USD') ?: 'USD'));
         $org = TenantContext::organization();
@@ -121,7 +111,7 @@ class DashboardController extends Controller
             'upcomingTasks' => $upcomingTasks,
             'recentActivities' => $recentActivities,
             'insights' => $insights,
-            'recentDeals' => $recentDeals,
+            'home' => fn () => $homeCards->build($request->user()),
             'plans' => array_values($plansMap),
             'billingCurrency' => $billingCurrency,
             'planSummary' => [

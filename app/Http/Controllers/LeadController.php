@@ -15,6 +15,7 @@ use App\Models\FileAttachment;
 use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\Quote;
+use App\Models\RecentView;
 use App\Models\Task;
 use App\Models\Ticket;
 use App\Services\AuditService;
@@ -221,6 +222,7 @@ class LeadController extends Controller
     {
         $org = TenantContext::organization();
         abort_if(! $org || $contact->org_id !== $org->id, 404);
+        RecentView::record($contact);
 
         $contact->load([
             'company' => fn ($q) => $q->with([

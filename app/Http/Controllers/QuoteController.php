@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\Product;
 use App\Models\PortalComment;
 use App\Models\Quote;
+use App\Models\RecentView;
 use App\Models\WorkspacePaymentGateway;
 use App\Services\AuditService;
 use App\Services\BillingPdfService;
@@ -80,6 +81,8 @@ class QuoteController extends Controller
 
     public function show(Quote $quote): Response
     {
+        RecentView::record($quote);
+
         $quote->load([
             'company',
             'contact',

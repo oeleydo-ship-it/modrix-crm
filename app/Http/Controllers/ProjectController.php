@@ -11,6 +11,7 @@ use App\Models\Company;
 use App\Models\Deal;
 use App\Models\FileAttachment;
 use App\Models\Project;
+use App\Models\RecentView;
 use App\Services\AuditService;
 use App\Services\WebhookService;
 use App\Support\TenantContext;
@@ -96,6 +97,7 @@ class ProjectController extends Controller
     {
         $org = TenantContext::organization();
         abort_if(! $org, 403, 'No active organization.');
+        RecentView::record($project);
 
         $project->load([
             'company',
