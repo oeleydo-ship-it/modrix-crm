@@ -90,6 +90,14 @@ class EnsureOrganizationContext
             );
         } else {
             TenantContext::clear();
+
+            // Never continue without a workspace: tenant models are only
+            // filtered while one is set, so every tenant's data would show.
+            if (! $request->isMethod('GET') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
+                abort(403, 'You are not a member of any workspace.');
+            }
+
+            return redirect()->route('workspace.none');
         }
 
         return $next($request);

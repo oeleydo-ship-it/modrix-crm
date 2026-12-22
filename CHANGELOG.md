@@ -2,6 +2,16 @@
 
 All notable changes to ModrixCRM are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- Users who belong to no workspace could see records from every workspace on the dashboard, search and several list pages. They now see a "no workspace" page instead.
+
+### Fixed
+
+- Contacts, Deals, Settings, Lead Forms and Roles no longer fail with a server error for a Super Admin without a workspace.
+
 ## [1.0.1] - 2026-12-22
 
 ### Security

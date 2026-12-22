@@ -46,6 +46,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:6,1')
         ->name('verification.send');
 
+    Route::get('/no-workspace', [OrganizationController::class, 'none'])
+        ->middleware(EnsureEmailVerifiedIfEnabled::class)
+        ->name('workspace.none');
     Route::post('/organizations', [OrganizationController::class, 'store'])->name('organizations.store');
     Route::post('/organizations/switch', [OrganizationController::class, 'switch'])->name('organizations.switch');
 

@@ -131,6 +131,7 @@ class AuthPasswordResetAndVerificationTest extends TestCase
 
         // Unverified user created directly can also access dashboard when verification is disabled
         $unverified = User::factory()->unverified()->create();
+        $user->organizations()->firstOrFail()->users()->attach($unverified->id, ['role' => 'member']);
         $this->flushSession();
         $this->actingAs($unverified)->get('/')->assertStatus(200);
     }

@@ -114,6 +114,10 @@ class SignInService
             return redirect('/onboarding');
         }
 
+        if (! $firstOrg && $user->isSuperAdmin()) {
+            return redirect('/superadmin');
+        }
+
         return redirect()->intended('/');
     }
 }
