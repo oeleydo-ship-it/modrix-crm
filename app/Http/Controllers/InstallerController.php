@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\StrongPassword;
 use App\Services\InstallerService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Http\JsonResponse;
@@ -256,7 +257,7 @@ class InstallerController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', new StrongPassword($request->input('email'))],
             'platform_name' => ['nullable', 'string', 'max:120'],
             'base_domain' => ['nullable', 'string', 'max:255'],
             'support_email' => ['nullable', 'email', 'max:255'],

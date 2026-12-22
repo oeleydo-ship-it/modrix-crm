@@ -125,8 +125,8 @@ class InstallerTest extends TestCase
         $this->post(route('installer.superadmin.store'), [
             'name' => 'Attacker',
             'email' => 'attacker@example.com',
-            'password' => 'Password123!',
-            'password_confirmation' => 'Password123!',
+            'password' => 'River-Stone-42',
+            'password_confirmation' => 'River-Stone-42',
         ])->assertNotFound();
     }
 

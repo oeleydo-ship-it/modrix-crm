@@ -877,6 +877,11 @@ class PlatformSetting extends Model
         return '••••••••'.substr($value, -4);
     }
 
+    public static function registrationEnabled(): bool
+    {
+        return (bool) self::getValue('general.allow_registration', true);
+    }
+
     public static function requireEmailVerification(): bool
     {
         return (bool) self::getValue('general.require_email_verification', true);

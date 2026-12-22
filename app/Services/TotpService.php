@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
+
 class TotpService
 {
     private const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -23,14 +25,31 @@ class TotpService
 
     public function verifyCode(string $secret, string $code, int $window = 1): bool
     {
+        return $this->matchingTimeSlice($secret, $code, $window) !== null;
+    }
+
+    /**
+     * Like verifyCode(), but each code works only once per owner, so a code
+     * that was seen or intercepted cannot be replayed.
+     */
+    public function verifyOnce(string $owner, string $secret, string $code, int $window = 1): bool
+    {
+        $slice = $this->matchingTimeSlice($secret, $code, $window);
+
+        return $slice !== null
+            && Cache::add("totp-used:{$owner}:{$slice}", true, 30 * (2 * $window + 2));
+    }
+
+    private function matchingTimeSlice(string $secret, string $code, int $window): ?int
+    {
         $normalizedCode = preg_replace('/\s+/', '', trim($code));
         if (! preg_match('/^\d{6}$/', (string) $normalizedCode)) {
-            return false;
+            return null;
         }
 
         $key = $this->base32Decode($secret);
         if ($key === '') {
-            return false;
+            return null;
         }
 
         $timeSlice = (int) floor(time() / 30);
@@ -38,11 +57,11 @@ class TotpService
         for ($offset = -$window; $offset <= $window; $offset++) {
             $calculated = $this->hotp($key, $timeSlice + $offset);
             if (hash_equals($calculated, (string) $normalizedCode)) {
-                return true;
+                return $timeSlice + $offset;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

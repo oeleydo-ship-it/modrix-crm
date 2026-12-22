@@ -5,21 +5,23 @@ import {
     BarChart3,
     CheckCircle2,
     FolderKanban,
-    Lock,
     Mail,
     ShieldCheck,
     Sparkles,
 } from 'lucide-react';
+import PasswordField from '@/Components/Auth/PasswordField';
 import type { PageProps } from '@/types';
 
 interface LoginProps {
     googleLoginEnabled?: boolean;
     outlookLoginEnabled?: boolean;
+    registrationEnabled?: boolean;
 }
 
 export default function Login({
     googleLoginEnabled = false,
     outlookLoginEnabled = false,
+    registrationEnabled = true,
 }: LoginProps) {
     const { platformBranding, flash } = usePage<PageProps>().props;
     const appName = platformBranding?.app_name || 'ModrixCRM';
@@ -28,7 +30,7 @@ export default function Login({
         'AI-Native CRM & Project Delivery Platform';
     const logoUrl = platformBranding?.logo_url || platformBranding?.dark_logo_url;
 
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
         remember: false,
@@ -36,7 +38,7 @@ export default function Login({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post('/login');
+        post('/login', { onFinish: () => reset('password') });
     };
 
     return (
@@ -242,7 +244,7 @@ export default function Login({
                                         id="email"
                                         type="email"
                                         required
-                                        autoComplete="email"
+                                        autoComplete="username"
                                         value={data.email}
                                         onChange={(e) =>
                                             setData('email', e.target.value)
@@ -258,42 +260,22 @@ export default function Login({
                                 )}
                             </div>
 
-                            <div>
-                                <div className="mb-1.5 flex items-center justify-between">
-                                    <label
-                                        htmlFor="password"
-                                        className="block text-[13px] font-medium text-[var(--crm-text)]"
-                                    >
-                                        Password
-                                    </label>
+                            <PasswordField
+                                id="password"
+                                label="Password"
+                                value={data.password}
+                                onChange={(value) => setData('password', value)}
+                                autoComplete="current-password"
+                                error={errors.password}
+                                aside={
                                     <Link
                                         href="/forgot-password"
                                         className="text-[12.5px] font-medium text-[var(--crm-accent)] hover:underline"
                                     >
                                         Forgot password?
                                     </Link>
-                                </div>
-                                <div className="relative">
-                                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--crm-text-muted)]" />
-                                    <input
-                                        id="password"
-                                        type="password"
-                                        required
-                                        autoComplete="current-password"
-                                        value={data.password}
-                                        onChange={(e) =>
-                                            setData('password', e.target.value)
-                                        }
-                                        placeholder="••••••••"
-                                        className="h-10 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-9 pr-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                                    />
-                                </div>
-                                {errors.password && (
-                                    <p className="mt-1.5 text-[12px] text-[#8E1F0B] dark:text-rose-400">
-                                        {errors.password}
-                                    </p>
-                                )}
-                            </div>
+                                }
+                            />
 
                             <div className="flex items-center justify-between">
                                 <label className="flex items-center gap-2 text-[13px] text-[var(--crm-text-muted)]">
@@ -320,17 +302,19 @@ export default function Login({
                         </form>
                     </div>
 
-                    <div className="mt-5 text-center text-[14px] text-[var(--crm-text-muted)]">
-                        <p>
-                            New to {appName}?{' '}
-                            <Link
-                                href="/register"
-                                className="font-semibold text-[var(--crm-accent)] hover:underline"
-                            >
-                                Create a workspace
-                            </Link>
-                        </p>
-                    </div>
+                    {registrationEnabled && (
+                        <div className="mt-5 text-center text-[14px] text-[var(--crm-text-muted)]">
+                            <p>
+                                New to {appName}?{' '}
+                                <Link
+                                    href="/register"
+                                    className="font-semibold text-[var(--crm-accent)] hover:underline"
+                                >
+                                    Create a workspace
+                                </Link>
+                            </p>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

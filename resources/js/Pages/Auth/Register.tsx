@@ -5,13 +5,14 @@ import {
     Building2,
     CheckCircle2,
     FolderKanban,
-    Lock,
     Mail,
     ShieldCheck,
     Sparkles,
     User,
     Users,
 } from 'lucide-react';
+import PasswordChecklist from '@/Components/Auth/PasswordChecklist';
+import PasswordField from '@/Components/Auth/PasswordField';
 import type { PageProps } from '@/types';
 
 interface RegisterProps {
@@ -23,7 +24,7 @@ export default function Register({ isFirstUser = false }: RegisterProps) {
     const appName = platformBranding?.app_name || 'ModrixCRM';
     const logoUrl = platformBranding?.logo_url || platformBranding?.dark_logo_url;
 
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         email: '',
         organization_name: '',
@@ -33,7 +34,9 @@ export default function Register({ isFirstUser = false }: RegisterProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post('/register');
+        post('/register', {
+            onError: () => reset('password', 'password_confirmation'),
+        });
     };
 
     return (
@@ -249,62 +252,31 @@ export default function Register({ isFirstUser = false }: RegisterProps) {
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label
-                                        htmlFor="password"
-                                        className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]"
-                                    >
-                                        Password
-                                    </label>
-                                    <div className="relative">
-                                        <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--crm-text-muted)]" />
-                                        <input
-                                            id="password"
-                                            type="password"
-                                            required
-                                            autoComplete="new-password"
-                                            value={data.password}
-                                            onChange={(e) =>
-                                                setData('password', e.target.value)
-                                            }
-                                            placeholder="••••••••"
-                                            className="h-10 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-9 pr-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                                        />
-                                    </div>
-                                    {errors.password && (
-                                        <p className="mt-1 text-[12px] text-[#8E1F0B] dark:text-rose-400">
-                                            {errors.password}
-                                        </p>
-                                    )}
-                                </div>
+                                <PasswordField
+                                    id="password"
+                                    label="Password"
+                                    value={data.password}
+                                    onChange={(value) => setData('password', value)}
+                                    autoComplete="new-password"
+                                    error={errors.password}
+                                    describedBy="password-rules"
+                                />
 
-                                <div>
-                                    <label
-                                        htmlFor="password_confirmation"
-                                        className="mb-1.5 block text-[13px] font-medium text-[var(--crm-text)]"
-                                    >
-                                        Confirm Password
-                                    </label>
-                                    <div className="relative">
-                                        <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--crm-text-muted)]" />
-                                        <input
-                                            id="password_confirmation"
-                                            type="password"
-                                            required
-                                            autoComplete="new-password"
-                                            value={data.password_confirmation}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'password_confirmation',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="••••••••"
-                                            className="h-10 w-full rounded-lg border border-[var(--crm-border-strong)] bg-[var(--crm-surface)] pl-9 pr-3 text-[14px] text-[var(--crm-text)] placeholder-[var(--crm-text-muted)] focus:border-[var(--crm-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--crm-accent)]"
-                                        />
-                                    </div>
-                                </div>
+                                <PasswordField
+                                    id="password_confirmation"
+                                    label="Confirm Password"
+                                    value={data.password_confirmation}
+                                    onChange={(value) => setData('password_confirmation', value)}
+                                    autoComplete="new-password"
+                                    error={errors.password_confirmation}
+                                />
                             </div>
+
+                            <PasswordChecklist
+                                id="password-rules"
+                                password={data.password}
+                                confirmation={data.password_confirmation}
+                            />
 
                             <button
                                 type="submit"

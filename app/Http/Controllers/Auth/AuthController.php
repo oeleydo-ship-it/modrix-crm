@@ -6,13 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use App\Rules\StrongPassword;
 use App\Services\AuditService;
+use App\Services\Auth\SignInService;
 use App\Services\TotpService;
 use App\Services\WorkspaceStarterTemplateService;
+use App\Support\AuthThrottle;
 use App\Support\TenantContext;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,10 +22,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,6 +41,21 @@ class AuthController extends Controller
         return ! User::query()->where('is_superadmin', true)->exists();
     }
 
+    private const REGISTRATION_CLOSED = 'Registration is closed. Ask an administrator to invite you.';
+
+    /**
+     * The first account is always allowed: it becomes the super admin.
+     */
+    private static function registrationIsOpen(): bool
+    {
+        return PlatformSetting::registrationEnabled() || self::platformNeedsSuperAdmin();
+    }
+
+    private static function registrationClosed(): RedirectResponse
+    {
+        return redirect()->route('login')->with('error', self::REGISTRATION_CLOSED);
+    }
+
     public function showLogin(): Response|RedirectResponse
     {
         if (self::platformNeedsSuperAdmin()) {
@@ -48,74 +65,48 @@ class AuthController extends Controller
         $oauth = PlatformSetting::oauthConfig(true);
 
         return Inertia::render('Auth/Login', [
+            'registrationEnabled' => PlatformSetting::registrationEnabled(),
             'googleLoginEnabled' => (bool) ($oauth['google_configured'] && $oauth['google_login_enabled']),
             'outlookLoginEnabled' => (bool) ($oauth['outlook_configured'] && $oauth['outlook_login_enabled']),
             'demoLoginEnabled' => (bool) config('app.demo_mode'),
         ]);
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, SignInService $signIn): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', 'max:1000'],
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        $accountKey = AuthThrottle::emailAndIpKey('login', $credentials['email'], $request);
+        AuthThrottle::attempt(AuthThrottle::ipKey('login', $request), 100, 600);
+        AuthThrottle::attempt($accountKey, 5, 60);
+
+        $user = User::findByEmail($credentials['email']);
+
+        // validate() takes the same time whether or not the account exists.
+        $valid = Auth::validate([
+            'email' => $user->email ?? $credentials['email'],
+            'password' => $credentials['password'],
+        ]);
+
+        if (! $user || ! $valid) {
             return back()
                 ->withErrors(['email' => __('auth.failed')])
                 ->onlyInput('email');
         }
 
-        $user = Auth::user();
-        if ($user && $user->two_factor_confirmed_at !== null && ! empty($user->two_factor_secret)) {
-            Auth::logout();
-            $request->session()->put('login.2fa.user_id', $user->id);
-            $request->session()->put('login.2fa.remember', $request->boolean('remember'));
+        AuthThrottle::clear($accountKey);
+        Auth::getProvider()->rehashPasswordIfRequired($user, ['password' => $credentials['password']]);
 
-            return redirect()->route('two-factor.login');
-        }
-
-        $request->session()->regenerate();
-
-        $user = Auth::user();
-        if ($user) {
-            $firstOrg = $user->organizations()->orderBy('organizations.id')->first();
-            if ($firstOrg) {
-                $request->session()->put('current_org_id', $firstOrg->id);
-            }
-
-            if (
-                PlatformSetting::requireEmailVerification()
-                && $user instanceof MustVerifyEmail
-                && ! $user->hasVerifiedEmail()
-            ) {
-                return redirect()->route('verification.notice');
-            }
-
-            if (
-                $firstOrg
-                && in_array($firstOrg->pivot?->role, ['owner', 'admin'], true)
-                && ! ($firstOrg->resolvedSettings()['onboarding_completed'] ?? true)
-            ) {
-                return redirect('/onboarding');
-            }
-        }
-
-        return redirect()->intended('/');
+        return $signIn->firstFactorPassed($request, $user, $request->boolean('remember'), 'password');
     }
 
-    public function showTwoFactorChallenge(Request $request): Response|RedirectResponse
+    public function showTwoFactorChallenge(Request $request, SignInService $signIn): Response|RedirectResponse
     {
-        $userId = $request->session()->get('login.2fa.user_id');
-        if (! $userId) {
-            return redirect()->route('login');
-        }
-
-        $user = User::query()->find($userId);
+        $user = $signIn->pendingUser($request);
         if (! $user) {
-            $request->session()->forget(['login.2fa.user_id', 'login.2fa.remember']);
-
             return redirect()->route('login');
         }
 
@@ -124,18 +115,12 @@ class AuthController extends Controller
         ]);
     }
 
-    public function verifyTwoFactorChallenge(Request $request, TotpService $totp): RedirectResponse
+    public function verifyTwoFactorChallenge(Request $request, TotpService $totp, SignInService $signIn): RedirectResponse
     {
-        $userId = $request->session()->get('login.2fa.user_id');
-        if (! $userId) {
-            return redirect()->route('login');
-        }
-
-        $user = User::query()->find($userId);
-        if (! $user || empty($user->two_factor_secret)) {
-            $request->session()->forget(['login.2fa.user_id', 'login.2fa.remember']);
-
-            return redirect()->route('login');
+        $user = $signIn->pendingUser($request);
+        if (! $user) {
+            return redirect()->route('login')
+                ->withErrors(['email' => 'Your sign-in timed out. Please sign in again.']);
         }
 
         $validated = $request->validate([
@@ -143,46 +128,32 @@ class AuthController extends Controller
             'recovery_code' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $secret = Crypt::decryptString((string) $user->two_factor_secret);
-        $recoveryInput = strtoupper(trim((string) ($validated['recovery_code'] ?? '')));
+        $usesRecoveryCode = trim((string) ($validated['recovery_code'] ?? '')) !== '';
+        $field = $usesRecoveryCode ? 'recovery_code' : 'code';
 
-        if ($recoveryInput !== '') {
-            $storedCodes = [];
-            if (! empty($user->two_factor_recovery_codes)) {
-                $decoded = json_decode(Crypt::decryptString((string) $user->two_factor_recovery_codes), true);
-                if (is_array($decoded)) {
-                    $storedCodes = $decoded;
-                }
-            }
+        // Counted per account, so changing IP address does not buy more guesses.
+        $throttleKey = "two-factor:user:{$user->id}";
+        AuthThrottle::attempt($throttleKey, 8, 900, $field);
 
-            $matchedIndex = array_search($recoveryInput, $storedCodes, true);
-            if ($matchedIndex === false) {
-                return back()->withErrors(['recovery_code' => 'The recovery code is invalid.']);
-            }
+        $valid = $usesRecoveryCode
+            ? $user->useRecoveryCode((string) $validated['recovery_code'])
+            : $totp->verifyOnce(
+                "user:{$user->id}",
+                Crypt::decryptString((string) $user->two_factor_secret),
+                (string) ($validated['code'] ?? ''),
+            );
 
-            unset($storedCodes[$matchedIndex]);
-            $user->update([
-                'two_factor_recovery_codes' => Crypt::encryptString(json_encode(array_values($storedCodes))),
+        if (! $valid) {
+            return back()->withErrors([
+                $field => $usesRecoveryCode
+                    ? 'The recovery code is invalid.'
+                    : 'The provided 6-digit authenticator code is invalid.',
             ]);
-        } else {
-            $code = trim((string) ($validated['code'] ?? ''));
-            if (! $totp->verifyCode($secret, $code)) {
-                return back()->withErrors(['code' => 'The provided 6-digit authenticator code is invalid.']);
-            }
         }
 
-        $remember = (bool) $request->session()->pull('login.2fa.remember', false);
-        $request->session()->forget('login.2fa.user_id');
+        AuthThrottle::clear($throttleKey);
 
-        Auth::login($user, $remember);
-        $request->session()->regenerate();
-
-        $firstOrg = $user->organizations()->orderBy('organizations.id')->first();
-        if ($firstOrg) {
-            $request->session()->put('current_org_id', $firstOrg->id);
-        }
-
-        return redirect()->intended('/');
+        return $signIn->secondFactorPassed($request, $user);
     }
 
     public function demoLogin(Request $request): RedirectResponse
@@ -210,8 +181,12 @@ class AuthController extends Controller
         return redirect('/');
     }
 
-    public function showRegister(): Response
+    public function showRegister(): Response|RedirectResponse
     {
+        if (! self::registrationIsOpen()) {
+            return self::registrationClosed();
+        }
+
         return Inertia::render('Auth/Register', [
             'isFirstUser' => self::platformNeedsSuperAdmin(),
         ]);
@@ -219,16 +194,29 @@ class AuthController extends Controller
 
     public function register(Request $request, AuditService $audit): RedirectResponse
     {
+        if (! self::registrationIsOpen()) {
+            return self::registrationClosed();
+        }
+
+        AuthThrottle::attempt(AuthThrottle::ipKey('register', $request), 20, 3600);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'email' => ['required', 'string', 'email', 'max:255', User::uniqueEmailRule()],
+            'password' => ['required', 'string', 'confirmed', new StrongPassword($request->input('email'))],
             'organization_name' => ['required', 'string', 'max:255'],
         ]);
+        $validated['email'] = mb_strtolower(trim($validated['email']));
 
         // The lock stops two simultaneous first sign-ups from both becoming super admin.
         [$user, $organization] = Cache::lock('modrix:register', 10)->block(10, fn () => DB::transaction(function () use ($validated) {
             $isFirstUser = self::platformNeedsSuperAdmin();
+
+            // A first sign-up that was waiting on the lock may have lost its turn.
+            if (! $isFirstUser && ! PlatformSetting::registrationEnabled()) {
+                throw ValidationException::withMessages(['email' => self::REGISTRATION_CLOSED]);
+            }
+
             $palette = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#0ea5e9', '#8b5cf6'];
 
             $user = User::create([
@@ -299,7 +287,7 @@ class AuthController extends Controller
 
             return redirect()
                 ->route('verification.notice')
-                ->with('error', 'Workspace created, but we could not send the verification email. Please check SuperAdmin SMTP settings or try resending.');
+                ->with('error', 'Workspace created, but we could not send the verification email. Please try resending it in a few minutes.');
         }
 
         return redirect()
@@ -316,30 +304,29 @@ class AuthController extends Controller
 
     public function sendResetLink(Request $request): RedirectResponse
     {
-        $request->validate([
-            'email' => ['required', 'string', 'email'],
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
         ]);
 
-        PlatformSetting::applyRuntimeConfig();
-        Mail::purge('smtp');
+        AuthThrottle::attempt(AuthThrottle::ipKey('forgot', $request), 20, 600);
+        AuthThrottle::attempt(AuthThrottle::emailKey('forgot', $validated['email']), 5, 900);
 
-        try {
-            $status = Password::sendResetLink($request->only('email'));
-        } catch (\Throwable $e) {
-            report($e);
+        // The answer is the same for known and unknown addresses, and the email
+        // goes out after the response so its timing gives nothing away either.
+        $email = $validated['email'];
+        defer(function () use ($email): void {
+            try {
+                $user = User::findByEmail($email);
 
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['email' => 'Could not send reset email via SMTP. Please check SuperAdmin SMTP settings.']);
-        }
+                if ($user && ! $user->isSuspended()) {
+                    Password::sendResetLink(['email' => $user->email]);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
 
-        if ($status === Password::RESET_LINK_SENT) {
-            return back()->with('status', __($status));
-        }
-
-        return back()
-            ->withInput($request->only('email'))
-            ->withErrors(['email' => __($status)]);
+        return back()->with('status', 'If an account uses that email, a reset link is on its way. Check your spam folder if it does not arrive in a few minutes.');
     }
 
     public function showResetPassword(Request $request, string $token): Response
@@ -350,25 +337,35 @@ class AuthController extends Controller
         ]);
     }
 
-    public function resetPassword(Request $request): RedirectResponse
+    public function resetPassword(Request $request, AuditService $audit): RedirectResponse
     {
-        $request->validate([
-            'token' => ['required', 'string'],
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        AuthThrottle::attempt(AuthThrottle::ipKey('reset', $request), 20, 600);
+
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', 'confirmed', new StrongPassword($request->input('email'))],
         ]);
 
-        $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (User $user, string $password): void {
-                $user->forceFill([
-                    'password' => Hash::make($password),
-                    'remember_token' => Str::random(60),
-                ])->save();
+        $validated['email'] = User::findByEmail($validated['email'])->email ?? $validated['email'];
 
-                event(new PasswordReset($user));
-            },
-        );
+        // Saving a new password also signs out every other session, because
+        // AuthenticateSession compares each session with the current password.
+        $status = Password::reset($validated, function (User $user, string $password) use ($request, $audit): void {
+            $user->forceFill([
+                'password' => $password,
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            event(new PasswordReset($user));
+
+            $audit->record('user.password_reset', 'user', $user->id, [
+                'org_id' => $user->organizations()->orderBy('organizations.id')->value('organizations.id'),
+                'ip' => $request->ip(),
+            ], $user->id);
+
+            $user->sendPasswordChangedNotification();
+        });
 
         if ($status === Password::PASSWORD_RESET) {
             return redirect()->route('login')->with('success', __($status));
@@ -376,7 +373,7 @@ class AuthController extends Controller
 
         return back()
             ->withInput($request->only('email'))
-            ->withErrors(['email' => __($status)]);
+            ->withErrors(['email' => 'This reset link is invalid or has expired. Request a new one.']);
     }
 
     public function showVerifyEmail(Request $request): Response|RedirectResponse
@@ -417,7 +414,7 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            return back()->with('error', 'Could not send verification email via SMTP. Please check SuperAdmin SMTP settings.');
+            return back()->with('error', 'We could not send the verification email. Please try again in a few minutes.');
         }
 
         return back()->with('status', 'verification-link-sent');

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 // Public Customer Client Portal Routes (no auth or org middleware)
 Route::get('/portal/login', [ClientPortalController::class, 'showLogin'])
+    ->middleware('auth.page')
     ->name('portals.public.login');
 Route::post('/portal/login', [ClientPortalController::class, 'login'])
     ->name('portals.public.login.attempt');

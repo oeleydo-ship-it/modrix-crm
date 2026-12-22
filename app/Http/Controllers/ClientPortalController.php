@@ -24,6 +24,7 @@ use App\Services\ContractPdfService;
 use App\Services\NotificationService;
 use App\Services\WebhookService;
 use App\Services\WorkspacePaymentGatewayService;
+use App\Support\AuthThrottle;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -328,6 +329,11 @@ class ClientPortalController extends Controller
         ]);
 
         $emailLower = mb_strtolower(trim($validated['email']));
+
+        $throttleKey = AuthThrottle::emailAndIpKey('portal-login', $emailLower, $request);
+        AuthThrottle::attempt(AuthThrottle::ipKey('portal-login', $request), 100, 600);
+        AuthThrottle::attempt($throttleKey, 5, 60);
+
         $portalToken = trim((string) ($validated['portal_token'] ?? ''));
 
         $targetPortal = null;
@@ -405,6 +411,8 @@ class ClientPortalController extends Controller
             'portal_last_login_at' => now(),
         ])->save();
 
+        AuthThrottle::clear($throttleKey);
+        $request->session()->regenerate();
         $request->session()->put([
             'portal_auth_contact_id' => $matchedContact->id,
             'portal_auth_company_id' => $portal->company_id,

@@ -14,12 +14,11 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Middleware\EnsureEmailVerifiedIfEnabled;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('guest')->group(function () {
+Route::middleware(['auth.page', 'guest'])->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
     Route::get('/two-factor-challenge', [AuthController::class, 'showTwoFactorChallenge'])->name('two-factor.login');
     Route::post('/two-factor-challenge', [AuthController::class, 'verifyTwoFactorChallenge'])
-        ->middleware('throttle:10,1')
         ->name('two-factor.verify');
     Route::post('/login/demo', [AuthController::class, 'demoLogin'])->name('login.demo');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
@@ -39,9 +38,9 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    Route::get('/verify-email', [AuthController::class, 'showVerifyEmail'])->name('verification.notice');
+    Route::get('/verify-email', [AuthController::class, 'showVerifyEmail'])->middleware('auth.page')->name('verification.notice');
     Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verifyEmail'])
-        ->middleware(['signed', 'throttle:6,1'])
+        ->middleware(['auth.page', 'signed', 'throttle:6,1'])
         ->name('verification.verify');
     Route::post('/email/verification-notification', [AuthController::class, 'resendVerificationEmail'])
         ->middleware('throttle:6,1')

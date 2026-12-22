@@ -34,12 +34,12 @@
         <div class="grid-2">
             <div class="field">
                 <label for="password">Password</label>
-                <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters">
+                <input type="password" id="password" name="password" required minlength="10" autocomplete="new-password" placeholder="Min. 10, with a letter and a number">
                 @error('password') <div class="error-text">{{ $message }}</div> @enderror
             </div>
             <div class="field">
                 <label for="password_confirmation">Confirm Password</label>
-                <input type="password" id="password_confirmation" name="password_confirmation" required minlength="8" autocomplete="new-password" placeholder="Repeat password">
+                <input type="password" id="password_confirmation" name="password_confirmation" required minlength="10" autocomplete="new-password" placeholder="Repeat password">
             </div>
         </div>
 

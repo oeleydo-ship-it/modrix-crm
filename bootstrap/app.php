@@ -9,6 +9,8 @@ use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireOrgRole;
 use App\Http\Middleware\ResolveTenantHost;
+use App\Http\Middleware\SecureAuthPages;
+use App\Http\Middleware\SecureCookiesOverHttps;
 use App\Http\Middleware\ServePlatformLandingPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(
             prepend: [
                 EnsureInstalled::class,
+                SecureCookiesOverHttps::class,
             ],
             append: [
                 ResolveTenantHost::class,
@@ -60,7 +63,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'livechat/widget/*',
         ]);
 
+        // Ends a user's other sessions as soon as their password changes.
+        $middleware->authenticateSessions();
+
         $middleware->alias([
+            'auth.page' => SecureAuthPages::class,
             'org' => EnsureOrganizationContext::class,
             'org.role' => RequireOrgRole::class,
             'api.key' => AuthenticateApiKey::class,

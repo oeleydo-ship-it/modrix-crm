@@ -6,12 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use App\Rules\StrongPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -60,8 +60,8 @@ class UserController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'email' => ['required', 'string', 'email', 'max:255', User::uniqueEmailRule()],
+            'password' => ['required', 'string', new StrongPassword($request->input('email'))],
             'title' => ['nullable', 'string', 'max:255'],
             'is_superadmin' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'in:active,suspended'],
@@ -89,8 +89,8 @@ class UserController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'password' => ['nullable', 'string', 'min:8'],
+            'email' => ['required', 'string', 'email', 'max:255', User::uniqueEmailRule($user->id)],
+            'password' => ['nullable', 'string', new StrongPassword($request->input('email'))],
             'title' => ['nullable', 'string', 'max:255'],
             'is_superadmin' => ['sometimes', 'boolean'],
             'status' => ['required', 'in:active,suspended'],

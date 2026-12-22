@@ -3255,7 +3255,7 @@ export default function SettingsIndex({
                                 </h2>
                             </div>
                             <p className="mt-1 text-[14px] text-[var(--crm-text-muted)]">
-                                Use a strong password with at least 8 characters.
+                                Use at least 10 characters with a letter and a number. Your other devices will be signed out.
                             </p>
 
                             <form
@@ -3297,7 +3297,7 @@ export default function SettingsIndex({
                                     <input
                                         type="password"
                                         required
-                                        minLength={8}
+                                        minLength={10}
                                         value={passwordForm.data.password}
                                         onChange={(e) =>
                                             passwordForm.setData(
@@ -3321,7 +3321,7 @@ export default function SettingsIndex({
                                     <input
                                         type="password"
                                         required
-                                        minLength={8}
+                                        minLength={10}
                                         value={
                                             passwordForm.data
                                                 .password_confirmation
@@ -4889,13 +4889,13 @@ export default function SettingsIndex({
                         </div>
                         <input
                             type={showInvitePassword ? 'text' : 'password'}
-                            minLength={8}
+                            minLength={10}
                             autoComplete="new-password"
                             value={inviteForm.data.password}
                             onChange={(e) =>
                                 inviteForm.setData('password', e.target.value)
                             }
-                            placeholder="Leave blank to auto-generate (min. 8 chars)"
+                            placeholder="Leave blank to auto-generate (min. 10 characters)"
                             className={inputClass}
                         />
                         {inviteForm.errors.password ? (

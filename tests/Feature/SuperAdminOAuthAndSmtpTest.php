@@ -403,6 +403,7 @@ class SuperAdminOAuthAndSmtpTest extends TestCase
             ], 200),
             'https://www.googleapis.com/oauth2/v2/userinfo' => Http::response([
                 'email' => 'alice@company.com',
+                'verified_email' => true,
                 'name' => 'Alice',
             ], 200),
             'https://login.microsoftonline.com/common/oauth2/v2.0/token' => Http::response([
@@ -410,6 +411,7 @@ class SuperAdminOAuthAndSmtpTest extends TestCase
             ], 200),
             'https://graph.microsoft.com/v1.0/me' => Http::response([
                 'mail' => 'alice@company.com',
+                'userPrincipalName' => 'alice@company.com',
                 'displayName' => 'Alice',
             ], 200),
         ]);

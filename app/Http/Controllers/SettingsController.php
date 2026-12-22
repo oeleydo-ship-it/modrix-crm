@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WorkspaceDomain;
 use App\Models\WorkspacePaymentGateway;
+use App\Rules\StrongPassword;
 use App\Services\AiService;
 use App\Services\AuditService;
 use App\Services\CloudflareService;
@@ -162,7 +163,7 @@ class SettingsController extends Controller
             'email' => ['required', 'string', 'email', 'max:255'],
             'role' => ['required', 'in:viewer,member,admin,owner'],
             'title' => ['nullable', 'string', 'max:255'],
-            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+            'password' => ['nullable', 'string', new StrongPassword($request->input('email'))],
         ]);
 
         if ($validated['role'] === 'owner' && TenantContext::role() !== 'owner') {
@@ -171,7 +172,7 @@ class SettingsController extends Controller
 
         $org = TenantContext::organization();
 
-        $existingUser = User::where('email', $validated['email'])->first();
+        $existingUser = User::findByEmail($validated['email']);
         if ($existingUser && $org->users()->where('users.id', $existingUser->id)->exists()) {
             return redirect()->back()
                 ->withErrors(['email' => 'This user is already a member of the organization.'])
@@ -502,15 +503,17 @@ class SettingsController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', new StrongPassword($request->user()->email)],
         ]);
 
         $user = $request->user();
-        $user->update([
+        $user->forceFill([
             'password' => $validated['password'],
-        ]);
+            'remember_token' => Str::random(60),
+        ])->save();
 
         $audit->record('user.password_updated', 'user', $user->id);
+        $user->sendPasswordChangedNotification();
 
         return redirect()->back()->with('success', 'Password updated.');
     }
@@ -518,6 +521,12 @@ class SettingsController extends Controller
     public function prepareTwoFactor(Request $request, \App\Services\TotpService $totp): JsonResponse
     {
         $user = $request->user();
+
+        // Replacing the secret would switch 2FA off without asking for the password.
+        if ($user->hasTwoFactorEnabled()) {
+            return response()->json(['message' => 'Disable two-factor authentication before setting it up again.'], 422);
+        }
+
         $secret = $totp->generateSecret();
 
         $user->update([

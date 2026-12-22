@@ -2,6 +2,22 @@
 
 All notable changes to ModrixCRM are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- Sign-in, two-factor, registration, password reset and client portal forms now limit repeated attempts.
+- Google and Microsoft sign-in ask for the two-factor code, and only accept email addresses the provider has verified.
+- Password reset links are always built from `APP_URL`. Check that it is correct before updating.
+- "Forgot password" gives the same answer whether or not the account exists.
+- Changing or resetting a password signs out every other device and emails the account owner.
+- Suspended users can no longer sign in with a password.
+- Two-factor codes work once, and the code step expires after 10 minutes.
+- New passwords need at least 10 characters with a letter and a number; common passwords are refused. Existing passwords keep working.
+- The "Allow registration" switch in Super Admin is now enforced.
+- Sign-in pages cannot be framed or cached, and session cookies are marked secure on HTTPS.
+- New optional `TRUSTED_PROXIES` setting for sites behind a load balancer or Cloudflare.
+
 ## [1.0.0] - 2026-12-06
 
 - Initial release.

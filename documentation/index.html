@@ -643,7 +643,7 @@ REVERB_SCHEME=https</code></pre>
     <tr><td>Domains</td><td>Subdomain and custom domain.</td></tr>
     <tr><td>Payment Gateways</td><td>The workspace’s own gateway keys.</td></tr>
     <tr><td>AI Connection</td><td>Optional own AI key.</td></tr>
-    <tr><td>Profile &amp; Security</td><td>Password and two-factor authentication.</td></tr>
+    <tr><td>Profile &amp; Security</td><td>Password and two-factor authentication. Passwords need at least 10 characters with a letter and a number. Changing one signs out your other devices.</td></tr>
     <tr><td>Appearance &amp; Theme</td><td>Colors, density and dark mode.</td></tr>
     <tr><td>Team &amp; Roles</td><td>Invite members and assign roles.</td></tr>
     <tr><td>Billing &amp; Quotas</td><td>Current plan, seats and AI credit usage; request a plan change.</td></tr>
@@ -873,6 +873,9 @@ php artisan modrix:package            # dist/modrixcrm-codecanyon-v1.1.0.zip</co
     <tr><td><b>404 on every page except home</b></td><td>The document root is not <code>public/</code>, or <code>mod_rewrite</code> is off. On Nginx, check <code>try_files</code>.</td></tr>
     <tr><td><b>Page loads without styles</b></td><td><code>APP_URL</code> in <code>.env</code> must match your real URL, including <code>https://</code>. Make sure <code>public/build</code> was uploaded.</td></tr>
     <tr><td><b>“419 Page Expired”</b></td><td>Session cookie problem. Ensure <code>APP_URL</code> is correct, HTTPS is consistent, and <code>storage/framework/sessions</code> is writable.</td></tr>
+    <tr><td><b>“Too many attempts” when signing in</b></td><td>Wait for the time shown. If many people see it at once, your site is behind a proxy or Cloudflare and all visitors appear to share one IP: set <code>TRUSTED_PROXIES</code> in <code>.env</code> to the proxy’s IPs or ranges, then run <code>php artisan config:clear</code>.</td></tr>
+    <tr><td><b>Password reset link opens the wrong address</b></td><td>Reset links are always built from <code>APP_URL</code>. Set it to your real URL, then run <code>php artisan config:clear</code>.</td></tr>
+    <tr><td><b>Microsoft sign-in says there is no verified email</b> or no account</td><td>Set your own tenant ID instead of <code>common</code> in the Super Admin OAuth settings. With <code>common</code>, only the Microsoft sign-in name, or an email on the same domain, is trusted.</td></tr>
     <tr><td><b>Uploaded images do not show</b></td><td>Run <code>php artisan storage:link</code>, or create a symlink <code>public/storage → storage/app/public</code>.</td></tr>
     <tr><td><b>Emails are not sent</b></td><td>Check SMTP settings and send a test. With the database queue, make sure the worker or queue cron runs.</td></tr>
     <tr><td><b>Reminders or recurring invoices do not run</b></td><td>The cron job is missing or uses the wrong PHP path. Run the command manually to see errors.</td></tr>

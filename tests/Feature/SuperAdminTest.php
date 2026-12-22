@@ -72,7 +72,7 @@ class SuperAdminTest extends TestCase
         $acting->post('/superadmin/users', [
             'name' => 'Bad',
             'email' => 'bad@example.com',
-            'password' => 'password123',
+            'password' => 'river-stone-42',
         ])->assertForbidden();
         $acting->patch("/superadmin/users/{$this->regularMember->id}", [
             'name' => 'Bad',

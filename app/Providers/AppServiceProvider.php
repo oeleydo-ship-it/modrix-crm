@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Models\PlatformSetting;
 use App\Services\InstallerService;
 use App\Support\TenantContext;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -32,5 +34,14 @@ class AppServiceProvider extends ServiceProvider
         }
 
         PlatformSetting::applyRuntimeConfig();
+
+        if ($proxies = config('app.trusted_proxies')) {
+            TrustProxies::at($proxies);
+        }
+
+        // Build reset links from APP_URL, never from the request's Host header:
+        // a forged host would send the token to someone else's server.
+        ResetPassword::createUrlUsing(fn ($user, string $token): string => rtrim((string) config('app.url'), '/')
+            .route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false));
     }
 }

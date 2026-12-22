@@ -661,7 +661,7 @@ export default function SuperAdminUsers({
                                 onChange={(e) =>
                                     createForm.setData('password', e.target.value)
                                 }
-                                placeholder="Minimum 8 characters"
+                                placeholder="Min. 10, with a letter and a number"
                                 className={inputClass}
                             />
                             {createForm.errors.password && (

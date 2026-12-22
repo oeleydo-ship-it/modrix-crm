@@ -95,6 +95,13 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+     * Proxies (load balancer, Cloudflare) whose forwarded client IP is trusted:
+     * a comma-separated list of addresses or ranges. Attempt limits need the
+     * real visitor IP. Use "*" only if the server cannot be reached directly.
+     */
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

@@ -63,12 +63,12 @@ class AuthPasswordResetAndVerificationTest extends TestCase
         $response = $this->post('/reset-password', [
             'token' => $token,
             'email' => 'reset@example.com',
-            'password' => 'new-secure-password',
-            'password_confirmation' => 'new-secure-password',
+            'password' => 'new-secure-password-1',
+            'password_confirmation' => 'new-secure-password-1',
         ]);
 
         $response->assertRedirect('/login');
-        $this->assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('new-secure-password-1', $user->fresh()->password));
     }
 
     public function test_registration_sends_verification_email_and_redirects_to_verify_notice(): void
@@ -79,8 +79,8 @@ class AuthPasswordResetAndVerificationTest extends TestCase
             'name' => 'Taylor Reed',
             'email' => 'taylor@example.com',
             'organization_name' => 'Reed Studio',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'river-stone-42',
+            'password_confirmation' => 'river-stone-42',
         ]);
 
         $response->assertRedirect('/verify-email');
@@ -119,8 +119,8 @@ class AuthPasswordResetAndVerificationTest extends TestCase
             'name' => 'Sam Carter',
             'email' => 'sam@example.com',
             'organization_name' => 'Carter Labs',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'river-stone-42',
+            'password_confirmation' => 'river-stone-42',
         ]);
 
         $response->assertRedirect('/onboarding');
@@ -131,6 +131,7 @@ class AuthPasswordResetAndVerificationTest extends TestCase
 
         // Unverified user created directly can also access dashboard when verification is disabled
         $unverified = User::factory()->unverified()->create();
+        $this->flushSession();
         $this->actingAs($unverified)->get('/')->assertStatus(200);
     }
 }

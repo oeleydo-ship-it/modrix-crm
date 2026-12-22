@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\PasswordChangedNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 #[Fillable([
@@ -80,6 +83,90 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isSuperAdmin(): bool
     {
         return (bool) $this->is_superadmin;
+    }
+
+    /**
+     * Find an account by email, ignoring letter case.
+     */
+    public static function findByEmail(string $email): ?self
+    {
+        $email = trim($email);
+
+        return self::query()->where('email', $email)->first()
+            ?? self::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])->orderBy('id')->first();
+    }
+
+    /**
+     * "Unique" that also catches the same address in another letter case.
+     */
+    public static function uniqueEmailRule(?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId): void {
+            $taken = is_string($value) && self::query()
+                ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($value))])
+                ->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))
+                ->exists();
+
+            if ($taken) {
+                $fail('validation.unique')->translate();
+            }
+        };
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && ! empty($this->two_factor_secret);
+    }
+
+    /**
+     * Spend a recovery code. The row lock stops one code being used twice at once.
+     */
+    public function useRecoveryCode(string $input): bool
+    {
+        $normalize = fn (string $code): string => (string) preg_replace('/[^A-Z0-9]/', '', strtoupper($code));
+        $input = $normalize($input);
+
+        if ($input === '') {
+            return false;
+        }
+
+        return DB::transaction(function () use ($input, $normalize): bool {
+            $user = self::query()->lockForUpdate()->find($this->id);
+            if (! $user || empty($user->two_factor_recovery_codes)) {
+                return false;
+            }
+
+            $codes = json_decode(Crypt::decryptString((string) $user->two_factor_recovery_codes), true);
+            $remaining = array_values(array_filter(
+                is_array($codes) ? $codes : [],
+                fn ($code): bool => ! hash_equals($normalize((string) $code), $input),
+            ));
+
+            if (! is_array($codes) || count($remaining) === count($codes)) {
+                return false;
+            }
+
+            $user->update(['two_factor_recovery_codes' => Crypt::encryptString((string) json_encode($remaining))]);
+
+            return true;
+        });
+    }
+
+    /**
+     * Tell the owner after the response is sent; a mail failure must not
+     * undo the password change.
+     */
+    public function sendPasswordChangedNotification(): void
+    {
+        defer(function (): void {
+            try {
+                PlatformSetting::applyRuntimeConfig();
+                Mail::purge('smtp');
+                $this->notify(new PasswordChangedNotification);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
     }
 
     public function isSuspended(): bool

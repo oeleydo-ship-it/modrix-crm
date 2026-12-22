@@ -51,11 +51,14 @@ export default function TwoFactorChallenge({ email }: { email?: string | null })
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                     {useRecovery ? (
                         <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            <label htmlFor="recovery_code" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                 Recovery Code
                             </label>
                             <input
+                                id="recovery_code"
                                 type="text"
+                                autoComplete="off"
+                                spellCheck={false}
                                 required
                                 autoFocus
                                 value={form.data.recovery_code}
@@ -73,11 +76,13 @@ export default function TwoFactorChallenge({ email }: { email?: string | null })
                         </div>
                     ) : (
                         <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            <label htmlFor="code" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                 6-Digit Authenticator Code
                             </label>
                             <input
+                                id="code"
                                 type="text"
+                                autoComplete="one-time-code"
                                 inputMode="numeric"
                                 maxLength={6}
                                 required

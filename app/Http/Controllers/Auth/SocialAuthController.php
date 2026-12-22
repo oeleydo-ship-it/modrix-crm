@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use App\Services\Auth\SignInService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -57,7 +57,7 @@ class SocialAuthController extends Controller
         return redirect()->away($url);
     }
 
-    public function callback(Request $request, string $provider): RedirectResponse
+    public function callback(Request $request, SignInService $signIn, string $provider): RedirectResponse
     {
         abort_unless(in_array($provider, ['google', 'outlook'], true), 404);
 
@@ -65,17 +65,15 @@ class SocialAuthController extends Controller
         if (
             ! is_array($sessionState)
             || ($sessionState['provider'] ?? '') !== $provider
-            || $request->string('state')->toString() !== ($sessionState['state'] ?? '')
+            || ! hash_equals((string) ($sessionState['state'] ?? ''), $request->string('state')->toString())
         ) {
             return redirect()->route('login')
                 ->with('error', 'Invalid OAuth state. Please try signing in again.');
         }
 
         if ($request->filled('error')) {
-            $desc = $request->string('error_description', $request->string('error')->toString())->toString();
-
             return redirect()->route('login')
-                ->with('error', 'Sign-in cancelled or denied: '.$desc);
+                ->with('error', 'Sign-in was cancelled or denied.');
         }
 
         $config = $this->resolveLoginConfig($provider);
@@ -114,37 +112,55 @@ class SocialAuthController extends Controller
                 ->with('error', 'Could not retrieve your profile from '.ucfirst($provider).'.');
         }
 
-        $rawEmail = $provider === 'google'
-            ? $profileRes->json('email')
-            : ($profileRes->json('mail') ?: $profileRes->json('userPrincipalName'));
+        $email = $provider === 'google'
+            ? $this->verifiedGoogleEmail((array) $profileRes->json())
+            : $this->verifiedMicrosoftEmail((array) $profileRes->json(), $tenantId);
 
-        $email = strtolower(trim((string) ($rawEmail ?? '')));
         if ($email === '') {
             return redirect()->route('login')
-                ->with('error', 'Could not retrieve an email address from your account.');
+                ->with('error', ucfirst($provider).' did not return a verified email address for your account.');
         }
 
-        $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        $user = User::findByEmail($email);
         if (! $user) {
             return redirect()->route('login')
                 ->with('error', 'No ModrixCRM account found for that email address.');
         }
 
-        if ($user->isSuspended()) {
-            return redirect()->route('login')
-                ->with('error', 'Your account has been suspended. Please contact your administrator.');
+        return $signIn->firstFactorPassed($request, $user, true, $provider);
+    }
+
+    /**
+     * @param  array<string, mixed>  $profile
+     */
+    private function verifiedGoogleEmail(array $profile): string
+    {
+        return ($profile['verified_email'] ?? false) === true
+            ? mb_strtolower(trim((string) ($profile['email'] ?? '')))
+            : '';
+    }
+
+    /**
+     * Any Microsoft tenant admin can set "mail" to someone else's address. The
+     * sign-in name is safe, because its domain must be verified by the tenant.
+     * So trust "mail" only from the one tenant this platform is configured for,
+     * or when it is on the same domain as the sign-in name.
+     *
+     * @param  array<string, mixed>  $profile
+     */
+    private function verifiedMicrosoftEmail(array $profile, string $tenantId): string
+    {
+        $mail = mb_strtolower(trim((string) ($profile['mail'] ?? '')));
+        $signInName = mb_strtolower(trim((string) ($profile['userPrincipalName'] ?? '')));
+
+        $singleTenant = ! in_array(mb_strtolower($tenantId), ['common', 'organizations', 'consumers'], true);
+        $sameDomain = $mail !== '' && Str::afterLast($mail, '@') === Str::afterLast($signInName, '@');
+
+        if ($mail !== '' && ($singleTenant || $sameDomain)) {
+            return $mail;
         }
 
-        Auth::login($user, true);
-        $request->session()->regenerate();
-        $user->forceFill(['last_login_at' => now()])->save();
-
-        $firstOrg = $user->organizations()->orderBy('organizations.id')->first();
-        if ($firstOrg) {
-            $request->session()->put('current_org_id', $firstOrg->id);
-        }
-
-        return redirect()->intended('/');
+        return $signInName;
     }
 
     /**
