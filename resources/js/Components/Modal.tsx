@@ -6,7 +6,9 @@ export interface ModalProps {
     onClose: () => void;
     title?: string;
     subtitle?: string;
-    maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | 'form';
+    maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | 'form' | 'wide';
+    /** The content fills the window edge to edge and scrolls in its own areas. */
+    flush?: boolean;
     children: React.ReactNode;
     footer?: React.ReactNode;
 }
@@ -19,6 +21,7 @@ const maxWidthClasses: Record<NonNullable<ModalProps['maxWidth']>, string> = {
     '2xl': 'max-w-2xl',
     '3xl': 'max-w-3xl',
     form: 'max-w-[840px]',
+    wide: 'max-w-[1440px]',
 };
 
 export default function Modal({
@@ -27,6 +30,7 @@ export default function Modal({
     title,
     subtitle,
     maxWidth = 'lg',
+    flush = false,
     children,
     footer,
 }: ModalProps) {
@@ -94,7 +98,9 @@ export default function Modal({
                     </div>
                 )}
 
-                <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+                <div className={flush ? 'flex min-h-0 flex-1 flex-col' : 'flex-1 overflow-y-auto px-6 py-5'}>
+                    {children}
+                </div>
 
                 {footer && (
                     <div className="flex items-center justify-end gap-3 rounded-b-2xl border-t border-[var(--crm-border)] bg-[var(--crm-surface)] px-6 py-3 shadow-[0_-2px_4px_rgba(0,0,0,0.06)]">

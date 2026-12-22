@@ -4,7 +4,7 @@ import Modal from '@/Components/Modal';
 export const recordInputClass =
     'h-9 w-full rounded-lg border border-[var(--list-control)] bg-[var(--crm-surface)] px-2 text-[13px] text-[var(--crm-text)] placeholder:text-[var(--list-muted)] focus:border-[var(--list-link)] focus:outline-none focus:ring-1 focus:ring-[var(--list-link)] aria-[invalid=true]:border-[#BA0517]';
 
-const buttonClass =
+export const recordButtonClass =
     'inline-flex h-9 items-center rounded-full border px-4 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Splits a stored full name for the form: the last word group after the first word is the last name. */
@@ -78,7 +78,7 @@ export function RecordFormModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className={`${buttonClass} border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)]`}
+                        className={`${recordButtonClass} border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)]`}
                     >
                         Cancel
                     </button>
@@ -90,7 +90,7 @@ export function RecordFormModal({
                             onClick={() => {
                                 addAnother.current = true;
                             }}
-                            className={`${buttonClass} border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)]`}
+                            className={`${recordButtonClass} border-[var(--list-control)] bg-[var(--crm-surface)] text-[var(--list-link)] hover:bg-[var(--list-hover)]`}
                         >
                             Save &amp; New
                         </button>
@@ -102,7 +102,7 @@ export function RecordFormModal({
                         onClick={() => {
                             addAnother.current = false;
                         }}
-                        className={`${buttonClass} border-transparent bg-[var(--crm-primary)] text-[var(--crm-primary-fg)] hover:opacity-90`}
+                        className={`${recordButtonClass} border-transparent bg-[var(--crm-primary)] text-[var(--crm-primary-fg)] hover:opacity-90`}
                     >
                         {submitLabel}
                     </button>
